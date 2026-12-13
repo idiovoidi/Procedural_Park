@@ -266,6 +266,8 @@ export class SystemsCoordinator {
     simClock.onTick((tick) => {
       if (tick % GAME_CONFIG.ECONOMY.FEED_CYCLE_TICKS !== 0) return
       tier.update(readParkStats({ currency: currencyManager, roster, codex, grid: park }))
+      // New contracts ask for more as the park grows
+      contracts.setLevel(tier.getIndex())
     })
 
     // Build mode draws the hub grid and lets the player edit it
