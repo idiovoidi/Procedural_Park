@@ -398,6 +398,19 @@ export class UIManager {
     this.miniMap.update(playerPosition, pathPoints, biomes)
   }
 
+  /** Draws the mini-map's fixed background: biomes and the ride track. */
+  public drawMiniMapBackground(
+    pathPoints: ReadonlyArray<{ x: number; z: number }>,
+    biomes?: Map<string, string>
+  ) {
+    this.miniMap.drawBackground(pathPoints, biomes)
+  }
+
+  /** Moves the player's dot on the mini-map. */
+  public updateMiniMapPlayerPosition(x: number, z: number) {
+    this.miniMap.setPlayerPosition({ x, z })
+  }
+
   // Shader debug UI methods
   public initializeShaderDebugUI(initialConfig: ShaderConfig): void {
     if (this.shaderDebugUI) {

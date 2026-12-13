@@ -180,7 +180,7 @@ Mitchell approved park tiers, building materials and a breeders' assistant. Item
   Verify: `bot.test.ts` test that a mixed pen's restock matches what was eaten last cycle; seed
   table in `docs/BALANCE.md` no worse; balance tests pass.
 
-- [ ] **Minimap player dot.** `src/game/GameLoop.ts` has a TODO for
+- [x] **Minimap player dot.** (#32) `src/game/GameLoop.ts` has a TODO for
   `updateMiniMapPlayerPosition`. Add it to the UI manager and draw the player on the minimap.
   Verify: unit test for the position mapping; in game, walk and watch the dot.
 

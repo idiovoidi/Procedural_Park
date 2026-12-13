@@ -39,6 +39,7 @@ import { Roster } from '@systems/roster'
 import { StaffSystem } from '@systems/staff'
 import { createStateSyncHelpers, type GameStateType, IntegratedStateManager } from '@systems/state'
 import { MAP_SIZE, WATER_LEVEL } from '@systems/terrain/terrain-height'
+import { miniMapBiomes, miniMapTrack } from '@ui/components/mini-map'
 import { DebugPanel } from '@ui/debug'
 import { UIManager } from '@ui/managers'
 
@@ -134,6 +135,10 @@ export class SystemsCoordinator {
     cameraController.setupMouseControls(sceneManager.getCanvas())
     cameraController.setGroundHeightSampler((x, z) =>
       sceneManager.terrainSystem.getFloorHeightAt(x, z)
+    )
+    uiManager.drawMiniMapBackground(
+      miniMapTrack(sceneManager.curve),
+      miniMapBiomes((x, z) => sceneManager.terrainSystem.getBiomeAt(x, z))
     )
     uiManager.setWorldMapSource({
       mapSize: MAP_SIZE,
