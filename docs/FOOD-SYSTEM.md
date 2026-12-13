@@ -1,107 +1,59 @@
 # Food System
 
-The food system allows players to feed creatures they encounter in the park, creating interactive gameplay and encouraging creature observation.
+Food does three jobs: it wins the trust of wild founders so they can be crated, it keeps your own
+creatures fed and happy (by hand or from troughs and feeder hoppers), and it is the main running
+cost of the park.
 
-## Features
+## Foods
 
-### Food Types
+| Food | Price | Starting stock | Happiness | Trust | Best for |
+|---|---|---|---|---|---|
+| 🫐 Wild Berry | 10 | 10 | +10 | +5 | Terrestrial |
+| 🥩 Fresh Meat | 25 | 5 | +15 | +10 | Terrestrial, Aerial |
+| 🐟 Fresh Fish | 25 | 5 | +15 | +10 | Aquatic |
+| 💎 Energy Crystal | 50 | 3 | +20 | +15 | Crystalline |
+| ✨ Pure Energy | 100 | 2 | +25 | +20 | Ethereal |
 
-The game includes 5 different food types, each with varying effectiveness for different creature archetypes:
+Buy more in the food store (**O**). Prices are in `src/systems/food/store-data.ts`, the foods
+themselves in `src/systems/food/food-data.ts`.
 
-1. **Wild Berry** 🫐 (Common)
-   - Best for: Terrestrial creatures
-   - Effects: +10 happiness, +5 trust, 30% pose chance
+How well a food suits each archetype:
 
-2. **Fresh Meat** 🥩 (Uncommon)
-   - Best for: Terrestrial and Aerial creatures
-   - Effects: +15 happiness, +10 trust, 40% pose chance
+| Food | Terrestrial | Aerial | Aquatic | Ethereal | Crystalline |
+|---|---|---|---|---|---|
+| Berry | 100% | 70% | 30% | 50% | 20% |
+| Meat | 90% | 80% | 60% | 20% | 10% |
+| Fish | 40% | 60% | 100% | 30% | 20% |
+| Crystal | 30% | 50% | 40% | 80% | 100% |
+| Energy | 20% | 70% | 30% | 100% | 80% |
 
-3. **Fresh Fish** 🐟 (Uncommon)
-   - Best for: Aquatic creatures
-   - Effects: +15 happiness, +10 trust, 40% pose chance
+For your own creatures the match is sharper with rarity: a rare creature gets less from a poor
+match than a common one (`dietEfficiency` in `src/systems/economy/creature-economy.ts`).
 
-4. **Energy Crystal** 💎 (Rare)
-   - Best for: Crystalline creatures
-   - Effects: +20 happiness, +15 trust, 50% pose chance
+## Feeding by hand
 
-5. **Pure Energy** ✨ (Epic)
-   - Best for: Ethereal creatures
-   - Effects: +25 happiness, +20 trust, 60% pose chance
+1. Press **B** and pick a food.
+2. Walk within 15 m of a creature (`GAME_CONFIG.FEED_CREATURE_RANGE_M`).
+3. Press **F**. The same creature can be fed again after 5 seconds.
 
-### Default Inventory (Testing)
+- **Wild creatures** gain trust (how much depends on the food and the match), which is what lets
+  you crate them with **Y**. Feeding one also pays 5 coins, or 15 if it loved the food, and a
+  good match can make it pose for a photo.
+- **Your own creatures** fill up, cheer up and trust you more, scaled by how well the food suits
+  them. No coins, and a full creature turns the food down.
 
-For testing purposes, players start with:
-- 10x Wild Berry
-- 5x Fresh Meat
-- 5x Fresh Fish
-- 3x Energy Crystal
-- 2x Pure Energy
+Reactions: 😍 loved (90%+ match), 😊 liked (70% to 89%), 😐 neutral (50% to 69%), 😕 disliked.
 
-## Controls
+## Troughs and hoppers
 
-- **B** - Toggle Food Inventory
-- **F** - Feed nearest creature (must have food selected)
+Creatures in a pen eat from its troughs each economy cycle. Food you put in a pen fills the
+troughs first and the rest goes into its feeder hoppers, which top the troughs up as they empty.
+A food farm in a pen grows the staple its residents digest best. Hunger, mood and meals are handled by
+`src/systems/care/CareSystem.ts`; see the GDD for the full care loop.
 
-## How to Use
+## Code
 
-1. Press **B** to open the food inventory
-2. Click on a food item to select it
-3. Get close to a creature (within 15 meters)
-4. Press **F** to feed the creature
-5. Watch the creature's reaction!
-
-## Creature Reactions
-
-Creatures react differently based on how much they like the food:
-
-- **😍 Loved** (90%+ effectiveness) - Creature will likely pose for photos
-- **😊 Liked** (70-89% effectiveness) - Creature becomes curious
-- **😐 Neutral** (50-69% effectiveness) - Creature accepts the food
-- **😕 Disliked** (<50% effectiveness) - Creature doesn't enjoy it much
-
-## Feeding Mechanics
-
-- **Distance**: Must be within 15 meters of a creature
-- **Cooldown**: 5 seconds between feeding the same creature
-- **Effectiveness**: Based on creature archetype and food type
-- **Bonus Effects**: High effectiveness can make creatures pose for better photos
-
-## Food Effectiveness by Archetype
-
-| Food Type | Terrestrial | Aerial | Aquatic | Ethereal | Crystalline |
-|-----------|-------------|--------|---------|----------|-------------|
-| Berry     | 100%        | 70%    | 30%     | 50%      | 20%         |
-| Meat      | 90%         | 80%    | 60%     | 20%      | 10%         |
-| Fish      | 40%         | 60%    | 100%    | 30%      | 20%         |
-| Crystal   | 30%         | 50%    | 40%     | 80%      | 100%        |
-| Energy    | 20%         | 70%    | 30%     | 100%     | 80%         |
-
-## Integration Points
-
-### Code Structure
-
-- **Food Manager**: `src/systems/food/FoodManager.ts`
-- **Food Types**: `src/systems/food/types.ts`
-- **Food Data**: `src/systems/food/food-data.ts`
-- **UI Component**: `src/ui/components/food-inventory.ts`
-
-### Game Integration
-
-The food system is integrated into:
-- Game loop (cooldown updates)
-- Input system (B and Q keys)
-- UI system (inventory display)
-- Player stats (food shown in inventory)
-
-## Future Enhancements
-
-Potential improvements for the food system:
-
-1. **Food Acquisition**: Add ways to find/buy food in the park
-2. **Crafting**: Combine ingredients to create better food
-3. **Creature Preferences**: Individual creatures remember favorite foods
-4. **Feeding Achievements**: Unlock rewards for feeding different species
-5. **Food Effects**: Temporary buffs like increased photo scores
-6. **Rare Foods**: Special foods that attract rare creatures
-7. **Food Spoilage**: Time-based degradation for realism
-8. **Feeding Animations**: Visual feedback when creatures eat
+- `src/systems/food/FoodManager.ts` - inventory, selection, cooldowns, feeding wild creatures
+- `src/game/managers/FoodSystemManager.ts` - the **F** key: wild or resident, toasts, rewards
+- `src/systems/care/CareSystem.ts` - `feedByHand` and trough meals for your own creatures
+- `src/ui/components/food-inventory.ts` - the inventory panel
