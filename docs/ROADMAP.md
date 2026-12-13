@@ -53,7 +53,10 @@ Mitchell approved park tiers, building materials and a breeders' assistant. Item
   Needs: Park tiers 1.
   Verify: unit test that reaching a threshold fires one tier-up event and never goes back down.
 
-- [ ] **Building materials 1: costs in resources.** Let build pieces cost resources as well as
+- [x] **Building materials 1: costs in resources.** (#25) Roofs 2 fibre, shelters 3 fibre, toys
+  2 down, crystal ground 2 shards. Plants stay coin-only so every park can vary its decor. The balance bot builds none of
+  these pieces, so it needed no change.
+  Original note: Let build pieces cost resources as well as
   coins (GDD 7.4, Q2): roofs and shelters need fibre, decor needs down, crystal ground needs
   shards. Fences, troughs, the first pen and ponds stay coin-only so a new park can't get stuck.
   Build mode refuses with "Needs 3 fibre" and refunds half the materials on remove. Values in
@@ -67,7 +70,7 @@ Mitchell approved park tiers, building materials and a breeders' assistant. Item
   Needs: Building materials 1.
   Verify: unit test for the cost label; in game, hold a roof with no fibre and read the reason.
 
-- [ ] **Breeders' assistant 1: the rules.** A hireable assistant for the Breeding Den (GDD 8,
+- [x] **Breeders' assistant 1: the rules.** (#30) A hireable assistant for the Breeding Den (GDD 8,
   tier 5): the player sets a target (a trait, or a contract's ask), and each cycle the assistant
   picks the best pair in the roster toward it using the existing pairing preview and starts a
   breed when the den is free. Paid a wage like keepers, stops when unpaid, saves and restores.
@@ -157,7 +160,7 @@ Mitchell approved park tiers, building materials and a breeders' assistant. Item
   the shader manager's torn-down fields optional instead of casting `undefined`.
   Verify: lint, typecheck and unit tests pass; the shader fallback still shows when shaders fail.
 
-- [ ] **Faster browser tests.** The E2E job takes about 20 minutes, 19 of them in
+- [x] **Faster browser tests.** (#23) The E2E job takes about 20 minutes, 19 of them in
   `npm run test:e2e`, because the tests run two WebGL pages against the Vite dev server, which
   compiles every module on first load. Run them against the built site (`vite preview` of
   `dist/`, which the job already builds) and keep the dev server for local runs.

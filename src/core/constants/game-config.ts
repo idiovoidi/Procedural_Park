@@ -237,6 +237,17 @@ export const GAME_CONFIG = {
       WAGE_PER_CYCLE: 3,
       /** Happiness a keeper's attention adds to each creature of the pen every cycle. */
       ATTENTION_HAPPINESS: 2,
+      /**
+       * Breeders' assistant (GDD 8, tier 5): hired for a pen with a breeding den. Every feeding
+       * cycle they are paid, then, if a den is free, breed the pair of residents whose sample
+       * offspring come closest to the player's target. Unpaid, they simply wait.
+       */
+      ASSISTANT: {
+        HIRE_COST: 400,
+        WAGE_PER_CYCLE: 5,
+        /** Sample children per pair used to judge how close a pair gets to the target. */
+        SAMPLES: 24,
+      },
     },
 
     /**
@@ -408,7 +419,21 @@ export const GAME_CONFIG = {
        * through. Meadow is the park's own ground, so laying it puts a cell back to normal.
        */
       GROUND_TYPES: ['wetland', 'forest', 'rocky', 'crystal_cave', 'floating_islands', 'meadow'],
-      /** Share of a piece's cost returned when it is removed. */
+      /**
+       * Resources some pieces cost as well as coins (GDD 7.4, decision Q2), so creature output
+       * has a use besides selling. Fences, gates, troughs, the machines, plants, ponds and land
+       * stay coin-only, so a new park can never get stuck for lack of output.
+       */
+      MATERIALS: {
+        roof: { fibre: 2 },
+        shelter: { fibre: 3 },
+        toy: { down: 2 },
+      },
+      /** Resources for laying one cell of ground, by ground type (the rest are coin-only). */
+      GROUND_MATERIALS: {
+        crystal_cave: { shards: 2 },
+      },
+      /** Share of a piece's cost (coins and materials) returned when it is removed. */
       REFUND_FRACTION: 0.5,
       /** How far ahead (metres) the player can aim a placement. */
       MAX_REACH_M: 14,
