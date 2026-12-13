@@ -1,6 +1,6 @@
 # Tech Stack
 
-## **AI Snap** - Procedural Creature Photography Game
+## **Procedural Park** - first-person creature ranching in the browser
 
 ### **Core Technologies**
 

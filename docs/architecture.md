@@ -1,4 +1,9 @@
-# AI Snap - Architecture Documentation
+# Procedural Park - Architecture Documentation
+
+> This overview was written for the early photography version of the game. The wiring it shows
+> (Game, SystemsCoordinator, GameLoop, InputManager, UIManager) still holds, but most ranching
+> systems (build, park, production, market, capture, breeding, progression, staff, savegame) are
+> not described here: read their folders in `src/systems/` and the tests next to them.
 
 ## System Architecture Overview
 

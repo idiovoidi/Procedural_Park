@@ -1,6 +1,7 @@
 # Procedural Park — Task List
 
-Derived from [`GDD.md`](./GDD.md) §15 (milestones). Update status here as work lands.
+Derived from [`GDD.md`](./GDD.md) §15 (milestones). **All milestones (M1 to M7) are done**; this
+file is the record of how they landed. New work is planned in [`ROADMAP.md`](./ROADMAP.md).
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **← deps** are tasks that must finish first.
 
 ## Start here (can begin now)
