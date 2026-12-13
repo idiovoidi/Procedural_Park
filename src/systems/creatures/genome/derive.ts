@@ -1,6 +1,8 @@
 import { getSizeMultiplier } from '@rendering/models/creature/body-types'
 import * as THREE from 'three'
 import type { Anatomy } from '../types'
+import { patternColour } from './colour'
+import { stretch } from './stretch'
 import type { Genome } from './types'
 
 /**
@@ -24,7 +26,7 @@ export function deriveAnatomy(genome: Genome): Anatomy {
     torsoShape: genome.torsoShape,
     bodyType: genome.bodyType,
     hasHead: head.present,
-    headSize: head.present ? (0.42 + 0.3 * genes.head) * sizeMultiplier : 0,
+    headSize: head.present ? stretch('head', genes.head) * sizeMultiplier : 0,
     eyeCount: head.eyeCount,
     eyeSize: head.present
       ? (0.07 + 0.08 * genes.eye) * (0.55 + 0.45 * sizeMultiplier) * eyeCrowding
@@ -46,7 +48,7 @@ export function deriveAnatomy(genome: Genome): Anatomy {
     furTufts: genome.furTufts,
     hasScales: genome.scales,
     pattern: genome.pattern,
-    patternColor: new THREE.Color().setHSL(palette.patternHue, 0.7, 0.4),
+    patternColor: patternColour(palette),
     bellyColor: new THREE.Color().setHSL(palette.baseHue, 0.3, 0.75),
     baseHue: palette.baseHue,
     rarity: genome.rarity,

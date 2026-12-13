@@ -1,5 +1,6 @@
 import { QUARTER_PI } from '@core/constants'
 import type { Random } from '@core/types'
+import { stretch } from '@systems/creatures/genome/stretch'
 import type { Anatomy } from '@systems/creatures/types'
 import * as THREE from 'three'
 import { getSizeMultiplier } from './body-types'
@@ -15,7 +16,7 @@ export function buildWings(
 ): THREE.Object3D[] {
   const wings: THREE.Object3D[] = []
   const sizeMultiplier = getSizeMultiplier(anatomy.size)
-  const spanScale = 0.85 + anatomy.genes.wing * 0.45
+  const spanScale = stretch('wing', anatomy.genes.wing)
   const sockets = getWingSockets(anatomy.wingCount / 2, bounds)
 
   for (let i = 0; i < sockets.length; i++) {

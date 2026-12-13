@@ -1,10 +1,10 @@
-import { makePalette } from '@rendering/models/creature/palette'
-import * as THREE from 'three'
 import { crossover, mutate } from './breed'
+import { bodyColour, contrast } from './colour'
 import { deriveAnatomy } from './derive'
 import { generateGenome } from './genome'
 import { hashSeed } from './random'
 import { generateSpeciesName } from './species-name'
+import { GENE_STRETCH, type StretchedGene, stretch } from './stretch'
 import type { Genes, Genome } from './types'
 
 /**
@@ -42,6 +42,13 @@ export interface WildVariety {
   patternContrast: number
   /** Of creatures with a visible pattern, the share whose pattern is hard to see (contrast < 1.5). */
   faintPatterns: number
+  /**
+   * How much two creatures of one species differ: for each stretched part, the 90th-percentile
+   * creature's size over the 10th's, minus one (0.15 = 15% bigger).
+   */
+  individualSpread: Record<StretchedGene, number>
+  /** Per archetype: average optional parts (horns, ears, antennae, spines, fur, scales), and the share with none. */
+  parts: Record<string, { average: number; none: number }>
   /** Share with no pattern and no optional part at all (no horns, ears, antennae, spines, fur, scales). */
   plain: number
 }
@@ -67,31 +74,23 @@ const spread = (values: number[]): number => {
   return Math.sqrt(values.reduce((a, b) => a + (b - mean) ** 2, 0) / values.length)
 }
 
-/** Spread of hues on the colour wheel (so 0.95 and 0.05 count as close). */
+/** Average distance between two creatures' hues on the colour wheel, in turns (0 to 0.5). */
 const hueSpread = (hues: number[]): number => {
-  const x = hues.reduce((a, h) => a + Math.cos(h * 2 * Math.PI), 0) / hues.length
-  const y = hues.reduce((a, h) => a + Math.sin(h * 2 * Math.PI), 0) / hues.length
-  // Circular standard deviation, in turns.
-  const r = Math.min(1, Math.hypot(x, y))
-  return Math.sqrt(-2 * Math.log(Math.max(r, 1e-9))) / (2 * Math.PI)
+  let total = 0
+  let pairs = 0
+  for (let i = 0; i < hues.length; i++) {
+    for (let j = i + 1; j < hues.length; j++) {
+      const d = Math.abs(hues[i] - hues[j]) % 1
+      total += Math.min(d, 1 - d)
+      pairs++
+    }
+  }
+  return pairs ? total / pairs : 0
 }
 
 const geneSpreadOf = (genomes: Genome[]): number =>
   GENE_KEYS.reduce((sum, key) => sum + spread(genomes.map((g) => g.genes[key])), 0) /
   GENE_KEYS.length
-
-const luminance = (c: THREE.Color): number => {
-  const lin = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
-  // Read the colour back as sRGB, whatever working space three.js keeps it in.
-  const rgb = c.getRGB({ r: 0, g: 0, b: 0 }, THREE.SRGBColorSpace)
-  return 0.2126 * lin(rgb.r) + 0.7152 * lin(rgb.g) + 0.0722 * lin(rgb.b)
-}
-
-/** WCAG-style contrast ratio between two colours (1 = identical brightness, 21 = black on white). */
-export function contrast(a: THREE.Color, b: THREE.Color): number {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
-  return (hi + 0.05) / (lo + 0.05)
-}
 
 export function measureWildVariety(count = 2000, seed = 42): WildVariety {
   const genomes = Array.from({ length: count }, (_, i) => generateGenome(hashSeed(seed, i)))
@@ -109,7 +108,7 @@ export function measureWildVariety(count = 2000, seed = 42): WildVariety {
 
   const patterned = genomes.filter((g) => g.pattern !== 'solid')
   const contrasts = patterned
-    .map((g) => contrast(makePalette(g.palette).base, deriveAnatomy(g).patternColor))
+    .map((g) => contrast(bodyColour(g.palette), deriveAnatomy(g).patternColor))
     .sort((a, b) => a - b)
 
   const plain = genomes.filter(
@@ -122,6 +121,27 @@ export function measureWildVariety(count = 2000, seed = 42): WildVariety {
       !g.furTufts &&
       !g.scales
   )
+
+  const partCount = (g: Genome) =>
+    [g.horns.count, g.ears.count, g.antennae.count, g.spines.count, g.furTufts, g.scales].filter(
+      Boolean
+    ).length
+  const parts: WildVariety['parts'] = {}
+  for (const archetype of new Set(genomes.map((g) => g.archetype))) {
+    const counts = genomes.filter((g) => g.archetype === archetype).map(partCount)
+    parts[archetype] = {
+      average: counts.reduce((a, b) => a + b, 0) / counts.length,
+      none: counts.filter((c) => c === 0).length / counts.length,
+    }
+  }
+
+  const individualSpread = {} as Record<StretchedGene, number>
+  for (const gene of Object.keys(GENE_STRETCH) as StretchedGene[]) {
+    const values = genomes.map((g) => g.genes[gene]).sort((a, b) => a - b)
+    const p10 = values[Math.floor(values.length * 0.1)]
+    const p90 = values[Math.floor(values.length * 0.9)]
+    individualSpread[gene] = stretch(gene, p90) / stretch(gene, p10) - 1
+  }
 
   return {
     count,
@@ -136,6 +156,8 @@ export function measureWildVariety(count = 2000, seed = 42): WildVariety {
     patternContrast: contrasts[Math.floor(contrasts.length / 2)] ?? 0,
     faintPatterns: contrasts.filter((c) => c < 1.5).length / Math.max(1, contrasts.length),
     plain: plain.length / count,
+    individualSpread,
+    parts,
   }
 }
 
@@ -197,6 +219,12 @@ export function formatVarietyReport(wild: WildVariety, drift: BreedingDrift[]): 
     `  gene spread: ${wild.geneSpread.toFixed(3)}`,
     `  pattern contrast (median): ${wild.patternContrast.toFixed(2)}, faint: ${pct(wild.faintPatterns)}`,
     `  plain (solid, no optional parts): ${pct(wild.plain)}`,
+    `  optional parts per creature (none): ${Object.entries(wild.parts)
+      .map(([a, p]) => `${a} ${p.average.toFixed(1)} (${pct(p.none)})`)
+      .join(', ')}`,
+    `  one species, 90th vs 10th percentile: ${Object.entries(wild.individualSpread)
+      .map(([gene, v]) => `${gene} +${pct(v)}`)
+      .join(', ')}`,
     'Bred lines (20 creatures, no new blood)',
     ...drift.map(
       (d) =>

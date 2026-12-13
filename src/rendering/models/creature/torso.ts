@@ -1,6 +1,7 @@
 import { HALF_PI } from '@core/constants'
 import type { Random } from '@core/types'
 import { BODY_PLANS } from '@systems/creatures/genome/body-plans'
+import { stretch } from '@systems/creatures/genome/stretch'
 import type { Anatomy } from '@systems/creatures/types'
 import * as THREE from 'three'
 import { getBodyTypeScale, getSizeMultiplier } from './body-types'
@@ -19,8 +20,8 @@ export type BodyShell = {
 function getProportions(anatomy: Anatomy) {
   const bodyScale = getBodyTypeScale(anatomy.bodyType)
   const plan = BODY_PLANS[anatomy.bodyPlan].proportion
-  const girth = 0.88 + anatomy.genes.girth * 0.24
-  const length = 0.88 + anatomy.genes.length * 0.28
+  const girth = stretch('girth', anatomy.genes.girth)
+  const length = stretch('length', anatomy.genes.length)
   return {
     width: bodyScale.width * plan.width * girth,
     height: bodyScale.height * plan.height * girth,

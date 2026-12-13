@@ -42,30 +42,35 @@ Mitchell asked to keep refining how creatures are generated. Findings and the me
 - [x] **Creature variety report.** (#36) `measureWildVariety` and `measureBreedingDrift` in
   `src/systems/creatures/genome/variety.ts`, `npm run variety`, guard rails for what is healthy.
 
-- [ ] **Bred lines keep their looks.** A child's genes and colours come mostly from one parent
+- [x] **Bred lines keep their looks.** (#37) A child's genes and colours come mostly from one parent
   or the other (with a little blending and noise) instead of always the average, so breeding
   does not pull every line toward one shape and one colour.
   Verify: after 8 generations, gene spread kept at least 60% and colour spread kept at least 50%
   (new rails in `variety.test.ts`); breeding and balance tests pass.
 
-- [ ] **Patterns that show.** Pick the pattern colour's lightness and saturation from the body
+- [x] **Patterns that show.** (#38) Pick the pattern colour's lightness and saturation from the body
   colour (darker on light bodies, lighter on dark ones) instead of a fixed 0.7 and 0.4.
   Verify: median pattern contrast at least 2 and faint patterns under 15% (new rails).
 
-- [ ] **Fewer shared species names.** More name syllables and nouns per archetype and plan, so
-  two species rarely share a name. Codex entries keep the name they were saved with.
+- [x] **Fewer shared species names.** (#39) More name syllables and nouns per archetype and plan,
+  so two species rarely share a name. A saved codex takes the new names when it loads.
   Verify: under 5% of species share a name (new rail); codex tests pass.
 
-- [ ] **Patterns for every archetype.** Give aquatic, aerial, ethereal and crystalline creatures
+- [x] **Patterns for every archetype.** (#40) Give aquatic, aerial, ethereal and crystalline creatures
   at least four patterns each (for example aquatic stripes and patches, crystalline facets as
   patches), so solid and gradient together drop below half.
   Verify: solid plus gradient under 50% (new rail); every archetype shows at least 4 patterns.
 
-- [ ] **Individuals look different.** Widen how far the shape genes stretch the body, limbs,
+- [x] **Individuals look different.** (#41) Widen how far the shape genes stretch the body, limbs,
   tail and wings, so two creatures of one species can be told apart, while staying inside the
   body plan's look.
   Verify: export the stretch ranges and add a measure; the middle 80% of a species differs by
   at least 10% in width and length; existing creature snapshot or builder tests still pass.
+
+- [x] **Every part slot counts.** (#42) A budget slot spent on ears or spines whose style is
+  'none' for the archetype now goes to another part the creature can grow.
+  Verify: no creature with a head has zero optional parts (genome test); no archetype has more
+  than 25% bare creatures (variety rail).
 
 ## Approved big features (Mitchell, 2026-12-13)
 

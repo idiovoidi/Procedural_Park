@@ -195,4 +195,20 @@ describe('gainTrait (mutation that adds something new)', () => {
     }
     expect(changed).toBeGreaterThan(5)
   })
+
+  it('a creature with a head spends every optional-part slot on a part it can grow', () => {
+    for (let seed = 0; seed < 3000; seed++) {
+      const g = generateGenome(seed)
+      if (!g.head.present) continue
+      const parts = [
+        g.horns.count,
+        g.ears.count,
+        g.antennae.count,
+        g.spines.count,
+        g.furTufts,
+        g.scales,
+      ]
+      expect(parts.filter(Boolean).length, `seed ${seed}`).toBeGreaterThan(0)
+    }
+  })
 })

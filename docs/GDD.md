@@ -196,7 +196,7 @@ Breeding is the central activity and the main source of long-term progression an
 
 ### 6.2 What crossover already does
 
-From `breed.ts` ✅: the child keeps **one parent's body** (plan, torso, limbs, head) so silhouettes stay coherent; **part groups** (wings, tails, horns, etc.) come from either parent where the child's body can carry them; **genes and colours blend** (hue averaged correctly around the colour wheel); **rarity** is the parents' average with ±jitter, and `glow` derives from rarity. Same parents + seed always give the same child.
+From `breed.ts` ✅: the child keeps **one parent's body** (plan, torso, limbs, head) so silhouettes stay coherent; **part groups** (wings, tails, horns, etc.) come from either parent where the child's body can carry them; **genes and colours come mostly from one parent**, pulled a little toward the other with a small nudge (`INHERIT`; blending hue correctly around the colour wheel); **rarity** is the parents' average with ±jitter, and `glow` derives from rarity. Same parents + seed always give the same child.
 
 ### 6.3 Making breeding a *decision*
 

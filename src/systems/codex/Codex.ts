@@ -199,7 +199,7 @@ export class Codex {
         Number.isInteger(e.photos) && (e.photos as number) >= 0 ? (e.photos as number) : 0
       const entry: CodexEntry = {
         speciesId: e.speciesId,
-        name: e.name,
+        name: currentSpeciesName(e.speciesId, best.genome as Genome, e.name),
         foundBy: e.foundBy as HowFound,
         order: e.order as number,
         photos,
@@ -218,5 +218,17 @@ export class Codex {
       maxOrder + 1
     )
     return true
+  }
+}
+
+/**
+ * The species' name as it is generated today, so a codex saved before the names changed matches
+ * what the player sees in the field. Falls back to the saved name if the stored genome is odd.
+ */
+function currentSpeciesName(speciesId: number, genome: Genome, savedName: string): string {
+  try {
+    return generateSpeciesName({ ...genome, speciesId })
+  } catch {
+    return savedName
   }
 }

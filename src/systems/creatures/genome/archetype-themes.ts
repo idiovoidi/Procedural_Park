@@ -69,7 +69,8 @@ export const ARCHETYPE_THEMES: Record<CreatureArchetype, ArchetypeTheme> = {
     earTypes: uniform('pointed', 'round'),
     hornTypes: uniform('straight', 'curved'),
     spineTypes: uniform('neck', 'tail'),
-    patterns: uniform('solid', 'gradient', 'stripes', 'spots'),
+    // Bars, speckles and patches, like birds
+    patterns: uniform('solid', 'gradient', 'stripes', 'spots', 'patches'),
     schemes: [
       ['analogous', 3],
       ['complementary', 3],
@@ -94,7 +95,8 @@ export const ARCHETYPE_THEMES: Record<CreatureArchetype, ArchetypeTheme> = {
     earTypes: uniform('fin', 'none'),
     hornTypes: uniform('straight', 'spiral'),
     spineTypes: uniform('back', 'tail'),
-    patterns: uniform('solid', 'stripes', 'gradient', 'spots'),
+    // Bands, blotches like koi, and spots
+    patterns: uniform('solid', 'stripes', 'gradient', 'spots', 'patches', 'tiger'),
     schemes: [
       ['analogous', 4],
       ['complementary', 2],
@@ -118,7 +120,8 @@ export const ARCHETYPE_THEMES: Record<CreatureArchetype, ArchetypeTheme> = {
     earTypes: uniform('pointed', 'none'),
     hornTypes: uniform('spiral', 'straight'),
     spineTypes: uniform('none'),
-    patterns: uniform('gradient', 'solid'),
+    // Glimmering specks and soft patches
+    patterns: uniform('gradient', 'solid', 'spots', 'patches'),
     schemes: [
       ['analogous', 4],
       ['triad', 3],
@@ -142,7 +145,8 @@ export const ARCHETYPE_THEMES: Record<CreatureArchetype, ArchetypeTheme> = {
     earTypes: uniform('none'),
     hornTypes: uniform('straight', 'spiral'),
     spineTypes: uniform('back', 'neck', 'tail'),
-    patterns: uniform('solid', 'gradient'),
+    // Facets (patches) and veins (stripes)
+    patterns: uniform('solid', 'gradient', 'patches', 'stripes'),
     schemes: [
       ['analogous', 3],
       ['triad', 3],
