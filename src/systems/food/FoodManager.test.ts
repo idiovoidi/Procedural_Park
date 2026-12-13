@@ -1,6 +1,10 @@
 import * as THREE from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { CareSystem } from '../care'
 import type { CreatureInstance } from '../creatures'
+import { generateGenome } from '../creatures/genome'
+import { PenGrid } from '../park'
+import { Roster } from '../roster'
 import { FoodManager } from './FoodManager'
 
 type Archetype = 'terrestrial' | 'aerial' | 'aquatic' | 'ethereal' | 'crystalline'
@@ -278,5 +282,61 @@ describe('FoodManager', () => {
       expect(food.getSelectedFood()).toBeNull()
       expect(food.getFeedingCooldown(creature)).toBe(0)
     })
+  })
+})
+
+describe('hand-feeding a pen resident', () => {
+  function resident() {
+    const roster = new Roster()
+    const care = new CareSystem(roster, new PenGrid({ minX: 0, minZ: 0, maxX: 3, maxZ: 3 }))
+    const owned = roster.add(
+      { ...generateGenome(1), archetype: 'terrestrial', size: 'medium' },
+      { stats: { fullness: 20, happiness: 20, trust: 20 } }
+    )
+    return { roster, care, owned, instance: makeCreature('terrestrial') }
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-01-01T00:00:00Z'))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('uses one food item and raises the resident’s fullness and happiness', () => {
+    const food = new FoodManager()
+    const { roster, care, owned, instance } = resident()
+    food.selectFood('berry')
+    const before = food.getSelectedFood()?.quantity ?? 0
+
+    const fed = food.feedResident(instance, (id) => care.feedByHand(owned.id, id))
+    expect(fed?.food.id).toBe('berry')
+    expect(fed?.result.reaction).toBe('loved')
+    expect(food.getInventory().find((i) => i.id === 'berry')?.quantity).toBe(before - 1)
+    expect(roster.get(owned.id)?.fullness).toBeGreaterThan(20)
+    expect(roster.get(owned.id)?.happiness).toBeGreaterThan(20)
+    expect(instance.behaviorState).toBe('curious')
+  })
+
+  it('waits out the same cooldown as wild feeding', () => {
+    const food = new FoodManager()
+    const { care, owned, instance } = resident()
+    food.selectFood('berry')
+    const feed = (id: string) => care.feedByHand(owned.id, id)
+    expect(food.feedResident(instance, feed)).not.toBeNull()
+    expect(food.feedResident(instance, feed)).toBeNull()
+    expect(food.getFeedingCooldown(instance)).toBeGreaterThan(0)
+    vi.advanceTimersByTime(6000)
+    expect(food.feedResident(instance, feed)).not.toBeNull()
+  })
+
+  it('uses nothing when no food is selected or the care system refuses', () => {
+    const food = new FoodManager()
+    const { instance } = resident()
+    expect(food.feedResident(instance, () => ({ efficiency: 1 }))).toBeNull()
+    food.selectFood('berry')
+    const before = food.getSelectedFood()?.quantity
+    expect(food.feedResident(instance, () => null)).toBeNull()
+    expect(food.getSelectedFood()?.quantity).toBe(before)
+    expect(food.getFeedingCooldown(instance)).toBe(0)
   })
 })

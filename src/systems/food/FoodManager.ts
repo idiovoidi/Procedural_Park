@@ -146,6 +146,30 @@ export class FoodManager {
   }
 
   /**
+   * Hand-feed a pen resident the selected food. `feed` applies the food to the roster creature
+   * (CareSystem.feedByHand) and reports how well it suited it. Uses one of the selected food and
+   * starts the same cooldown as feeding a wild creature. Null, using nothing, when no food is
+   * selected, the creature was fed a moment ago, or `feed` refuses.
+   */
+  public feedResident<R extends { efficiency: number }>(
+    creature: CreatureInstance,
+    feed: (foodId: string) => R | null
+  ): { food: FoodItem; result: R } | null {
+    if (!this.canFeedCreature(creature) || !this.selectedFood) return null
+    const food = { ...this.selectedFood }
+    const result = feed(food.id)
+    if (!result) return null
+
+    this.removeFood(food.id, 1)
+    this.feedingCooldown.set(creature, Date.now() + this.COOLDOWN_DURATION)
+    if (result.efficiency >= 0.7) {
+      creature.behaviorState = 'curious'
+      creature.behaviorTimer = 2 + Math.random() * 2
+    }
+    return { food, result }
+  }
+
+  /**
    * Apply feeding effects to creature
    */
   private applyFeedingEffects(
