@@ -9,6 +9,7 @@
  */
 
 import { GAME_CONFIG } from '@core/constants'
+import { type LandOffer, landOffer, sideToward, stripShape } from '@systems/build/land'
 import type { Shape } from '@systems/layout/footprint'
 import {
   type Cell,
@@ -18,7 +19,6 @@ import {
   type PropKind,
   worldToCell,
 } from '@systems/park'
-import { type LandOffer, landOffer, sideToward, stripShape } from './land'
 
 const { COSTS, REFUND_FRACTION, EDGE_PICK_FRACTION } = GAME_CONFIG.ECONOMY.BUILD
 const CELL = GAME_CONFIG.PARK.CELL_SIZE_M
@@ -303,32 +303,6 @@ export class BuildController {
     return this.withAffordability({ ...base, valid: true })
   }
 
-  /** Aim just past an edge of the build zone to buy the strip of land beyond it. */
-  private previewLand(x: number, z: number): BuildTarget | null {
-    const cell = worldToCell(x, z)
-    const bounds = this.grid.getBounds()
-    const base = {
-      tool: this.tool,
-      kind: 'cell' as const,
-      cell,
-      action: 'place' as const,
-      cost: 0,
-      refund: 0,
-      label: 'land',
-    }
-    if (this.grid.inBounds(cell)) {
-      return { ...base, valid: false, reason: 'Aim just past the edge of the build zone' }
-    }
-    const side = sideToward(bounds, cell)
-    if (!side) return { ...base, valid: false, reason: 'Walk closer to the build zone' }
-    const offer = landOffer(bounds, side)
-    if (!offer) return { ...base, valid: false, reason: "The park can't grow any further this way" }
-    const withOffer = { ...base, cost: offer.cost, land: offer }
-    const blocked = this.site?.blockReason(stripShape(offer.strip))
-    if (blocked) return { ...withOffer, valid: false, reason: blocked }
-    return this.withAffordability({ ...withOffer, valid: true })
-  }
-
   private previewRoof(x: number, z: number): BuildTarget | null {
     const cell = worldToCell(x, z)
     const base = {
@@ -402,6 +376,32 @@ export class BuildController {
       return { ...target, valid: false, reason: `Need ${net} coins` }
     }
     return target
+  }
+
+  /** Aim just past an edge of the build zone to buy the strip of land beyond it. */
+  private previewLand(x: number, z: number): BuildTarget | null {
+    const cell = worldToCell(x, z)
+    const bounds = this.grid.getBounds()
+    const base = {
+      tool: this.tool,
+      kind: 'cell' as const,
+      cell,
+      action: 'place' as const,
+      cost: 0,
+      refund: 0,
+      label: 'land',
+    }
+    if (this.grid.inBounds(cell)) {
+      return { ...base, valid: false, reason: 'Aim just past the edge of the build zone' }
+    }
+    const side = sideToward(bounds, cell)
+    if (!side) return { ...base, valid: false, reason: 'Walk closer to the build zone' }
+    const offer = landOffer(bounds, side)
+    if (!offer) return { ...base, valid: false, reason: "The park can't grow any further this way" }
+    const withOffer = { ...base, cost: offer.cost, land: offer }
+    const blocked = this.site?.blockReason(stripShape(offer.strip))
+    if (blocked) return { ...withOffer, valid: false, reason: blocked }
+    return this.withAffordability({ ...withOffer, valid: true })
   }
 
   // ---- Applying ---------------------------------------------------------------------------
