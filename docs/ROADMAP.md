@@ -38,7 +38,9 @@ npx tsc --noEmit && npm run check && npm test && npm run build
 Mitchell approved park tiers, building materials and a breeders' assistant. Items with a
 **Needs** line wait until that item is ticked on `main` (ticked means merged).
 
-- [ ] **Park tiers 1: track the tier.** Add a park-tier tracker (Settler, Keeper, Curator,
+- [x] **Park tiers 1: track the tier.** (#21) Also shows a toast when the tier rises, and a tier
+  is never lost, so Park tiers 2 is left with the progress panel.
+  Add a park-tier tracker (Settler, Keeper, Curator,
   Director, Legend, GDD 15.1) worked out from net worth, species owned and pens built, with the
   thresholds in `game-config.ts`. Save and restore it, show the tier on the HUD, and gate
   nothing yet. Old saves get their tier worked out on load.

@@ -34,6 +34,7 @@ import { AutoSeller, MarketSystem } from '@systems/market'
 import { PenGrid } from '@systems/park'
 import { PhotoSystem } from '@systems/photo'
 import { inventoryCapacity, ProductionSystem, ResourceInventory } from '@systems/production'
+import { ParkTierTracker, readParkStats } from '@systems/progression'
 import { Roster } from '@systems/roster'
 import { StaffSystem } from '@systems/staff'
 import { createStateSyncHelpers, type GameStateType, IntegratedStateManager } from '@systems/state'
@@ -86,6 +87,8 @@ export interface GameSystems {
   maps: MapManager
   /** Buyers who pay a premium for specific traits (GDD 7.3). */
   contracts: ContractBoard
+  /** How far the park has come: Settler to Legend (GDD 15.1). */
+  tier: ParkTierTracker
   /** First-person building of fences, troughs and bins on the hub grid. */
   build: BuildModeManager
   /** Winning wild creatures' trust and crating them into the roster. */
@@ -253,6 +256,13 @@ export class SystemsCoordinator {
     const contracts = new ContractBoard(roster, currencyManager, GAME_CONFIG.WORLD_SEED)
     simClock.onTick((tick) => contracts.tick(tick))
 
+    // The park tier is checked once a feeding cycle, after everything else has run
+    const tier = new ParkTierTracker()
+    simClock.onTick((tick) => {
+      if (tick % GAME_CONFIG.ECONOMY.FEED_CYCLE_TICKS !== 0) return
+      tier.update(readParkStats({ currency: currencyManager, roster, codex, grid: park }))
+    })
+
     // Build mode draws the hub grid and lets the player edit it
     const build = new BuildModeManager({
       scene: sceneManager.scene,
@@ -317,6 +327,7 @@ export class SystemsCoordinator {
       arena,
       staff,
       contracts,
+      tier,
       build,
       capture,
       residents,
@@ -332,7 +343,14 @@ export class SystemsCoordinator {
    * Setup callbacks between systems
    */
   private setupSystemCallbacks(): void {
-    const { ui, photo, audio, shaders } = this.systems
+    const { ui, photo, audio, shaders, tier } = this.systems
+
+    // Park tier: shown beside the coins, with a toast when it rises
+    ui.updateParkTier(tier.getTier(), tier.getNext())
+    tier.onChange((reached) => {
+      ui.updateParkTier(reached, tier.getNext())
+      ui.showToast(`Your park is now a ${reached.name} park!`, 4000)
+    })
 
     // Photo system callbacks
     photo.setCallbacks({

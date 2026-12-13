@@ -109,3 +109,11 @@ and hatch, read the Ranch Book, reload.
 - The pen inspector (look into a pen) shows a grey line under each resident with the bonus it
   earns or what the pen is missing, for example "playful: a toy adds 10% output".
 - To try it: build a toy (`J`) in a pen with a playful resident and watch its line change.
+
+## Park tiers
+
+- The coin pill (top right) now shows the park tier: Settler at the start. Hover it to see what
+  the next tier needs (net worth, species owned, pens built).
+- Reaching a tier shows a toast. Selling creatures or pulling down pens never drops the tier.
+- Load an older save: it gets the tier its park has earned, with no toast.
+- Nothing is locked by tier yet.

@@ -30,6 +30,12 @@ import type {
   ResourceInventory,
   ResourceInventorySnapshot,
 } from '@systems/production'
+import {
+  type ParkTierSnapshot,
+  type ParkTierTracker,
+  readParkStats,
+  tierFor,
+} from '@systems/progression'
 import type { Roster, RosterSnapshot } from '@systems/roster'
 import type { StaffSnapshot, StaffSystem } from '@systems/staff'
 
@@ -51,6 +57,7 @@ export interface ParkTargets {
   maps?: MapManager
   arena?: ArenaSystem
   staff?: StaffSystem
+  tier?: ParkTierTracker
   currency: CurrencyManager
   food: FoodManager
 }
@@ -82,6 +89,8 @@ export interface ParkSave {
   arena?: ArenaSnapshot
   /** Keepers. Absent in older saves. */
   staff?: StaffSnapshot
+  /** Highest park tier reached. Absent in older saves, where it is worked out from the park. */
+  tier?: ParkTierSnapshot
   /** Genome seeds of wild creatures that have been crated, so they don't respawn. */
   capturedSeeds: number[]
 }
@@ -102,6 +111,7 @@ export type ParkSection =
   | 'maps'
   | 'arena'
   | 'staff'
+  | 'tier'
   | 'clock'
   | 'captured'
 
@@ -143,6 +153,7 @@ export function capturePark(
     maps: t.maps?.serialize(),
     arena: t.arena?.serialize(),
     staff: t.staff?.serialize(),
+    tier: t.tier?.serialize(),
     capturedSeeds: [...capturedSeeds],
   }
 }
@@ -259,6 +270,16 @@ export function restorePark(
     }
     return true
   })
+
+  // The park tier after everything else, so an older save (or one saved before a threshold was
+  // met) gets the tier the restored park has earned. Restored quietly: loading is not a promotion.
+  if (t.tier) {
+    const tracker = t.tier
+    tracker.reset()
+    if (data.tier !== undefined) section('tier', () => tracker.restore(data.tier))
+    const earned = tierFor(readParkStats(t))
+    if (earned > tracker.getIndex()) tracker.restore({ version: 1, reached: earned })
+  }
 
   return result
 }
