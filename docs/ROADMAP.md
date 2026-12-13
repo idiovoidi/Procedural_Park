@@ -25,12 +25,10 @@ npx tsc --noEmit && npm run check && npm test && npm run build
   bot with tests in `bot.test.ts`; no tuning needed. Drip growth now passes on 12 of 12 seeds and
   breeding/hands-off on 10 of 12 (`docs/BALANCE.md`, "Why some seeds went broke").
 
-- [ ] **Balance 3: judge the guard rails across seeds.** Change `balance.test.ts` so each guard
-  rail checks several seeds (for example the median of 5, plus no seed going broke) instead of
-  one, keep `is deterministic`, and record the bands in `docs/BALANCE.md`.
-  Needs: Balance 2.
-  Verify: all balance tests pass, and still pass when an output value in `game-config.ts` is
-  nudged by 5% either way.
+- [x] **Balance 3: judge the guard rails across seeds.** (#19) Each rail is judged on the median
+  of five seeds, with no seed allowed to go broke; "breeding climbs" counts every creature as it
+  arrives. All rails pass with any output value moved 5% either way (`docs/BALANCE.md`,
+  "Guard rails across seeds").
 
 - [ ] **Temperament output bonus (GDD).** Work is on branch `feat/temperament-output`
   (config `ECONOMY.TEMPERAMENT_OUTPUT`, `temperamentMultiplier` in
@@ -46,7 +44,9 @@ npx tsc --noEmit && npm run check && npm test && npm run build
 Mitchell approved park tiers, building materials and a breeders' assistant. Items with a
 **Needs** line wait until that item is ticked on `main` (ticked means merged).
 
-- [ ] **Park tiers 1: track the tier.** Add a park-tier tracker (Settler, Keeper, Curator,
+- [x] **Park tiers 1: track the tier.** (#21) Also shows a toast when the tier rises, and a tier
+  is never lost, so Park tiers 2 is left with the progress panel.
+  Add a park-tier tracker (Settler, Keeper, Curator,
   Director, Legend, GDD 15.1) worked out from net worth, species owned and pens built, with the
   thresholds in `game-config.ts`. Save and restore it, show the tier on the HUD, and gate
   nothing yet. Old saves get their tier worked out on load.
@@ -119,7 +119,7 @@ Mitchell approved park tiers, building materials and a breeders' assistant. Item
 
 ## Next
 
-- [ ] **Fussy eaters.** A creature eats the trough food it likes best, even when a cheaper food it
+- [ ] *Parked* **Fussy eaters.** A creature eats the trough food it likes best, even when a cheaper food it
   digests well enough is there, and eats food it barely digests (9%) when its favourite runs out,
   emptying the trough for the others (`docs/BALANCE.md`, "Why some seeds went broke"). Make a
   creature skip foods below `ECONOMY.CARE.MIN_TROUGH_EFFICIENCY` (0.25) and, among the foods it
@@ -128,6 +128,17 @@ Mitchell approved park tiers, building materials and a breeders' assistant. Item
   resident eats which food.
   Verify: unit tests in `CareSystem.test.ts` for skipping a 9% food and for an ethereal creature
   leaving crystal to a crystal eater when berries are there; balance tests pass.
+  Parked 2026-12-13: tried on branch `fussy-eaters-wip`. Across 12 seeds, hands-off net worth
+  barely moved, starving rose to 2.8% on some seeds, and breeding/hands-off fell below 1.05 on
+  the default seed. The balance bot stocks each resident's cheapest food without knowing who eats
+  what, so the rule mostly leaves creatures hungry. Do "Bot stocks by who eats what" first.
+
+- [ ] **Bot stocks by who eats what.** The balance bot buys each resident's cheapest adequate
+  food, but in a shared trough a creature eats its favourite of whatever is there, so the food
+  bought for one is eaten by another. Make the bot stock a shared pen with the food each resident
+  will actually eat (use `CareSystem.getLastCycle()` meals), then re-measure Fussy eaters.
+  Verify: `bot.test.ts` test that a mixed pen's restock matches what was eaten last cycle; seed
+  table in `docs/BALANCE.md` no worse; balance tests pass.
 
 - [ ] **Minimap player dot.** `src/game/GameLoop.ts` has a TODO for
   `updateMiniMapPlayerPosition`. Add it to the UI manager and draw the player on the minimap.
@@ -137,6 +148,18 @@ Mitchell approved park tiers, building materials and a breeders' assistant. Item
   (for example `Game.ts` size and the managers that now exist). Check each point against the
   code, delete what is done, and keep what is still true with a file and line.
   Verify: every remaining point names a file that exists.
+
+- [ ] **Faster browser tests.** The E2E job takes about 20 minutes, 19 of them in
+  `npm run test:e2e`, because the tests run two WebGL pages against the Vite dev server, which
+  compiles every module on first load. Run them against the built site (`vite preview` of
+  `dist/`, which the job already builds) and keep the dev server for local runs.
+  Verify: the E2E job passes in CI and its "Run E2E tests" step takes well under 10 minutes.
+
+- [ ] **Smaller first download.** The main script is about 650 kB (190 kB gzipped), past Vite's
+  500 kB warning. Load rarely used parts on demand (the debug panel, the shader debug UI, the
+  arena, the video recorder) with dynamic `import()`.
+  Verify: `npm run build` prints no chunk-size warning; the game starts and each moved panel
+  still opens.
 
 - [ ] **Quieter console.** Replace leftover `console.log` calls in production code with a small
   logger that only prints debug lines in development builds.

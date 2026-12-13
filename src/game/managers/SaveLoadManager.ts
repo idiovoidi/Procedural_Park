@@ -142,6 +142,7 @@ export class SaveLoadManager {
       maps: s.maps,
       arena: s.arena,
       staff: s.staff,
+      tier: s.tier,
       currency: s.currency,
       food: s.food,
     }
@@ -182,6 +183,7 @@ export class SaveLoadManager {
     }
     this.systems.capture.restoreCaptured(result.capturedSeeds)
     this.systems.ui.updateFoodInventory(this.systems.food.getInventory())
+    this.systems.ui.updateParkTier(this.systems.tier.getTier(), this.systems.tier.getNext())
 
     const minutes = awayMinutes(result)
     const away = minutes >= 1 ? `, the park ran ${minutes} min while you were away` : ''
