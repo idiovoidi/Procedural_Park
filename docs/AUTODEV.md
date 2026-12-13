@@ -34,7 +34,7 @@ it from top to bottom. It produces at most one pull request per run.
    - tuning values go in `src/core/constants/game-config.ts`;
    - new systems follow the manager + `serialize`/`restore` + barrel `index.ts` + tests pattern;
    - add or update unit tests next to the code for the item's "Verify" line;
-   - update `docs/PLAYTEST.md` if players will notice the change.
+   - if players will notice the change, add playtest steps in a new file `docs/playtest/<item>.md`.
 7. **Run the full pipeline** and fix anything it reports:
 
    ```bash
