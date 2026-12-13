@@ -128,3 +128,8 @@ and hatch, read the Ranch Book, reload.
 - Remove it: half the coins and half the materials (rounded down) come back.
 - A new park with no resources can still fence a pen, add a trough, bin, plant and pond.
 - Pieces built before this change also return materials when removed (at most a few units).
+
+## Creature variety report
+
+- Nothing changes in game. Run `npm run variety`: it prints the spread of 2,000 wild creatures and
+  of bred lines, matching the "Findings" in `docs/CREATURES.md`.
