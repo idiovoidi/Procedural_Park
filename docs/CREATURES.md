@@ -8,7 +8,9 @@ palette, the pattern, the head and eyes, limbs, wings, tail, and a budget of opt
 structure share a species and a species name (`species-name.ts`).
 
 Breeding (`breed.ts`) keeps one parent's body whole, takes each part group from either parent,
-blends genes and colours, and sometimes mutates or gains a part neither parent had.
+and takes each gene and the colour scheme mostly from one parent, pulled a little toward the
+other with a small random nudge (`INHERIT` in `breed.ts`). It sometimes mutates or gains a part
+neither parent had.
 
 ## Checking variety from code
 
@@ -30,6 +32,8 @@ What the measures mean:
 - **Pattern contrast**: the contrast ratio between the body colour and the pattern colour
   (1 means the same brightness; below 1.5 a pattern is hard to see).
 - **Plain**: a solid colour with no optional parts at all.
+- **Colour spread**: the average distance between two creatures' body colours on the colour
+  wheel.
 - **Kept after N generations**: the last generation's spread divided by the first's. Near 100%
   means bred lines stay as varied as the creatures they came from.
 
@@ -47,16 +51,16 @@ Wild creatures (2000)
   pattern contrast (median): 1.40, faint: 55%
   plain (solid, no optional parts): 4%
 Bred lines (20 creatures, no new blood)
-  after 2 generations: gene spread kept 64%, colour spread kept 64%, species kept 95%
-  after 4 generations: gene spread kept 38%, colour spread kept 37%, species kept 90%
-  after 8 generations: gene spread kept 23%, colour spread kept 12%, species kept 85%
+  after 2 generations: gene spread kept 64%, colour spread kept 74%, species kept 95%
+  after 4 generations: gene spread kept 38%, colour spread kept 44%, species kept 90%
+  after 8 generations: gene spread kept 23%, colour spread kept 14%, species kept 85%
 ```
 
 Weak spots, each a roadmap item ("Creature generation" in `docs/ROADMAP.md`):
 
 1. **Bred lines turn alike.** Every gene and hue of a child is a blend between its parents, so
    each generation pulls toward the average. After 8 generations a line keeps 23% of its shape
-   spread and 12% of its colour spread: a breeder's park drifts toward one colour.
+   spread and 14% of its colour spread: a breeder's park drifts toward one colour.
 2. **Half of all patterns barely show.** The pattern colour is always the same saturation and
    lightness (0.7, 0.4), whatever the body colour, so on mid-dark bodies spots and stripes are
    nearly the same brightness as the skin (median contrast 1.40).
@@ -66,3 +70,18 @@ Weak spots, each a roadmap item ("Creature generation" in `docs/ROADMAP.md`):
    terrestrial creatures; ethereal and crystalline creatures can only be solid or gradient.
 5. **Individuals in a species look the same.** Shape genes change body width by only 0.88 to
    1.12 and most genes sit near 0.5, so two creatures of one species differ by a few percent.
+
+## After the fixes
+
+**Bred lines keep their looks** (genes and colours from mostly one parent, `INHERIT`):
+
+```
+  after 2 generations: gene spread kept 107%, colour spread kept 75%, species kept 100%
+  after 4 generations: gene spread kept 103%, colour spread kept 69%, species kept 100%
+  after 8 generations: gene spread kept 94%, colour spread kept 45%, species kept 80%
+```
+
+Some colour loss is left on purpose: twenty creatures bred only among themselves lose colours
+by chance (a colour whose last carrier is not picked is gone), about 40% over 8 generations even
+when every child copies a parent exactly. New wild creatures and the "new colour" mutation bring
+colours back in play.

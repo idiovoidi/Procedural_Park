@@ -133,3 +133,11 @@ and hatch, read the Ranch Book, reload.
 
 - Nothing changes in game. Run `npm run variety`: it prints the spread of 2,000 wild creatures and
   of bred lines, matching the "Findings" in `docs/CREATURES.md`.
+
+## Bred lines keep their looks
+
+- Breed two creatures of very different colours: babies take mostly one parent's colours, with a
+  slight tint from the other, instead of always a muddy in-between.
+- Litter-mates differ a little in colour and shape from each other.
+- Breed a line for several generations: it keeps stout and slim, long and short individuals, and
+  does not all drift to one colour.

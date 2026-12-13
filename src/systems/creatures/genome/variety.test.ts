@@ -38,4 +38,13 @@ describe('creature variety', () => {
   it('few wild creatures are completely plain', () => {
     expect(wild.plain).toBeLessThan(0.15)
   })
+
+  it('bred lines keep most of their variety', () => {
+    // Twenty creatures bred among themselves for 8 generations, averaged over three seeds.
+    const runs = [7, 8, 9].map((seed) => measureBreedingDrift(8, 20, seed))
+    const avg = (pick: (d: (typeof runs)[number]) => number) =>
+      runs.reduce((sum, d) => sum + pick(d), 0) / runs.length
+    expect(avg((d) => d.geneSpreadKept)).toBeGreaterThan(0.6)
+    expect(avg((d) => d.hueSpreadKept)).toBeGreaterThan(0.5)
+  })
 })

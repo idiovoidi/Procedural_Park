@@ -42,7 +42,7 @@ Mitchell asked to keep refining how creatures are generated. Findings and the me
 - [x] **Creature variety report.** (#36) `measureWildVariety` and `measureBreedingDrift` in
   `src/systems/creatures/genome/variety.ts`, `npm run variety`, guard rails for what is healthy.
 
-- [ ] **Bred lines keep their looks.** A child's genes and colours come mostly from one parent
+- [x] **Bred lines keep their looks.** (#37) A child's genes and colours come mostly from one parent
   or the other (with a little blending and noise) instead of always the average, so breeding
   does not pull every line toward one shape and one colour.
   Verify: after 8 generations, gene spread kept at least 60% and colour spread kept at least 50%

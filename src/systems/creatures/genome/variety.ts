@@ -67,13 +67,18 @@ const spread = (values: number[]): number => {
   return Math.sqrt(values.reduce((a, b) => a + (b - mean) ** 2, 0) / values.length)
 }
 
-/** Spread of hues on the colour wheel (so 0.95 and 0.05 count as close). */
+/** Average distance between two creatures' hues on the colour wheel, in turns (0 to 0.5). */
 const hueSpread = (hues: number[]): number => {
-  const x = hues.reduce((a, h) => a + Math.cos(h * 2 * Math.PI), 0) / hues.length
-  const y = hues.reduce((a, h) => a + Math.sin(h * 2 * Math.PI), 0) / hues.length
-  // Circular standard deviation, in turns.
-  const r = Math.min(1, Math.hypot(x, y))
-  return Math.sqrt(-2 * Math.log(Math.max(r, 1e-9))) / (2 * Math.PI)
+  let total = 0
+  let pairs = 0
+  for (let i = 0; i < hues.length; i++) {
+    for (let j = i + 1; j < hues.length; j++) {
+      const d = Math.abs(hues[i] - hues[j]) % 1
+      total += Math.min(d, 1 - d)
+      pairs++
+    }
+  }
+  return pairs ? total / pairs : 0
 }
 
 const geneSpreadOf = (genomes: Genome[]): number =>

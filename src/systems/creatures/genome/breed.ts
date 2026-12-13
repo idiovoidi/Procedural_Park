@@ -12,6 +12,14 @@ import {
 
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value))
 
+/**
+ * How a child inherits genes and colours. BLEND (genes) and HUE_BLEND (colours) are the most a
+ * child is pulled from one parent toward the other; NOISE and HUE_NOISE are the width of the small
+ * random nudge on top. Tuned with
+ * `npm run variety` so a bred line keeps most of its spread over many generations.
+ */
+export const INHERIT = { BLEND: 0.25, NOISE: 0.2, HUE_BLEND: 0.1, HUE_NOISE: 0.1 } as const
+
 /** Average two hues on the color wheel, so 0.95 and 0.05 blend to 0.0, not 0.5. */
 function blendHue(a: number, b: number, weight: number): number {
   const delta = ((((b - a) % 1) + 1.5) % 1) - 0.5
@@ -22,7 +30,7 @@ function blendHue(a: number, b: number, weight: number): number {
  * Cross two genomes into a child. The child keeps one parent's body (plan,
  * torso, limbs, head) so its silhouette stays coherent, then each part group
  * comes from either parent where the child's body can carry it. Genes and
- * colors blend. The same parents and seed always give the same child.
+ * colours come mostly from one parent. The same parents and seed always give the same child.
  *
  * A child is not reproducible from its seed alone (it is not `generateGenome(seed)`),
  * so store the whole genome.
@@ -38,28 +46,41 @@ export function crossover(
   const bodyParent = rand() < 0.5 ? a : b
   const pick = <T>(first: T, second: T): T => (rand() < 0.5 ? first : second)
 
+  // Each gene and colour comes mostly from one parent, pulled a little toward the other, with a
+  // small nudge. Always taking the average would pull every bred line toward one shape and one
+  // colour (docs/CREATURES.md, "Bred lines turn alike").
+  const inherit = (x: number, y: number) => {
+    const [from, toward] = rand() < 0.5 ? [x, y] : [y, x]
+    return clamp01(lerp(from, toward, rand() * INHERIT.BLEND) + (rand() - 0.5) * INHERIT.NOISE)
+  }
   const genes: Genes = {
-    girth: clamp01(lerp(a.genes.girth, b.genes.girth, rand())),
-    length: clamp01(lerp(a.genes.length, b.genes.length, rand())),
-    head: clamp01(lerp(a.genes.head, b.genes.head, rand())),
-    eye: clamp01(lerp(a.genes.eye, b.genes.eye, rand())),
-    limb: clamp01(lerp(a.genes.limb, b.genes.limb, rand())),
-    tail: clamp01(lerp(a.genes.tail, b.genes.tail, rand())),
-    wing: clamp01(lerp(a.genes.wing, b.genes.wing, rand())),
+    girth: inherit(a.genes.girth, b.genes.girth),
+    length: inherit(a.genes.length, b.genes.length),
+    head: inherit(a.genes.head, b.genes.head),
+    eye: inherit(a.genes.eye, b.genes.eye),
+    limb: inherit(a.genes.limb, b.genes.limb),
+    tail: inherit(a.genes.tail, b.genes.tail),
+    wing: inherit(a.genes.wing, b.genes.wing),
     glow: 0,
   }
 
   const rarity = clamp01((a.rarity + b.rarity) / 2 + rarityLift + (rand() - 0.5) * 0.1)
   genes.glow = Math.max(0, (rarity - 0.75) / 0.25)
 
-  const blend = rand()
+  // The palette keeps one parent's colour scheme, pulled a little toward the other parent's.
+  const [colourParent, otherParent] = rand() < 0.5 ? [a, b] : [b, a]
+  const blend = rand() * INHERIT.HUE_BLEND
+  const hueNudge = (rand() - 0.5) * INHERIT.HUE_NOISE
+  const shiftHue = (hue: number) => (((hue + hueNudge) % 1) + 1) % 1
+  const from = colourParent.palette
+  const toward = otherParent.palette
   const palette: GenomePalette = {
-    scheme: pick(a.palette.scheme, b.palette.scheme),
-    baseHue: blendHue(a.palette.baseHue, b.palette.baseHue, blend),
-    accentHue: blendHue(a.palette.accentHue, b.palette.accentHue, blend),
-    patternHue: blendHue(a.palette.patternHue, b.palette.patternHue, blend),
-    saturation: lerp(a.palette.saturation, b.palette.saturation, blend),
-    lightness: lerp(a.palette.lightness, b.palette.lightness, blend),
+    scheme: from.scheme,
+    baseHue: shiftHue(blendHue(from.baseHue, toward.baseHue, blend)),
+    accentHue: shiftHue(blendHue(from.accentHue, toward.accentHue, blend)),
+    patternHue: shiftHue(blendHue(from.patternHue, toward.patternHue, blend)),
+    saturation: lerp(from.saturation, toward.saturation, blend),
+    lightness: lerp(from.lightness, toward.lightness, blend),
   }
 
   const partSeeds = {} as Record<PartFamily, number>
