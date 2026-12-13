@@ -198,7 +198,7 @@ export class BreedingUIManager {
       )
     }
     lines.push(
-      `Colours blend between the parents. ${pct(odds.mutationChance)} chance of a small mutation.`
+      `Colours come mostly from one parent, tinted by the other. ${pct(odds.mutationChance)} chance of a small mutation.`
     )
     return lines
   }
