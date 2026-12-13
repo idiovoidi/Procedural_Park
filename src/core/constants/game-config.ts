@@ -432,6 +432,16 @@ export const GAME_CONFIG = {
       FULLNESS_PER_MEAL: 25,
       /** A creature only eats when its fullness has dropped to this or below. */
       EAT_AT_OR_BELOW: 85,
+      /**
+       * A creature leaves trough food it digests worse than this: at 9% it would eat ten
+       * servings for one serving's worth and empty the trough for everyone else.
+       */
+      MIN_TROUGH_EFFICIENCY: 0.25,
+      /**
+       * A creature takes a food it likes a little less (by up to this much diet efficiency) when
+       * its favourite in the trough is another resident's favourite too, leaving it to them.
+       */
+      SHARE_FOOD_WITHIN: 0.2,
       /** Servings one trough holds. */
       TROUGH_CAPACITY_SERVINGS: 20,
       /** Servings one feeder hopper holds; it tops the pen's troughs up every cycle. */

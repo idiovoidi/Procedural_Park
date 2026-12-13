@@ -240,7 +240,7 @@ export class CareSystem {
       // 2. Penned creatures eat if they're hungry and there's food.
       let mealHappiness = 0
       if (penned && creature.fullness <= CARE.EAT_AT_OR_BELOW) {
-        const meal = this.eat(creature)
+        const meal = this.eat(creature, byPen.get(creature.penId as string) ?? [])
         if (meal) {
           summary.fed++
           summary.meals.push(meal)
@@ -268,15 +268,17 @@ export class CareSystem {
     return summary
   }
 
-  /** Eat the best food available from the pen's trough. Returns null if nothing was eaten. */
-  private eat(creature: Readonly<OwnedCreature>): MealResult | null {
+  /** Eat from the pen's trough (see `pickTroughFood`). Returns null if nothing was eaten. */
+  private eat(
+    creature: Readonly<OwnedCreature>,
+    residents: readonly Readonly<OwnedCreature>[]
+  ): MealResult | null {
     const penId = creature.penId as string
     const stock = this.troughs.get(penId)
     if (!stock) return null
 
-    // Best match among the foods actually in the trough.
-    const best = rankFoods(creature.genome).find((f) => (stock[f.foodId] ?? 0) > 0)
-    if (!best || best.efficiency <= 0) return null
+    const best = pickTroughFood(creature, residents, stock)
+    if (!best) return null
 
     const needed = getFoodPerCycle(creature.genome, best.efficiency)
     const eaten = Math.min(needed, stock[best.foodId])
@@ -390,4 +392,57 @@ export class CareSystem {
     this.lastSummary = null
     return true
   }
+}
+
+/**
+ * Which trough food a creature eats. It never touches a food it digests worse than
+ * `CARE.MIN_TROUGH_EFFICIENCY` (it goes hungry instead, so the trough is left for others), unless
+ * nothing suits it that well, when it still eats its best possible food. Of the
+ * rest it takes its best, unless another resident also ranks that food first and needs it more:
+ * then, if it has a food it likes nearly as well (within `CARE.SHARE_FOOD_WITHIN`), it eats that
+ * and leaves its favourite to the other. "Needs it more" means the other would lose more by
+ * eating its own second choice (or has none).
+ */
+export function pickTroughFood(
+  creature: Readonly<Pick<OwnedCreature, 'id' | 'genome'>>,
+  residents: readonly Readonly<Pick<OwnedCreature, 'id' | 'genome'>>[],
+  stock: Readonly<Record<string, number>>
+): { foodId: string; efficiency: number } | null {
+  const edible = (genome: Pick<OwnedCreature, 'genome'>['genome']) => {
+    const ranked = rankFoods(genome)
+    // A creature so picky that nothing suits it that well still eats its best possible food.
+    const floor = Math.min(CARE.MIN_TROUGH_EFFICIENCY, ranked[0]?.efficiency ?? 0)
+    return ranked.filter(
+      (f) => (stock[f.foodId] ?? 0) > 0 && f.efficiency > 0 && f.efficiency >= floor
+    )
+  }
+  /** The next-best food within reach, and how much is lost by eating it instead. */
+  const fallback = (foods: ReturnType<typeof edible>, avoid: ReadonlySet<string>) => {
+    const best = foods[0]
+    const near = foods.filter(
+      (f) => f.foodId !== best.foodId && best.efficiency - f.efficiency <= CARE.SHARE_FOOD_WITHIN
+    )
+    const spare = near.find((f) => !avoid.has(f.foodId)) ?? near[0]
+    return spare ? { spare, loss: best.efficiency - spare.efficiency } : null
+  }
+
+  const mine = edible(creature.genome)
+  const best = mine[0]
+  if (!best) return null
+
+  const othersFirst = new Map<string, number>() // food -> the largest loss among residents who rank it first
+  for (const other of residents) {
+    if (other.id === creature.id) continue
+    const theirs = edible(other.genome)
+    if (theirs.length === 0) continue
+    const loss = fallback(theirs, new Set())?.loss ?? Number.POSITIVE_INFINITY
+    const first = theirs[0].foodId
+    othersFirst.set(first, Math.max(othersFirst.get(first) ?? 0, loss))
+  }
+
+  const rivalLoss = othersFirst.get(best.foodId)
+  if (rivalLoss === undefined) return best
+  const mineFallback = fallback(mine, new Set(othersFirst.keys()))
+  if (mineFallback && mineFallback.loss < rivalLoss) return mineFallback.spare
+  return best
 }
