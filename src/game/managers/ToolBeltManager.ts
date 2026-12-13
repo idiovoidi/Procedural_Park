@@ -1,5 +1,6 @@
 import { stockPen } from '@systems/care'
 import { scorePen } from '@systems/park'
+import { temperamentNote } from '@systems/production'
 import type { PenInspectorView, ToolBeltSlot } from '@ui/components/tool-belt'
 import type { GameSystems } from '../SystemsCoordinator'
 
@@ -232,6 +233,10 @@ export class ToolBeltManager {
         fullness: c.fullness,
         happiness: c.happiness,
         quality: quality.get(c.id)?.quality ?? 0,
+        temperament: temperamentNote(c.genome.temperament, {
+          props: pen.props,
+          residents: residents.length,
+        }),
       })),
     }
   }

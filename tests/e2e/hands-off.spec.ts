@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test'
+import type { Genome } from '../../src/systems/creatures/genome'
+import { rankFoods } from '../../src/systems/economy'
 
 /**
  * M2 exit in the real game: a pen with a trough, hopper, bin, auto-collector, farms, valve and
@@ -22,7 +24,16 @@ test('a stocked pen runs hands-off and sells by itself', async ({ page }) => {
   await page.goto('./')
   await page.waitForSelector('#tool-belt .tb-slot', { timeout: 120_000 })
 
-  const result = await page.evaluate(async () => {
+  // Food ranking runs here in Node, from the source, so the test works against the built site too.
+  const genome: Genome = await page.evaluate(() =>
+    sys()
+      .creatures.getAllCreatures()
+      .map((i: { genome: unknown }) => i.genome)
+      .find((g: { size: string; temperament: string }) => g.size !== 'huge' && g.temperament !== 'aggressive')
+  )
+  const best = rankFoods(genome)[0].foodId
+
+  const result = await page.evaluate(async (best: string) => {
     const s = sys()
     s.currency.addMoney(3000, 'test')
     const c = s.build.getController()
@@ -54,8 +65,6 @@ test('a stocked pen runs hands-off and sells by itself', async ({ page }) => {
       .getAllCreatures()
       .map((i: { genome: unknown }) => i.genome)
       .find((g: { size: string; temperament: string }) => g.size !== 'huge' && g.temperament !== 'aggressive')
-    const eco = await import('/Procedural_Park/src/systems/economy/index.ts')
-    const best = eco.rankFoods(genome)[0].foodId
     const stats = { fullness: 100, happiness: 100, trust: 100 }
     for (let i = 0; i < 2; i++) s.roster.assignToPen(s.roster.add(genome, { stats }).id, pen.id)
     s.care.stock(pen.id, best, 60)
@@ -66,7 +75,7 @@ test('a stocked pen runs hands-off and sells by itself', async ({ page }) => {
       earned: s.currency.getBalance() - before,
       starving: s.roster.list().filter((cr: { fullness: number }) => cr.fullness <= 0).length,
     }
-  })
+  }, best)
 
   expect(result.starving).toBe(0)
   expect(result.earned).toBeGreaterThan(0)
