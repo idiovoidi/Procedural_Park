@@ -47,4 +47,9 @@ describe('creature variety', () => {
     expect(avg((d) => d.geneSpreadKept)).toBeGreaterThan(0.6)
     expect(avg((d) => d.hueSpreadKept)).toBeGreaterThan(0.5)
   })
+
+  it('patterns stand out from the body', () => {
+    expect(wild.patternContrast).toBeGreaterThan(2)
+    expect(wild.faintPatterns).toBeLessThan(0.15)
+  })
 })

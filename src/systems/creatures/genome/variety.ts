@@ -1,6 +1,5 @@
-import { makePalette } from '@rendering/models/creature/palette'
-import * as THREE from 'three'
 import { crossover, mutate } from './breed'
+import { bodyColour, contrast } from './colour'
 import { deriveAnatomy } from './derive'
 import { generateGenome } from './genome'
 import { hashSeed } from './random'
@@ -85,19 +84,6 @@ const geneSpreadOf = (genomes: Genome[]): number =>
   GENE_KEYS.reduce((sum, key) => sum + spread(genomes.map((g) => g.genes[key])), 0) /
   GENE_KEYS.length
 
-const luminance = (c: THREE.Color): number => {
-  const lin = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
-  // Read the colour back as sRGB, whatever working space three.js keeps it in.
-  const rgb = c.getRGB({ r: 0, g: 0, b: 0 }, THREE.SRGBColorSpace)
-  return 0.2126 * lin(rgb.r) + 0.7152 * lin(rgb.g) + 0.0722 * lin(rgb.b)
-}
-
-/** WCAG-style contrast ratio between two colours (1 = identical brightness, 21 = black on white). */
-export function contrast(a: THREE.Color, b: THREE.Color): number {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
-  return (hi + 0.05) / (lo + 0.05)
-}
-
 export function measureWildVariety(count = 2000, seed = 42): WildVariety {
   const genomes = Array.from({ length: count }, (_, i) => generateGenome(hashSeed(seed, i)))
 
@@ -114,7 +100,7 @@ export function measureWildVariety(count = 2000, seed = 42): WildVariety {
 
   const patterned = genomes.filter((g) => g.pattern !== 'solid')
   const contrasts = patterned
-    .map((g) => contrast(makePalette(g.palette).base, deriveAnatomy(g).patternColor))
+    .map((g) => contrast(bodyColour(g.palette), deriveAnatomy(g).patternColor))
     .sort((a, b) => a - b)
 
   const plain = genomes.filter(

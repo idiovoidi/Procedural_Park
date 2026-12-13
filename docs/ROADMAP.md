@@ -48,7 +48,7 @@ Mitchell asked to keep refining how creatures are generated. Findings and the me
   Verify: after 8 generations, gene spread kept at least 60% and colour spread kept at least 50%
   (new rails in `variety.test.ts`); breeding and balance tests pass.
 
-- [ ] **Patterns that show.** Pick the pattern colour's lightness and saturation from the body
+- [x] **Patterns that show.** (#38) Pick the pattern colour's lightness and saturation from the body
   colour (darker on light bodies, lighter on dark ones) instead of a fixed 0.7 and 0.4.
   Verify: median pattern contrast at least 2 and faint patterns under 15% (new rails).
 

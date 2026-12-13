@@ -85,3 +85,7 @@ Some colour loss is left on purpose: twenty creatures bred only among themselves
 by chance (a colour whose last carrier is not picked is gone), about 40% over 8 generations even
 when every child copies a parent exactly. New wild creatures and the "new colour" mutation bring
 colours back in play.
+
+**Patterns that show** (`patternColour` in `colour.ts`): the pattern colour is stepped darker or
+lighter than the body until the contrast reaches 2.2. Median pattern contrast went from 1.40 to
+2.38, and faint patterns from 55% to 0%.

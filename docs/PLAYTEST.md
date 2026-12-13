@@ -141,3 +141,9 @@ and hatch, read the Ranch Book, reload.
 - Litter-mates differ a little in colour and shape from each other.
 - Breed a line for several generations: it keeps stout and slim, long and short individuals, and
   does not all drift to one colour.
+
+## Patterns that show
+
+- Look at spotted, striped, tiger, leopard and patchy creatures: the marks stand out clearly from
+  the skin, darker on light creatures and lighter on dark ones, in the pattern's own colour.
+- Gradient creatures show a clear band across the middle.
