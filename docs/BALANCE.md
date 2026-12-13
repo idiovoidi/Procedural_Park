@@ -179,3 +179,35 @@ still uneven, for Balance 3 and later items:
 - **One bin per pen overflows on fibre-heavy seeds.** On seed 10 about a fifth of the output is
   wasted even when selling everything, because several large fibre creatures fill a pen's bin
   inside one collection. Players have auto-collectors and more bins; the bot builds one bin.
+
+## Guard rails across seeds (Balance 3)
+
+`balance.test.ts` now plays every guard rail on five seeds (1337, 1, 2, 3, 4) and judges the
+**median**, with a few rules that must hold on **every** seed: the opening never soft-locks, no
+seed goes broke (coins left at the end and worth more at minute 240 than at 60, also in the
+harsh market and with `drip` selling), nobody starves, food never costs more than sales, and
+breeding produces creatures rarer than the founders. One unlucky seed can no longer flip a
+rail, and one lucky seed can no longer hide a problem.
+
+The "breeding climbs" measure now counts every creature as it arrives (all bred creatures
+against all founders captured) instead of looking at who is left at minute 240. Contracts take
+bred creatures and the bot culls poor ones, so the old measure swung from +0.39 to -0.48 on
+seed 1337 when one output value moved by 5%; the new one stays between +0.15 and +0.38.
+
+Bands on the five seeds at the time of writing (median, then lowest to highest):
+
+| Measure | Median | Range | Rail |
+| --- | --- | --- | --- |
+| Net worth growth, minute 60 to 120 | 1.50 | 1.22 to 2.12 | median above 1.05 |
+| Net worth growth, minute 120 to 240 | 1.54 | 1.37 to 1.64 | median above 1.05 |
+| Net worth growth, minute 60 to 240 | 2.28 | 1.87 to 3.35 | median below 6 |
+| Income at 240 over income at 60 | 1.05 | 0.67 to 1.24 | median below 6 |
+| Margin over food | 0.49 | 0.42 to 0.61 | median 0.08 to 0.75, every seed above 0 |
+| Wasted output | 1% | 1% to 2% | median below 15% |
+| Starving | 0% | 0% | every seed below 3% |
+| Breeding over hands-off | 1.43 | 1.10 to 1.62 | median 1.05 to 3 |
+| Drip growth, minute 60 to 240 | 2.28 | 2.16 to 2.62 | median above 1.05, none broke |
+| Drip margin | 0.56 | 0.50 to 0.60 | median above 0.08 |
+
+Robustness check: every guard rail still passes with all base output values, or any single
+archetype's, moved 5% up or down (12 variations). Run the same check before tuning output.
