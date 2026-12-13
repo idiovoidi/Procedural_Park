@@ -1,10 +1,38 @@
 import { BIOME_COLORS, GAME_CONFIG } from '@core/constants'
 import type * as THREE from 'three'
 
+export interface MapBounds {
+  minX: number
+  maxX: number
+  minZ: number
+  maxZ: number
+}
+
+/** Edge gap (px) that keeps the player dot fully inside the map. */
+const DOT_MARGIN = 6
+
+/**
+ * Where a world point lands on a square map of `size` px covering `bounds`. With `margin`, the
+ * result is kept that far inside the edges, so a player off the map still shows at its rim.
+ */
+export function toMiniMap(
+  point: { x: number; z: number },
+  bounds: MapBounds,
+  size: number,
+  margin?: number
+): { x: number; y: number } {
+  const x = ((point.x - bounds.minX) / (bounds.maxX - bounds.minX)) * size
+  const y = ((point.z - bounds.minZ) / (bounds.maxZ - bounds.minZ)) * size
+  if (margin === undefined) return { x, y }
+  const clamp = (v: number) => Math.max(margin, Math.min(size - margin, v))
+  return { x: clamp(x), y: clamp(y) }
+}
+
 export class MiniMap {
   private miniMapCanvas: HTMLCanvasElement
   private miniMapCtx: CanvasRenderingContext2D | null
   private playerDot: HTMLDivElement
+  private lastDot = ''
 
   constructor() {
     this.miniMapCanvas = document.getElementById('mini-map-canvas') as HTMLCanvasElement
@@ -37,55 +65,61 @@ export class MiniMap {
     this.miniMapCtx.fillRect(0, 0, GAME_CONFIG.MINIMAP_SIZE, GAME_CONFIG.MINIMAP_SIZE)
   }
 
+  /** Redraws the whole map: the background and the player dot. */
   public update(
     playerPosition: { x: number; z: number },
     pathPoints: THREE.Vector3[],
     biomes?: Map<string, string>
   ) {
-    // Skip if mini-map is not properly initialized
-    if (!this.miniMapCanvas || !this.miniMapCtx) {
-      return
-    }
-
-    this.clear()
-
-    // Calculate bounds for the map
-    const bounds = GAME_CONFIG.MINIMAP_BOUNDS
-    const mapSize = GAME_CONFIG.MINIMAP_SIZE
-
-    // Draw biome background if available
-    if (biomes) {
-      this.drawBiomes(biomes, bounds, mapSize)
-    }
-
-    // Draw the path
-    this.drawPath(pathPoints, bounds, mapSize)
-
-    // Update player dot position
-    this.updatePlayerDot(playerPosition, bounds, mapSize)
+    this.drawBackground(pathPoints, biomes)
+    this.setPlayerPosition(playerPosition)
   }
 
-  private drawBiomes(
-    biomes: Map<string, string>,
-    bounds: { minX: number; maxX: number; minZ: number; maxZ: number },
-    mapSize: number
+  /** Draws what does not move (biomes and the ride track). Call once, or when they change. */
+  public drawBackground(
+    pathPoints: ReadonlyArray<{ x: number; z: number }>,
+    biomes?: Map<string, string>
   ) {
-    if (!this.miniMapCtx) return
+    if (!this.miniMapCanvas || !this.miniMapCtx) return
+    this.clear()
+    const bounds = GAME_CONFIG.MINIMAP_BOUNDS
+    const mapSize = GAME_CONFIG.MINIMAP_SIZE
+    if (biomes) this.drawBiomes(biomes, bounds, mapSize)
+    this.drawPath(pathPoints, bounds, mapSize)
+  }
 
-    // Draw biome patches (simplified)
+  /** Moves the player dot. Cheap: call every frame. */
+  public setPlayerPosition(playerPosition: { x: number; z: number }) {
+    if (!this.playerDot) return
+    const { x, y } = toMiniMap(
+      playerPosition,
+      GAME_CONFIG.MINIMAP_BOUNDS,
+      GAME_CONFIG.MINIMAP_SIZE,
+      DOT_MARGIN
+    )
+    const key = `${Math.round(x)},${Math.round(y)}`
+    if (key === this.lastDot) return
+    this.lastDot = key
+    this.playerDot.style.left = `${Math.round(x)}px`
+    this.playerDot.style.top = `${Math.round(y)}px`
+  }
+
+  private drawBiomes(biomes: Map<string, string>, bounds: MapBounds, mapSize: number) {
+    if (!this.miniMapCtx) return
+    const cell = Math.ceil(
+      (GAME_CONFIG.MINIMAP_BIOME_SAMPLE_STEP / (bounds.maxX - bounds.minX)) * mapSize
+    )
     for (const [position, biome] of biomes) {
       const [x, z] = position.split(',').map(Number)
-      const screenX = ((x - bounds.minX) / (bounds.maxX - bounds.minX)) * mapSize
-      const screenZ = ((z - bounds.minZ) / (bounds.maxZ - bounds.minZ)) * mapSize
-
+      const p = toMiniMap({ x, z }, bounds, mapSize)
       this.miniMapCtx.fillStyle = BIOME_COLORS[biome] || BIOME_COLORS.default
-      this.miniMapCtx.fillRect(screenX - 5, screenZ - 5, 10, 10)
+      this.miniMapCtx.fillRect(p.x - cell / 2, p.y - cell / 2, cell, cell)
     }
   }
 
   private drawPath(
-    pathPoints: THREE.Vector3[],
-    bounds: { minX: number; maxX: number; minZ: number; maxZ: number },
+    pathPoints: ReadonlyArray<{ x: number; z: number }>,
+    bounds: MapBounds,
     mapSize: number
   ) {
     if (!this.miniMapCtx || pathPoints.length < 2) return
@@ -93,37 +127,35 @@ export class MiniMap {
     this.miniMapCtx.strokeStyle = '#6cf'
     this.miniMapCtx.lineWidth = 2
     this.miniMapCtx.beginPath()
-
-    for (let i = 0; i < pathPoints.length; i++) {
-      const point = pathPoints[i]
-      const screenX = ((point.x - bounds.minX) / (bounds.maxX - bounds.minX)) * mapSize
-      const screenZ = ((point.z - bounds.minZ) / (bounds.maxZ - bounds.minZ)) * mapSize
-
-      if (i === 0) {
-        this.miniMapCtx.moveTo(screenX, screenZ)
-      } else {
-        this.miniMapCtx.lineTo(screenX, screenZ)
-      }
-    }
-
+    pathPoints.forEach((point, i) => {
+      const p = toMiniMap(point, bounds, mapSize)
+      if (i === 0) this.miniMapCtx?.moveTo(p.x, p.y)
+      else this.miniMapCtx?.lineTo(p.x, p.y)
+    })
     this.miniMapCtx.stroke()
   }
+}
 
-  private updatePlayerDot(
-    playerPosition: { x: number; z: number },
-    bounds: { minX: number; maxX: number; minZ: number; maxZ: number },
-    mapSize: number
-  ) {
-    if (!this.playerDot) return
-
-    const screenX = ((playerPosition.x - bounds.minX) / (bounds.maxX - bounds.minX)) * mapSize
-    const screenZ = ((playerPosition.z - bounds.minZ) / (bounds.maxZ - bounds.minZ)) * mapSize
-
-    // Clamp to canvas bounds
-    const clampedX = Math.max(6, Math.min(mapSize - 6, screenX))
-    const clampedZ = Math.max(6, Math.min(mapSize - 6, screenZ))
-
-    this.playerDot.style.left = `${clampedX}px`
-    this.playerDot.style.top = `${clampedZ}px`
+/** Points along the ride track, spaced by MINIMAP_PATH_STEP of its length. */
+export function miniMapTrack(curve: {
+  getPoint(t: number): { x: number; z: number }
+}): Array<{ x: number; z: number }> {
+  const step = GAME_CONFIG.MINIMAP_PATH_STEP
+  const points: Array<{ x: number; z: number }> = []
+  for (let t = 0; t <= 1 + 1e-9; t += step) {
+    const p = curve.getPoint(Math.min(1, t))
+    points.push({ x: p.x, z: p.z })
   }
+  return points
+}
+
+/** Biome samples on a grid, keyed "x,z", for the mini-map background. */
+export function miniMapBiomes(biomeAt: (x: number, z: number) => string): Map<string, string> {
+  const { min, max } = GAME_CONFIG.MINIMAP_BIOME_SAMPLE_RANGE
+  const step = GAME_CONFIG.MINIMAP_BIOME_SAMPLE_STEP
+  const biomes = new Map<string, string>()
+  for (let x = min; x <= max; x += step) {
+    for (let z = min; z <= max; z += step) biomes.set(`${x},${z}`, biomeAt(x, z))
+  }
+  return biomes
 }

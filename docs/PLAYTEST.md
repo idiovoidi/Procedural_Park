@@ -119,3 +119,10 @@ and hatch, read the Ranch Book, reload.
 - Nothing is locked by tier yet.
 - The Ranch Book (`K`) has a **Park** tab: the tier and a bar for each thing the next tier
   needs. Clicking the tier by the coins (with the mouse free) opens it.
+
+## Mini-map
+
+- The small map (bottom right) now shows the whole hub: coloured ground by biome and the ride
+  track in blue. Before, it was an empty dark square.
+- The dot is you. Walk around and it moves; ride the track and it follows the blue line.
+- It faces the same way as the big map (`M`).

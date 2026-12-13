@@ -151,8 +151,9 @@ export class GameLoop {
    * Update mini map
    */
   private updateMiniMap(): void {
-    // TODO: Implement updateMiniMapPlayerPosition in UIManager
-    // ui.updateMiniMapPlayerPosition(pos.x, pos.z)
+    const { ui, camera } = this.systems
+    const pos = camera.camera.position
+    ui.updateMiniMapPlayerPosition(pos.x, pos.z)
   }
 
   /**

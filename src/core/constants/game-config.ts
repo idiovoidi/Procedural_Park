@@ -111,10 +111,11 @@ export const GAME_CONFIG = {
 
   // Mini-map
   MINIMAP_SIZE: 150,
-  MINIMAP_BOUNDS: { minX: -60, maxX: 60, minZ: -60, maxZ: 60 },
+  /** The whole hub map (MAP_SIZE is 300 m), so the player is always on it. */
+  MINIMAP_BOUNDS: { minX: -150, maxX: 150, minZ: -150, maxZ: 150 },
   MINIMAP_PATH_STEP: 0.02,
   MINIMAP_BIOME_SAMPLE_STEP: 10,
-  MINIMAP_BIOME_SAMPLE_RANGE: { min: -50, max: 50 },
+  MINIMAP_BIOME_SAMPLE_RANGE: { min: -145, max: 145 },
 
   // UI
   TOAST_DURATION_MS: 800,
