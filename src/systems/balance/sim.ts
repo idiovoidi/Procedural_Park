@@ -66,6 +66,7 @@ export function runSim({ minutes, policy, seed }: SimOptions): SimReport {
     if (tier.update(readParkStats(w))) {
       for (let i = 1; i <= tier.getIndex(); i++) tierMinutes[i] ??= minute
     }
+    w.contracts.setLevel(tier.getIndex())
 
     salesAt.push(sales())
     const window = 10
