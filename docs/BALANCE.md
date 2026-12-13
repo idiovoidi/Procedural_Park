@@ -102,8 +102,8 @@ species owned and pens built. Every threshold of a tier must be met; a tier is n
 |---|---|---|---|---|
 | Keeper | 1,500 | 4 | 2 | 6 to 10 |
 | Curator | 12,000 | 15 | 4 | 9 to 17 |
-| Director | 50,000 | 35 | 6 | 20 to 76 |
-| Legend | 110,000 | 60 | 9 | 99 to 187, not reached in 240 on 2 seeds |
+| Director | 50,000 | 35 | 6 | 19 to 66 |
+| Legend | 110,000 | 60 | 9 | 79 to 166, not reached in 240 on 1 seed |
 
 The bot plays far faster than a person, so a player should take several times longer.
 `src/systems/progression/pace.test.ts` keeps this pace on the five guard-rail seeds.
