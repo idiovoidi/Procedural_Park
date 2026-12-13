@@ -9,6 +9,7 @@ export {
   outputPerCycle,
   type PenContext,
   temperamentMultiplier,
+  temperamentNote,
   temperamentTip,
 } from './output'
 export type { ProductionSnapshot, ProductionSummary } from './ProductionSystem'

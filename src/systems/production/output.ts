@@ -72,6 +72,28 @@ export function temperamentTip(temperament: Temperament, pen: PenContext): strin
   }
 }
 
+/**
+ * One short line for the pen inspector on how the pen suits this temperament: the bonus it
+ * earns, or what it is missing (`temperamentTip`). Null for temperaments with no preference.
+ */
+export function temperamentNote(temperament: Temperament, pen: PenContext): string | null {
+  const tip = temperamentTip(temperament, pen)
+  if (tip) return tip
+  const m = temperamentMultiplier(temperament, pen)
+  if (m <= 1) return null
+  const pct = Math.round((m - 1) * 100)
+  switch (temperament) {
+    case 'playful':
+      return `playful: +${pct}% output from the toy`
+    case 'curious':
+      return `curious: +${pct}% output from the variety`
+    case 'territorial':
+      return `territorial: +${pct}% output with the pen to itself`
+    default:
+      return null
+  }
+}
+
 /** A pen that suits every temperament, to tell whether a pen falls short. */
 const IDEAL: PenContext = { props: { toy: 1, shelter: 1, plant: 1 }, residents: 1 }
 
