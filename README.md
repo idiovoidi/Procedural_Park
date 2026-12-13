@@ -9,7 +9,9 @@
 
 Procedural Park is a first-person creature-ranching and zoo-management game that runs in the browser. Think *Zoo Tycoon* seen from the ground, with the hands-on feed-collect-automate loop of *Slime Rancher*. Every creature is procedurally generated from a genome, so the roster is never the same twice and the breeding game never runs out of new shapes.
 
-> ⚠️ **Very early and bare bones.** This is a work in progress: only the first pieces of the management loop exist, visuals are placeholder, and things will change or break. See the [Game Design Document](docs/GDD.md) for where it is heading.
+> ⚠️ **Early, but playable.** The whole loop from the design document is in (catch, pen, earn, breed, automate, trade), but the art is placeholder and numbers still move. See the [Game Design Document](docs/GDD.md) for the vision and [docs/ROADMAP.md](docs/ROADMAP.md) for what is being worked on next.
+
+**Play it in the browser:** https://idiovoidi.github.io/Procedural_Park/ (needs WebGL 2).
 
 ## 📸 Screenshots
 
@@ -32,26 +34,30 @@ Procedural Park is a first-person creature-ranching and zoo-management game that
 
 ## 🧩 What Works Today
 
-The vertical slice is being built task by task (see [docs/TASKS.md](docs/TASKS.md)).
+Milestones M1 to M7 from the design document are done (see [docs/TASKS.md](docs/TASKS.md)).
+Newer work is tracked in [docs/ROADMAP.md](docs/ROADMAP.md).
 
-| Area | Status |
+| Area | What is in |
 |---|---|
-| Procedural creatures from a genome, with crossover for breeding | ✅ |
-| Care loop: troughs, hunger, mood, hand feeding | ✅ |
-| Build mode: fences, gates, troughs, collector bins, shelters, plants, roofs | ✅ |
-| Pen detection and quality scoring | ✅ |
-| Production: per-archetype resources, collector bins, storage | ✅ |
-| Market: sell resources and creatures | ✅ |
-| Capture loop: trust from feeding, lures, transport crates | ✅ |
-| Biomes, day/night, retro post-processing shaders | ✅ |
-| Hub park with residents roaming pens, Breeding Den, codex | ✅ |
-| Save/load with autosave and offline catch-up | ✅ |
-| Automation: feeder hoppers, collector bins, silos, auto-sell, food farms | ✅ |
-| Contract Board | ✅ |
-| Expeditions: extra maps, night-only founders, crate capacity | ✅ |
-| Friends over P2P WebRTC: trading, shared codex, park visits, joint breeding, duels | ✅ |
-| Pedigree, mutations, keepers (staff), arena auto-battler | ✅ |
-| Gamepad, touch controls, performance scaling, accessibility settings | ✅ |
+| Creatures | Procedural from a genome, with crossover and mutations for breeding; patterns, parts and colours vary per individual, and bred lines keep their looks ([docs/CREATURES.md](docs/CREATURES.md)) |
+| Care | Troughs, hunger and mood; feed wild creatures to build trust and hand-feed your own with **F** |
+| Building | Fences, gates, troughs, shelters, plants, roofs, toys, ponds and ground tiles; some pieces cost resources (fibre) as well as coins |
+| Land | Buy strips of land to grow the area you can build on |
+| Pens | Detected automatically and scored on space, shelter, water, ground and plants |
+| Temperament | Playful, curious, shy and territorial creatures earn more or less depending on their pen |
+| Production | Each archetype makes its own resource; collector bins, silos and auto-sell valves |
+| Market | Sell resources and creatures |
+| Capture | Trust from feeding, bait, transport crates; some founders only roam at night |
+| Breeding | Breeding Den, pedigree, a codex of species, and a breeders' assistant who breeds toward a target |
+| Park tiers | Settler, Keeper, Curator, Director, Legend, reached by net worth, species and pens; harder contracts at the top tiers |
+| Automation | Feeder hoppers, auto-collectors, silos, auto-sell, food farms |
+| Contracts | Contract Board with orders for particular creatures |
+| Expeditions | Extra maps with their own founders and crate capacity |
+| Friends | Peer-to-peer play over WebRTC: trading, shared codex, park visits, joint breeding, duels |
+| Staff and arena | Keepers who do chores, and a deterministic auto-battler arena |
+| World | Biomes, day and night, a train ride around the hub, a mini-map and a full park map, retro shaders |
+| Saving | Autosave, quick save and load, offline catch-up |
+| Platform | Gamepad, touch controls, performance scaling, accessibility settings |
 
 ## 🚀 Quick Start
 
@@ -91,15 +97,15 @@ Press **H** in game for the full list.
 
 ### Moving
 - **WASD** - Walk (free roam)
-- **Mouse** or **Arrow Keys** - Look around
+- **Mouse** or **Arrow Keys** - Look around (click the game to lock the mouse)
 - **Shift** - Sprint
 - **Space** - Jump
-- **C** - Switch between free roam and the train ride
-- **Tab** - Park map
+- **C** - Switch between free roam and the train ride (the train runs at the hub)
+- **Tab** - Park map (the mini-map in the corner is always on)
 
 ### Ranching
-- **J** - Build mode (**1-9, 0** or mouse wheel pick a tool)
-- **F** - Feed the nearest creature
+- **J** - Build mode (**1-9, 0** or mouse wheel pick a tool, including ponds, ground and buying land)
+- **F** - Feed the nearest creature: wild ones learn to trust you, your own fill up and cheer up
 - **B** - Food inventory
 - **O** - Food store
 - **L** - Put down bait
@@ -107,10 +113,10 @@ Press **H** in game for the full list.
 - **Q** - Collect output from pens
 - **Z** - Breeding den
 - **U** - Market
-- **K** - Ranch Book: roster and codex
+- **K** - Ranch Book: roster, codex and your park tier
 
 The tool belt at the bottom of the screen also opens the Contract Board, Maps (expeditions),
-Friends (trading and visits), Arena and Keepers.
+Friends (trading and visits), Arena and Keepers. Hire the breeders' assistant in the Breeding den.
 
 ### Photos
 - **T** - Take photo
@@ -119,13 +125,13 @@ Friends (trading and visits), Arena and Keepers.
 - **;** - Record video (30 s max)
 
 ### Ride and visuals
-- **R** - Restart the ride
+- **R** - Restart the ride (at the hub)
 - **+ / -** - Speed the ride up or down
 - **P** - Pause
 - **N** - Day and night (some founders only come out at night)
 - **V** - Retro shader on or off
 - **[ ]** and **{ }** - Shader luminance and intensity
-- **X** - New random creature in the lab
+- **X** - New random creature in the lab (at the hub)
 
 ### Menus
 - **I** - Player stats
@@ -139,56 +145,32 @@ Friends (trading and visits), Arena and Keepers.
 ```
 Procedural_Park/
 ├── src/
-│   ├── core/                 # Core utilities and constants
-│   │   ├── constants/        # Game configuration
-│   │   ├── types/            # Shared TypeScript types
-│   │   └── utils/            # Helper functions
-│   ├── game/                 # Main game logic
-│   │   ├── Game.ts           # Main game class
-│   │   ├── GameLoop.ts       # Update loop
-│   │   ├── SystemsCoordinator.ts  # System initialization
-│   │   └── InputHandler.ts   # Input routing
-│   ├── systems/              # Game systems
-│   │   ├── camera/           # Camera controller
-│   │   ├── creatures/        # Creature generation & AI
-│   │   ├── photo/            # Photography scoring
-│   │   ├── care/             # Hunger, mood, feeding
-│   │   ├── park/             # Pen detection and quality
-│   │   ├── build/            # First-person build mode
-│   │   ├── production/       # Creature output and resources
-│   │   ├── market/           # Selling resources and creatures
-│   │   ├── capture/          # Trust, lures, transport crates
-│   │   ├── roster/           # Owned creatures and state
-│   │   ├── economy/          # Sim clock and creature stats
-│   │   ├── audio/            # Audio management
-│   │   ├── terrain/          # Terrain generation
-│   │   ├── food/             # Feeding mechanics
-│   │   ├── currency/         # Economy system
-│   │   ├── input/            # Input management
-│   │   └── state/            # State management
-│   ├── rendering/            # Rendering systems
-│   │   ├── scene/            # Scene management
-│   │   ├── shaders/          # Custom shaders
-│   │   └── textures/         # Texture management
-│   ├── ui/                   # User interface
-│   │   ├── components/       # UI components
-│   │   └── managers/         # UI coordination
-│   ├── multiplayer/          # Multiplayer systems
-│   │   ├── webrtc/           # WebRTC implementation
-│   │   ├── state-sync/       # State synchronization
-│   │   └── peer-avatar/      # Peer rendering
-│   └── main.ts               # Entry point
-├── docs/                     # Documentation
-│   ├── GDD.md                # Game design document
-│   ├── TASKS.md              # Milestone task list
-│   ├── CODEBASE_GOALS.md     # Code goals
-│   ├── architecture.md       # Technical architecture
-│   └── My_Docs/              # Development notes
-├── public/                   # Static assets
-├── vite.config.ts            # Vite configuration
-├── tsconfig.json             # TypeScript configuration
-└── package.json              # Dependencies
+│   ├── core/            # Config (core/constants/game-config.ts), settings, shared types, utils
+│   ├── game/            # Game, GameLoop, SystemsCoordinator, InputHandler, game/managers
+│   ├── systems/         # One folder per game system, each with tests next to it:
+│   │                    #   creatures (genome/), care, food, build, park, production, market,
+│   │                    #   capture, roster, breeding, codex, contracts, maps, progression,
+│   │                    #   staff, arena, social, economy, balance, savegame, camera, input, ...
+│   ├── rendering/       # Scene, models, park visuals, shaders, textures
+│   ├── ui/              # Panels and HUD (ui/components) and their managers
+│   ├── multiplayer/     # WebRTC, state sync, peer avatars
+│   └── main.ts          # Entry point
+├── tests/               # Vitest setup and Playwright browser tests (tests/e2e)
+├── docs/                # Design, roadmap and system docs (see below)
+├── public/              # Static assets
+└── index.html           # Page and panel markup
 ```
+
+### Docs worth knowing
+
+- [docs/GDD.md](docs/GDD.md) - the game design document
+- [docs/ROADMAP.md](docs/ROADMAP.md) - the ordered backlog, one pull request per item
+- [docs/AUTODEV.md](docs/AUTODEV.md) - how unattended sessions pick and ship roadmap items
+- [docs/TASKS.md](docs/TASKS.md) - milestones M1 to M7 (done)
+- [docs/BALANCE.md](docs/BALANCE.md) - the economy simulation and its guard rails
+- [docs/CREATURES.md](docs/CREATURES.md) - how creatures are generated and the variety checks
+- [docs/PLAYTEST.md](docs/PLAYTEST.md) and [docs/playtest/](docs/playtest/) - things to try by hand after each change
+- [docs/architecture.md](docs/architecture.md) and [docs/modules/](docs/modules/) - code structure
 
 ## 🏗️ Architecture
 
@@ -223,10 +205,11 @@ export const GAME_CONFIG = {
 }
 ```
 
-### Adding New Creatures
-1. Define anatomy in `src/systems/creatures/creature-generator.ts`
-2. Add behavior patterns in `src/systems/creatures/creature-behaviour.ts`
-3. Configure rarity in creature generation logic
+### Changing How Creatures Look
+Creatures are built from a genome in `src/systems/creatures/genome/` (body plans, archetype
+themes, patterns, parts and species names) and turned into meshes by
+`src/systems/creatures/builder.ts`. [docs/CREATURES.md](docs/CREATURES.md) explains the
+pipeline; run `npm run variety` to check a change still gives varied creatures.
 
 ### Creating New Food Items
 1. Add to `src/systems/food/food-data.ts`:
@@ -249,22 +232,30 @@ export const FOOD_ITEMS = {
 
 ```bash
 npm run dev          # Start development server with HMR
-npm run build        # Build for production
+npm run build        # Type-check and build for production
 npm run preview      # Preview production build
 npm run type-check   # Run TypeScript type checking
-npm run check        # Biome lint + format check
+npm run check        # Biome lint + format check (check:fix to fix)
+npm run lint         # Biome lint only (lint:fix to fix)
+npm run format       # Format code with Biome
 npm test             # Run unit tests (Vitest)
 npm run test:watch   # Re-run tests on change
-npm run lint         # Lint TypeScript files
-npm run lint:fix     # Auto-fix linting issues
-npm run format       # Format code with Biome
+npm run test:e2e     # Playwright browser tests (needs a Playwright browser installed)
+npm run balance      # Print the economy simulation report
+npm run variety      # Print the creature variety report
+npm run jscpd        # Look for copy-pasted code
+```
+
+Before pushing, run what CI runs:
+
+```bash
+npx tsc --noEmit && npm run check && npm test && npm run build
 ```
 
 ### Debug Tools
 - **F3**: Toggle debug panel (FPS, memory, system status)
 - **F4**: Shader debug panel
-- **Console**: System events and detailed logging
-- **State Panel**: View state machine transitions (dev mode)
+- **Console**: System events go through the logger in `src/core/utils`
 
 ### Performance Tips
 - Use object pools for frequently created objects
@@ -282,29 +273,16 @@ Three.js rendering. Shared Vitest settings, including the path aliases, are in `
 
 ## 🤝 Contributing
 
-Contributions are welcome! Please follow these guidelines:
+Work goes in through small pull requests to `main`; each one runs lint, type-check, unit tests,
+build and the browser tests in CI, and a merge to `main` deploys the site.
 
-1. **Fork the repository**
-2. **Create a feature branch**: `git checkout -b feature/amazing-feature`
-3. **Follow code style**: Use existing patterns and naming conventions
-4. **Test thoroughly**: Manual testing in development mode
-5. **Update documentation**: Add/update relevant docs
-6. **Commit changes**: `git commit -m 'Add amazing feature'`
-7. **Push to branch**: `git push origin feature/amazing-feature`
-8. **Open a Pull Request**
+1. Pick an item from [docs/ROADMAP.md](docs/ROADMAP.md), or open an issue.
+2. Branch from `main`, keep the change small, and add tests next to the code you change.
+3. Run the checks above, then open a pull request.
+4. If players will notice the change, add playtest steps in `docs/playtest/`.
 
-See [CODEBASE_GOALS.md](docs/CODEBASE_GOALS.md) for detailed contribution guidelines.
-
-## 📝 Roadmap
-
-Milestones from the [GDD](docs/GDD.md):
-
-- **M1 Vertical slice (in progress):** capture a founder, pen it, earn from it, breed a child, hatch it and sell it in about 30 minutes.
-- **M2 Automation:** feeders, conveyors, silos, auto-sell, contract board.
-- **M3 Expeditions:** multiple maps, study and special-condition captures, night spawns.
-- **M4 Social:** card trading, friend park visits, shared codex.
-- **M5-M6 Depth and arena:** pedigree, mutations, staff, deterministic auto-battler.
-- **M7 Platform polish:** gamepad, mobile touch, performance scaling, accessibility.
+[docs/AUTODEV.md](docs/AUTODEV.md) has the full checklist, and
+[CODEBASE_GOALS.md](docs/CODEBASE_GOALS.md) the code style goals.
 
 ## 🐛 Known Issues
 

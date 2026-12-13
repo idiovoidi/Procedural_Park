@@ -1,29 +1,28 @@
 # Working in this repository
 
-## Workflow: commit directly to `main`
+## Workflow: small pull requests to `main`
 
-The owner has asked that all work is done **directly on `main`**. Do not create feature branches
-or pull requests unless the owner asks for one in that session.
+Direct pushes to `main` are refused, so every change goes in through a pull request.
+[docs/AUTODEV.md](docs/AUTODEV.md) is the full checklist; the short version:
 
-- Start by syncing: `git checkout main && git pull --ff-only origin main`.
-- Make small, focused commits and push them to `main` (`git push origin main`).
-- Pushing to `main` triggers the **Deploy to GitHub Pages** workflow, so `main` must always be
-  releasable. **Never push unless the whole pipeline passes locally**:
+- Start from the latest `main`: `git fetch origin && git checkout -b <short-name> origin/main`.
+- Keep each PR to one roadmap item or one fix ([docs/ROADMAP.md](docs/ROADMAP.md) is the backlog).
+- Before pushing, run what CI runs:
 
   ```bash
   npx tsc --noEmit && npm run check && npm test && npm run build
   ```
 
-  (This is what `.github/workflows/deploy.yml` runs. A failing step skips the deploy.)
-- If a push is rejected because `main` moved, `git pull --rebase origin main`, re-run the pipeline
-  if the incoming changes touch the same areas, then push again. Never force-push `main`.
-- If a push is refused by branch protection, stop and tell the owner rather than working around it.
-- Other sessions may also push to `main`; always pull before starting and before pushing.
+  CI also runs the Playwright browser tests (`npm run test:e2e`) against the built site.
+- A merge to `main` deploys the game to GitHub Pages, so `main` must always be releasable.
+- Never force-push `main` or someone else's branch, and never skip or loosen a test to get green.
 
 ## Project docs
 
 - `docs/GDD.md` is the game design document (a first-person creature-breeding tycoon).
-- `docs/TASKS.md` is the milestone task list. Tick items off as they land.
+- `docs/ROADMAP.md` is the ordered backlog. Tick an item in the PR that lands it, with the PR number.
+- `docs/TASKS.md` lists milestones M1 to M7, all done.
+- `docs/playtest/<change>.md` holds the hand-test steps for a change players will notice.
 - Keep new tuning values in `src/core/constants/game-config.ts` (no magic numbers).
 
 ## Conventions that have caused failures before
@@ -33,4 +32,8 @@ or pull requests unless the owner asks for one in that session.
 - Run `npx biome check --write src` before committing; import order and formatting are enforced.
 - New systems follow the existing pattern: a manager/class with its own state, change callbacks,
   `serialize`/`restore` that tolerate bad data, a barrel `index.ts`, and vitest tests next to it.
-- Game keys: `J` build, `Z` breeding den, `U` market, `F` feed, `L` bait, `Y` crate, `Q` collect bins, `T` photo, `B` food inventory.
+- Anything new that should survive a reload needs a section in `src/systems/savegame/ParkSave.ts`
+  and a round-trip test in `ParkSave.test.ts`.
+- Game keys: `J` build, `Z` breeding den, `U` market, `F` feed, `L` bait, `Y` crate, `Q` collect
+  bins, `T` photo, `B` food inventory, `K` Ranch Book, `Tab` park map. The full list is in
+  `src/systems/input/InputManager.ts` and the in-game `H` panel.
