@@ -139,7 +139,7 @@ Mitchell approved park tiers, building materials and a breeders' assistant. Item
   Verify: unit test that the outline follows `PenGrid` bounds after `expandBounds`; in game,
   press `J` and see the outline.
 
-- [ ] **Hand-feed residents.** `F` only feeds wild creatures; residents eat only from the trough
+- [x] **Hand-feed residents.** (#29) No coins for it, and a full creature isn't fed. `F` only feeds wild creatures; residents eat only from the trough
   (`docs/PLAYTEST.md`, "Still open"). Let `F` near a resident feed it from the food inventory,
   meeting its food need and nudging happiness, using the same food items and prices.
   Verify: unit test that hand-feeding a resident uses one food item and raises its need score;
