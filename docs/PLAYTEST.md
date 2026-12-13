@@ -1,5 +1,8 @@
 # Playtest notes (M1 slice)
 
+New notes go in their own file under `docs/playtest/` (one per change, named after it), so
+changes made side by side don't clash in this file. This file keeps the older notes.
+
 Recorded while writing the slice E2E test (`tests/e2e/slice.spec.ts`), which plays the loop in the
 real game: build pen + trough + bin + den, house two creatures, run an hour, collect, sell, breed
 and hatch, read the Ranch Book, reload.
@@ -21,7 +24,7 @@ and hatch, read the Ranch Book, reload.
 ## Still open (candidates for the next pass)
 
 - Nothing in the UI buys land (GDD §6): coins pile up late. (Ponds and ground tiles: see below.)
-- Residents cannot be hand-fed or photographed; the trough is the only food path.
+- Residents cannot be photographed yet (hand-feeding them works, see "Hand-feeding residents").
 - Real mouse placement needs pointer lock, which the E2E does not simulate; it drives the same
   build controller the mouse uses.
 - Breeding only pays with rarer lines or trait contracts (see BALANCE.md).
@@ -142,41 +145,10 @@ and hatch, read the Ranch Book, reload.
 - Nothing changes in game. Run `npm run variety`: it prints the spread of 2,000 wild creatures and
   of bred lines, matching the "Findings" in `docs/CREATURES.md`.
 
-## Bred lines keep their looks
+## Hand-feeding residents
 
-- Breed two creatures of very different colours: babies take mostly one parent's colours, with a
-  slight tint from the other, instead of always a muddy in-between.
-- Litter-mates differ a little in colour and shape from each other.
-- Breed a line for several generations: it keeps stout and slim, long and short individuals, and
-  does not all drift to one colour.
-
-## Patterns that show
-
-- Look at spotted, striped, tiger, leopard and patchy creatures: the marks stand out clearly from
-  the skin, darker on light creatures and lighter on dark ones, in the pattern's own colour.
-- Gradient creatures show a clear band across the middle.
-
-## Fewer shared species names
-
-- Every species has a new name. Load an older save: the Ranch Book's species list shows the new
-  names, matching what the field shows when you aim at a creature. Your own creatures keep the
-  names you know them by.
-- Walk a map and compare species names: two different-looking species should almost never share
-  a name.
-
-## Patterns for every archetype
-
-- Walk the maps: water creatures can be blotchy like koi or banded, flyers can be patchy, ghostly
-  creatures can be speckled or patchy, crystal creatures can show facets (patches) or veins
-  (stripes). Fewer creatures are a single plain colour.
-
-## Individuals look different
-
-- Find several creatures of one species (or breed a litter): some are visibly stouter or slimmer,
-  longer or shorter, with longer or shorter legs and wings and bigger or smaller heads.
-- Every creature's feet still touch the ground, including the longest-legged ones.
-
-## Every part slot counts
-
-- Ghostly (ethereal) and water creatures with a head more often have horns, antennae or ears
-  instead of a bare head. Headless wisps still have none.
+- Pick a food (B), stand next to one of your own creatures in a pen and press `F`: a toast says
+  how it liked the food, one item is used, and the creature fills up and cheers up like a trough
+  meal of that food. No coins are paid for it.
+- Press `F` again at once: it asks you to wait a few seconds. A full creature "isn't hungry".
+- With a wild creature nearer than any resident, `F` feeds the wild one as before.

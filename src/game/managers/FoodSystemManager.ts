@@ -1,4 +1,5 @@
 import { GAME_CONFIG } from '@core/constants'
+import type { CreatureInstance } from '@systems/creatures'
 import type { GameSystems } from '../SystemsCoordinator'
 
 /**
@@ -118,6 +119,16 @@ export class FoodSystemManager {
       }
     }
 
+    // A pen resident closer than any wild creature is fed by hand instead.
+    const resident = this.systems.residents.nearest(
+      camera.camera.position,
+      GAME_CONFIG.FEED_CREATURE_RANGE_M
+    )
+    if (resident && resident.distance < nearestDistance) {
+      this.feedResident(resident.creatureId, resident.instance)
+      return
+    }
+
     if (!nearestCreature) {
       ui.showToast(`❌ No creature nearby (get within ${GAME_CONFIG.FEED_CREATURE_RANGE_M}m)`)
       return
@@ -176,4 +187,37 @@ export class FoodSystemManager {
       }
     }
   }
+
+  /**
+   * Hand-feed one of the park's own creatures: it fills up and cheers up like a trough meal of
+   * that food, scaled by how well the food suits it. No coins, since residents can be fed again
+   * and again.
+   */
+  private feedResident(creatureId: string, instance: CreatureInstance): void {
+    const { food, care, roster, ui } = this.systems
+    const owned = roster.get(creatureId)
+    if (!owned) return
+    const name = owned.name
+    if (owned.fullness >= 100) {
+      ui.showToast(`🙂 ${name} isn't hungry`)
+      return
+    }
+    if (!food.canFeedCreature(instance)) {
+      ui.showToast(`⏳ Wait ${food.getFeedingCooldown(instance)}s before feeding again`)
+      return
+    }
+    const fed = food.feedResident(instance, (foodId) => care.feedByHand(creatureId, foodId))
+    if (!fed) return
+
+    ui.showToast(
+      `${REACTION_EMOJI[fed.result.reaction]} ${name} ${fed.result.reaction} the ${fed.food.name}!`
+    )
+    ui.updateFoodInventory(food.getInventory())
+    ui.setSelectedFood(food.getSelectedFood()?.id || null)
+    if (fed.result.reaction === 'loved' || fed.result.reaction === 'liked') {
+      this.systems.audio.playSoundEffect('creature_chirp')
+    }
+  }
 }
+
+const REACTION_EMOJI = { loved: '😍', liked: '😊', neutral: '😐', disliked: '😕' } as const
