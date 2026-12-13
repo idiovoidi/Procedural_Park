@@ -112,5 +112,34 @@ export class ParkTierTracker {
 export function parkTierHint(next: ParkTierDef | null): string {
   if (!next) return 'Legend: the top park tier'
   const coins = next.netWorth.toLocaleString('en-US')
-  return `Next: ${next.name} at ${coins} net worth, ${next.species} species and ${next.pens} pens`
+  return `Next: ${next.name} at ${coins} net worth, ${next.species} species and ${next.pens} pens. Click for progress.`
+}
+
+/** One threshold of the next tier and how far the park has got toward it. */
+export interface TierProgressRow {
+  label: string
+  have: number
+  need: number
+}
+
+export interface TierProgress {
+  tier: ParkTierDef
+  /** Null at the top tier. */
+  next: ParkTierDef | null
+  /** One row per threshold of the next tier (empty at the top). */
+  rows: TierProgressRow[]
+}
+
+/** What the next tier above `reached` needs, set against the park's numbers now. */
+export function tierProgress(stats: ParkStats, reached: number): TierProgress {
+  const tier = PARK_TIERS[Math.max(0, Math.min(reached, PARK_TIERS.length - 1))]
+  const next = PARK_TIERS[PARK_TIERS.indexOf(tier) + 1] ?? null
+  const rows: TierProgressRow[] = next
+    ? [
+        { label: 'Net worth', have: Math.floor(stats.netWorth), need: next.netWorth },
+        { label: 'Species owned', have: stats.species, need: next.species },
+        { label: 'Pens built', have: stats.pens, need: next.pens },
+      ]
+    : []
+  return { tier, next, rows }
 }
