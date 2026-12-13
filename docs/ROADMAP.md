@@ -129,7 +129,14 @@ Mitchell approved park tiers, building materials and a breeders' assistant. Item
   the default seed. The balance bot stocks each resident's cheapest food without knowing who eats
   what, so the rule mostly leaves creatures hungry. Do "Bot stocks by who eats what" first.
 
-- [ ] **Bot stocks by who eats what.** The balance bot buys each resident's cheapest adequate
+- [ ] *Parked* **Bot stocks by who eats what.** Tried on branch `bot-stocks-wip`: the bot plans
+  each pen's food by what each resident will really eat from the foods on offer. Over 12 seeds
+  (240 min) wasted output fell from 3.2% to 1.8% and nobody starved, but food spending rose 4.5%
+  and final net worth fell 1.5%, because creatures pass over their own cheap food for a
+  neighbour's dearer one and the bot then buys that. Dropping foods to steer them back never
+  helped (each pick is already the cheapest that keeps its creature fed). Not worth merging as a
+  measuring stick. Picking one food per pen that everyone eats well enough may do better.
+  Original note: The balance bot buys each resident's cheapest adequate
   food, but in a shared trough a creature eats its favourite of whatever is there, so the food
   bought for one is eaten by another. Make the bot stock a shared pen with the food each resident
   will actually eat (use `CareSystem.getLastCycle()` meals), then re-measure Fussy eaters.
