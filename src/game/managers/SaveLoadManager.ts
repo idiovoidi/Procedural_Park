@@ -1,5 +1,6 @@
 import { GAME_CONFIG } from '@core/constants'
 import { log } from '@core/utils'
+import { HUB_ID } from '@systems/maps'
 import { awayMinutes, capturePark, restorePark } from '@systems/savegame'
 import {
   createWorldStateSnapshot,
@@ -200,6 +201,10 @@ export class SaveLoadManager {
         this.systems.ui.showToast('❌ No save found!')
         return
       }
+
+      // A save always resumes at the hub (the current map is not saved). Travel home first so
+      // the hub's terrain, buildings and wild creatures are back, not the expedition's.
+      if (!this.systems.maps.isAtHub()) this.systems.maps.travel(HUB_ID)
 
       this.restoreGameState(state)
       if (state.park) this.applyPark(state.park, 'Ranch restored')
