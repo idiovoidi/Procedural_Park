@@ -107,6 +107,16 @@ describe('buying land in build mode', () => {
     expect(wallet.getBalance()).toBe(before - landPrice(1))
   })
 
+  it("shows the next strip's price on the build bar, which rises after a purchase", () => {
+    const { build } = setup()
+    expect(build.toolCost('land')).toBe(COSTS.land)
+    build.commit(...at(b.maxX + 1, 0))
+    expect(build.toolCost('land')).toBe(landPrice(1))
+    expect(build.toolCost('land')).toBeGreaterThan(COSTS.land)
+    expect(build.toolCost('fence')).toBe(COSTS.fence)
+    expect(build.toolCost('remove')).toBeNull()
+  })
+
   it('lets fences go on the new land', () => {
     const { grid, build } = setup()
     build.commit(...at(b.maxX + 1, 0))

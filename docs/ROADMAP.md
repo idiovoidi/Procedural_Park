@@ -132,7 +132,7 @@ Mitchell approved park tiers, building materials and a breeders' assistant. Item
 
 ## Polish
 
-- [ ] **Land price on the build bar.** The "Buy land" slot shows the base price (150) even after
+- [x] **Land price on the build bar.** (#26) The "Buy land" slot shows the base price (150) even after
   strips are bought. Show the price of the next strip from `landPrice(stripsBought(...))`
   (`src/systems/build/land.ts`).
   Verify: a test that the label changes after one purchase; in game, buy a strip and watch the
