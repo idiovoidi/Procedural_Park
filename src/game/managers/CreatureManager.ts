@@ -119,10 +119,24 @@ export class CreatureManager {
    * Spawn experiment creature in lab
    */
   public spawnExperimentCreature(): void {
+    this.removeExperimentCreature()
     const labPosition = this.parkStructures.getLabPosition()
     const genome = generateGenome(Math.floor(Math.random() * 0x7fffffff))
 
     this.experimentCreature = spawnCreatureAt(this.scene, labPosition, genome)
+  }
+
+  /** Swap the lab's experiment creature for a new random one. The wild creatures stay as they are. */
+  public rerollExperimentCreature(): CreatureInstance | null {
+    this.spawnExperimentCreature()
+    return this.experimentCreature
+  }
+
+  private removeExperimentCreature(): void {
+    if (!this.experimentCreature) return
+    this.scene.remove(this.experimentCreature.group)
+    disposeThreeObject(this.experimentCreature.group)
+    this.experimentCreature = null
   }
 
   /**
@@ -216,12 +230,7 @@ export class CreatureManager {
       disposeThreeObject(creature.group)
     }
     this.creatures = []
-
-    if (this.experimentCreature) {
-      this.scene.remove(this.experimentCreature.group)
-      disposeThreeObject(this.experimentCreature.group)
-      this.experimentCreature = null
-    }
+    this.removeExperimentCreature()
   }
 
   /**

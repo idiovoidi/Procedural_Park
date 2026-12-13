@@ -283,30 +283,29 @@ export class Game {
   }
 
   /**
-   * Restart ride
+   * Restart the ride: put the train back at the start of the track. The wild creatures are
+   * left alone, so founders already crated stay gone.
    */
   private restartRide(): void {
-    // Respawn creatures
-    this.systems.creatures.respawnCreatures()
-
-    // Update lab sign
-    this.updateLabSign()
-
+    if (!this.systems.maps.isAtHub()) {
+      this.systems.ui.showToast('🚂 The train only runs at the hub')
+      return
+    }
     this.systems.camera.reset()
     this.systems.ui.showToast('🔄 Ride restarted')
   }
 
   /**
-   * Randomize creatures
+   * Swap the lab's experiment creature for a new random one (X). Only the lab creature changes.
    */
   private randomizeCreature(): void {
-    // Respawn creatures with new random seed
-    this.systems.creatures.respawnCreatures()
-
-    // Update lab sign
+    if (!this.systems.maps.isAtHub()) {
+      this.systems.ui.showToast('🧬 The lab is back at the hub')
+      return
+    }
+    this.systems.creatures.rerollExperimentCreature()
     this.updateLabSign()
-
-    this.systems.ui.showToast('🎲 Creatures randomized')
+    this.systems.ui.showToast('🧬 New lab creature')
   }
 
   /**
