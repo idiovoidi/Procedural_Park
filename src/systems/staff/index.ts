@@ -3,6 +3,7 @@
  * Barrel export for keepers and the breeders' assistant
  */
 
+export { type AssistantTargetOption, assistantTargets, targetId } from './assistantTargets'
 export {
   type AssistantDen,
   type AssistantDeps,

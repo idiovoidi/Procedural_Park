@@ -34,6 +34,19 @@ export interface BreedingJobRow {
   secondsLeft: number
 }
 
+/** The breeders' assistant for the chosen den pen. */
+export interface BreedingAssistantView {
+  hired: boolean
+  hireCost: number
+  wagePerFeed: number
+  canAffordHire: boolean
+  /** Target id ('' is none) and the choices for it. */
+  targetId: string
+  targets: Array<{ id: string; label: string }>
+  /** What the assistant is doing now, in one line. */
+  status: string
+}
+
 export interface BreedingView {
   balance: number
   dens: BreedingDenOption[]
@@ -49,12 +62,17 @@ export interface BreedingView {
   samples: BreedingSample[]
   canBreed: boolean
   jobs: BreedingJobRow[]
+  /** Absent when no den pen is chosen. */
+  assistant?: BreedingAssistantView
 }
 
 export interface BreedingPanelCallbacks {
   onSelectPen: (penId: string) => void
   onSelectParent: (slot: 'a' | 'b', creatureId: string | null) => void
   onBreed: () => void
+  onHireAssistant: () => void
+  onDismissAssistant: () => void
+  onSetAssistantTarget: (targetId: string) => void
 }
 
 const STYLE = `
@@ -94,6 +112,8 @@ const STYLE = `
   #breeding-panel .breed-job { display: flex; align-items: center; gap: 10px; padding: 6px 8px; background: rgba(255,255,255,0.04); border-radius: 8px; margin-bottom: 6px; font-size: 13px; }
   #breeding-panel .breed-job .bar { flex: 1; height: 8px; background: rgba(255,255,255,0.12); border-radius: 4px; overflow: hidden; }
   #breeding-panel .breed-job .fill { display: block; height: 100%; background: linear-gradient(90deg, #d77fb0, #ffd36a); }
+  #breeding-panel .breed-assistant-status { color: #cfe8c8; font-size: 13px; margin: 4px 0 2px; }
+  #breeding-panel .breed-btn.quiet { background: transparent; }
   #breeding-panel .breed-empty { color: #9aa; font-style: italic; padding: 8px 0; }
 `
 
@@ -123,6 +143,9 @@ export class BreedingPanel {
     onSelectPen: () => {},
     onSelectParent: () => {},
     onBreed: () => {},
+    onHireAssistant: () => {},
+    onDismissAssistant: () => {},
+    onSetAssistantTarget: () => {},
   }
   private lastView: BreedingView | null = null
   private signature = ''
@@ -212,6 +235,7 @@ export class BreedingPanel {
       view.samples,
       view.canBreed,
       view.jobs.map((j) => [j.id, j.label]),
+      view.assistant,
     ])
     if (signature !== this.signature || this.body.childElementCount === 0) {
       this.signature = signature
@@ -313,6 +337,8 @@ export class BreedingPanel {
       this.costEl.style.color = '#ffd700'
       actions.append(btn, this.costEl)
       nodes.push(actions)
+
+      if (view.assistant) nodes.push(...this.assistantSection(view.assistant))
     }
 
     nodes.push(el('h3', undefined, 'Eggs'))
@@ -332,6 +358,48 @@ export class BreedingPanel {
     }
 
     this.body.replaceChildren(...nodes)
+  }
+
+  /** Hire a breeders' assistant for this den, pick what they breed toward, see what they do. */
+  private assistantSection(a: BreedingAssistantView): HTMLElement[] {
+    const nodes: HTMLElement[] = [el('h3', undefined, "Breeders' assistant")]
+    if (!a.hired) {
+      nodes.push(
+        el(
+          'div',
+          'breed-empty',
+          `An assistant picks the best pair in this pen for a target you choose and starts the breed by themselves. 🪙 ${a.hireCost} to hire, then 🪙 ${a.wagePerFeed} a feed.`
+        )
+      )
+      const row = el('div', 'breed-row')
+      const hire = el('button', 'breed-btn', `Hire assistant (🪙 ${a.hireCost})`)
+      hire.disabled = !a.canAffordHire
+      hire.addEventListener('click', () => {
+        this.audio.onClick?.()
+        this.callbacks.onHireAssistant()
+      })
+      row.append(hire)
+      nodes.push(row)
+      return nodes
+    }
+    const row = el('div', 'breed-row')
+    row.append(el('label', undefined, 'Breed for'))
+    row.append(
+      this.select(
+        a.targets.map((t) => ({ value: t.id, label: t.label })),
+        a.targetId,
+        (value) => this.callbacks.onSetAssistantTarget(value)
+      )
+    )
+    const dismiss = el('button', 'breed-btn quiet', 'Dismiss')
+    dismiss.addEventListener('click', () => {
+      this.audio.onClick?.()
+      this.callbacks.onDismissAssistant()
+    })
+    row.append(dismiss)
+    nodes.push(row)
+    nodes.push(el('div', 'breed-assistant-status', a.status))
+    return nodes
   }
 
   private select(

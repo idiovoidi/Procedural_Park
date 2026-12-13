@@ -6,6 +6,7 @@ import { type Genome, generateGenome } from '../creatures/genome'
 import { CurrencyManager } from '../currency'
 import { PenGrid } from '../park'
 import { Roster } from '../roster'
+import { assistantTargets, targetId } from './assistantTargets'
 import { BreedersAssistant, scorePair } from './BreedersAssistant'
 
 const A = GAME_CONFIG.ECONOMY.STAFF.ASSISTANT
@@ -204,5 +205,63 @@ describe("breeders' assistant", () => {
     ).toBe(true)
     expect(other.getAssistants()).toEqual(['pen-1'])
     expect(other.getTarget('pen-1')).toEqual([])
+  })
+
+  it('says what the assistant is doing', () => {
+    const { assistant, add, penId, wallet } = setup()
+    expect(assistant.describeStatus(penId)).toBe('')
+    const a = add(genome(1, 1))
+    const b = add(genome(2, 1))
+    assistant.hire(penId)
+    expect(assistant.describeStatus(penId)).toMatch(/Pick a target/)
+    assistant.setTarget(penId, [{ kind: 'size', value: 'huge' }])
+    expect(assistant.describeStatus(penId)).toMatch(/No pair/)
+    assistant.setTarget(penId, WINGS)
+    const status = assistant.describeStatus(penId)
+    expect(status).toContain(a.name)
+    expect(status).toContain(b.name)
+    expect(status).toMatch(/% of their young match/)
+    wallet.removeMoney(wallet.getBalance())
+    assistant.tick(CYCLE)
+    expect(assistant.describeStatus(penId)).toMatch(/missed their wage/)
+  })
+})
+
+describe('assistant targets', () => {
+  const contracts = [
+    {
+      requirements: [
+        { kind: 'archetype', value: 'aquatic' },
+        { kind: 'part', value: 'tail' },
+      ] as Requirement[],
+    },
+  ]
+
+  it('lists contract asks first, then traits the pen has, then rarity tiers', () => {
+    const residents = [genome(1, 1), { ...genome(2, 0), size: 'large' as const }]
+    const options = assistantTargets(residents, contracts)
+    expect(options[0]).toEqual({ id: '', label: 'No target (does not breed)', target: [] })
+    expect(options[1].label).toBe('Contract: aquatic · has tail')
+    expect(options[1].id).toBe('archetype:aquatic+part:tail')
+    const ids = options.map((o) => o.id)
+    expect(ids).toContain('archetype:terrestrial')
+    expect(ids).toContain('size:medium')
+    expect(ids).toContain('size:large')
+    expect(ids).toContain('part:wings')
+    expect(ids).toContain('tier:1')
+    expect(ids).toContain('tier:4')
+    expect(ids).not.toContain('archetype:aquatic')
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+
+  it('keeps the current target even if nobody has it', () => {
+    const current: Requirement[] = [{ kind: 'part', value: 'horns' }]
+    const options = assistantTargets([genome(3, 0)], [], current)
+    expect(options.map((o) => o.id)).toContain(targetId(current))
+  })
+
+  it('lists no part nobody in the pen has', () => {
+    const ids = assistantTargets([genome(3, 0)], []).map((o) => o.id)
+    expect(ids).not.toContain('part:wings')
   })
 })

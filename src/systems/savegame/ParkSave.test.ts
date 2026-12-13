@@ -15,7 +15,7 @@ import { PenGrid } from '../park'
 import { ProductionSystem, ResourceInventory } from '../production'
 import { ParkTierTracker } from '../progression'
 import { Roster } from '../roster'
-import { StaffSystem } from '../staff'
+import { BreedersAssistant, StaffSystem } from '../staff'
 import {
   awayMinutes,
   capturePark,
@@ -63,6 +63,8 @@ function newWorld(): ParkTargets & { advance: (seconds: number) => void } {
   clock.onTick(() => market.tick())
   clock.onTick((tick) => contracts.tick(tick))
   clock.onTick((tick) => breeding.tick(tick))
+  const assistant = new BreedersAssistant({ roster, den: breeding, wallet: currency })
+  clock.onTick((tick) => assistant.tick(tick))
 
   return {
     clock,
@@ -78,6 +80,7 @@ function newWorld(): ParkTargets & { advance: (seconds: number) => void } {
     maps,
     arena,
     staff,
+    assistant,
     currency,
     food,
     advance: (seconds) => {
@@ -123,6 +126,9 @@ function busyWorld() {
   )
   w.currency.addMoney(300)
   w.staff?.hire(pen.id)
+  w.currency.addMoney(1000)
+  const hired = w.assistant?.hire(pen.id, [{ kind: 'size', value: 'medium' }])
+  if (!hired?.ok) throw new Error('test setup: assistant was not hired')
   w.arena?.restore({ version: 1, beaten: 2, fights: 5 })
   w.maps?.unlock('greenwood', w.currency, { ownedSpecies: 0 })
   const started = w.breeding.start(pen.id, p1.id, p2.id)
@@ -147,6 +153,7 @@ function snapshotOf(w: ParkTargets) {
     maps: w.maps?.serialize(),
     arena: w.arena?.serialize(),
     staff: w.staff?.serialize(),
+    assistant: w.assistant?.serialize(),
     food: w.food.getInventory().map((i) => [i.id, i.quantity]),
   }
 }
@@ -191,6 +198,7 @@ describe('restorePark', () => {
         'resources',
         'roster',
         'staff',
+        'assistant',
       ].sort()
     )
     expect(result.offlineTicks).toBe(0)

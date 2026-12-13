@@ -36,7 +36,7 @@ import { PhotoSystem } from '@systems/photo'
 import { inventoryCapacity, ProductionSystem, ResourceInventory } from '@systems/production'
 import { ParkTierTracker, readParkStats } from '@systems/progression'
 import { Roster } from '@systems/roster'
-import { StaffSystem } from '@systems/staff'
+import { BreedersAssistant, StaffSystem } from '@systems/staff'
 import { createStateSyncHelpers, type GameStateType, IntegratedStateManager } from '@systems/state'
 import { MAP_SIZE, WATER_LEVEL } from '@systems/terrain/terrain-height'
 import { DebugPanel } from '@ui/debug'
@@ -81,6 +81,8 @@ export interface GameSystems {
   autoSell: AutoSeller
   /** Keepers who do a pen's routine chores for a wage. */
   staff: StaffSystem
+  /** Breeders' assistants who pick pairs and start breeds toward a target. */
+  assistant: BreedersAssistant
   /** The optional auto-battler ladder. */
   arena: ArenaSystem
   /** Which map the player is on and which expeditions are unlocked. */
@@ -253,6 +255,9 @@ export class SystemsCoordinator {
       prices: (id) => getStoreItem(id)?.price,
     })
     simClock.onTick((tick) => staff.tick(tick))
+    // Ticks after breeding, so dens that hatched this tick are free for the assistant
+    const assistant = new BreedersAssistant({ roster, den: breeding, wallet: currencyManager })
+    simClock.onTick((tick) => assistant.tick(tick))
     const contracts = new ContractBoard(roster, currencyManager, GAME_CONFIG.WORLD_SEED)
     simClock.onTick((tick) => contracts.tick(tick))
 
@@ -329,6 +334,7 @@ export class SystemsCoordinator {
       maps,
       arena,
       staff,
+      assistant,
       contracts,
       tier,
       build,

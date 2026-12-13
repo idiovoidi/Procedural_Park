@@ -37,7 +37,12 @@ import {
   tierFor,
 } from '@systems/progression'
 import type { Roster, RosterSnapshot } from '@systems/roster'
-import type { StaffSnapshot, StaffSystem } from '@systems/staff'
+import type {
+  AssistantSnapshot,
+  BreedersAssistant,
+  StaffSnapshot,
+  StaffSystem,
+} from '@systems/staff'
 
 export const PARK_SAVE_VERSION = 1
 
@@ -57,6 +62,7 @@ export interface ParkTargets {
   maps?: MapManager
   arena?: ArenaSystem
   staff?: StaffSystem
+  assistant?: BreedersAssistant
   tier?: ParkTierTracker
   currency: CurrencyManager
   food: FoodManager
@@ -89,6 +95,8 @@ export interface ParkSave {
   arena?: ArenaSnapshot
   /** Keepers. Absent in older saves. */
   staff?: StaffSnapshot
+  /** Breeders' assistants and their targets. Absent in older saves. */
+  assistant?: AssistantSnapshot
   /** Highest park tier reached. Absent in older saves, where it is worked out from the park. */
   tier?: ParkTierSnapshot
   /** Genome seeds of wild creatures that have been crated, so they don't respawn. */
@@ -111,6 +119,7 @@ export type ParkSection =
   | 'maps'
   | 'arena'
   | 'staff'
+  | 'assistant'
   | 'tier'
   | 'clock'
   | 'captured'
@@ -153,6 +162,7 @@ export function capturePark(
     maps: t.maps?.serialize(),
     arena: t.arena?.serialize(),
     staff: t.staff?.serialize(),
+    assistant: t.assistant?.serialize(),
     tier: t.tier?.serialize(),
     capturedSeeds: [...capturedSeeds],
   }
@@ -230,6 +240,10 @@ export function restorePark(
   if (data.staff !== undefined && t.staff) {
     const staff = t.staff
     section('staff', () => staff.restore(data.staff))
+  }
+  if (data.assistant !== undefined && t.assistant) {
+    const assistant = t.assistant
+    section('assistant', () => assistant.restore(data.assistant))
   }
   if (data.arena !== undefined && t.arena) {
     const arena = t.arena
