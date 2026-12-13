@@ -1,5 +1,8 @@
 # Playtest notes (M1 slice)
 
+New notes go in their own file under `docs/playtest/` (one per change, named after it), so
+changes made side by side don't clash in this file. This file keeps the older notes.
+
 Recorded while writing the slice E2E test (`tests/e2e/slice.spec.ts`), which plays the loop in the
 real game: build pen + trough + bin + den, house two creatures, run an hour, collect, sell, breed
 and hatch, read the Ranch Book, reload.
@@ -141,10 +144,3 @@ and hatch, read the Ranch Book, reload.
 
 - Nothing changes in game. Run `npm run variety`: it prints the spread of 2,000 wild creatures and
   of bred lines, matching the "Findings" in `docs/CREATURES.md`.
-
-## Small code tidy-ups
-
-- Nothing should look different. Feed a wild creature (`F`) from close by and from about 20 m
-  away: close works, far does not, as before.
-- Switch tabs for a minute and come back: creatures don't jump.
-- If the screen shader can't start, the game still draws plainly.
