@@ -9,7 +9,14 @@
  */
 
 import { GAME_CONFIG } from '@core/constants'
-import { type LandOffer, landOffer, sideToward, stripShape } from '@systems/build/land'
+import {
+  type LandOffer,
+  landOffer,
+  landPrice,
+  sideToward,
+  stripShape,
+  stripsBought,
+} from '@systems/build/land'
 import type { Shape } from '@systems/layout/footprint'
 import {
   type Cell,
@@ -246,6 +253,16 @@ export class BuildController {
     const i = GROUND_TYPES.indexOf(this.groundType)
     this.groundType = GROUND_TYPES[(i + 1) % GROUND_TYPES.length]
     return this.groundType
+  }
+
+  /**
+   * Coins a tool's next piece costs, for the build bar: land gets dearer with every strip
+   * bought, so its price comes from the zone as it stands. Null for the remove tool.
+   */
+  public toolCost(tool: BuildTool): number | null {
+    if (tool === 'remove') return null
+    if (tool === 'land') return landPrice(stripsBought(this.grid.getBounds()))
+    return COSTS[tool as keyof typeof COSTS]
   }
 
   /** Describe what the current tool would do at a world position. Changes nothing. */

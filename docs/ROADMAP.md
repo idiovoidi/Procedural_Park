@@ -94,7 +94,7 @@ Mitchell approved park tiers, building materials and a breeders' assistant. Item
 
 ## Polish
 
-- [ ] **Land price on the build bar.** The "Buy land" slot shows the base price (150) even after
+- [x] **Land price on the build bar.** (#26) The "Buy land" slot shows the base price (150) even after
   strips are bought. Show the price of the next strip from `landPrice(stripsBought(...))`
   (`src/systems/build/land.ts`).
   Verify: a test that the label changes after one purchase; in game, buy a strip and watch the
@@ -164,10 +164,6 @@ Mitchell approved park tiers, building materials and a breeders' assistant. Item
 - [ ] **Quieter console.** Replace leftover `console.log` calls in production code with a small
   logger that only prints debug lines in development builds.
   Verify: `grep -rn "console.log" src --include=*.ts | grep -v test` lists none outside the logger.
-
-- [ ] **Smaller first download.** The build warns that the main chunk is about 640 kB. Split
-  rarely used screens (gallery, creature card export, debug panels) into dynamic imports.
-  Verify: `npm run build` shows a smaller main chunk and no new warnings; the game still starts.
 
 - [ ] **Harder contracts later on.** Contract asks stay the same as the park grows. Scale the
   rarity, count or trait asked for with the number of maps unlocked or the park's net worth,

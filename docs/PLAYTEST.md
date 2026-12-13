@@ -107,3 +107,8 @@ and hatch, read the Ranch Book, reload.
 - Reaching a tier shows a toast. Selling creatures or pulling down pens never drops the tier.
 - Load an older save: it gets the tier its park has earned, with no toast.
 - Nothing is locked by tier yet.
+
+## Land price on the build bar
+
+- In build mode the Buy land slot shows 🪙 150. Buy a strip: the slot now shows the next
+  strip's price (195), and it keeps rising with each strip.

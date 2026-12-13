@@ -18,7 +18,7 @@ import type { PenGrid } from '@systems/park'
 import type { UIManager } from '@ui/managers'
 import * as THREE from 'three'
 
-const { COSTS, MAX_REACH_M } = GAME_CONFIG.ECONOMY.BUILD
+const { MAX_REACH_M } = GAME_CONFIG.ECONOMY.BUILD
 const CELL = GAME_CONFIG.PARK.CELL_SIZE_M
 
 const BUILD_ZONE_ID = 'build-zone'
@@ -76,6 +76,15 @@ export class BuildModeManager {
 
     const hud = deps.ui.getBuildHud()
     this.refreshHudTools()
+    // Land gets dearer with each strip bought: keep the Buy land slot's price current.
+    let landCost = this.controller.toolCost('land')
+    deps.park.onEdit(() => {
+      const next = this.controller.toolCost('land')
+      if (next !== landCost) {
+        landCost = next
+        this.refreshHudTools()
+      }
+    })
     hud.setOnSelect((id) => this.selectTool(id as BuildTool))
 
     window.addEventListener('keydown', this.onKeyDown)
@@ -95,7 +104,7 @@ export class BuildModeManager {
           tool === 'ground'
             ? `Ground: ${GROUND_LABELS[this.controller.getGroundType()]}`
             : TOOL_LABELS[tool],
-        cost: tool === 'remove' ? null : COSTS[tool as keyof typeof COSTS],
+        cost: this.controller.toolCost(tool),
       }))
     )
     hud.setActive(this.controller.getTool())
