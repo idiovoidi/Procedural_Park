@@ -25,12 +25,10 @@ npx tsc --noEmit && npm run check && npm test && npm run build
   bot with tests in `bot.test.ts`; no tuning needed. Drip growth now passes on 12 of 12 seeds and
   breeding/hands-off on 10 of 12 (`docs/BALANCE.md`, "Why some seeds went broke").
 
-- [ ] **Balance 3: judge the guard rails across seeds.** Change `balance.test.ts` so each guard
-  rail checks several seeds (for example the median of 5, plus no seed going broke) instead of
-  one, keep `is deterministic`, and record the bands in `docs/BALANCE.md`.
-  Needs: Balance 2.
-  Verify: all balance tests pass, and still pass when an output value in `game-config.ts` is
-  nudged by 5% either way.
+- [x] **Balance 3: judge the guard rails across seeds.** (#19) Each rail is judged on the median
+  of five seeds, with no seed allowed to go broke; "breeding climbs" counts every creature as it
+  arrives. All rails pass with any output value moved 5% either way (`docs/BALANCE.md`,
+  "Guard rails across seeds").
 
 - [ ] **Temperament output bonus (GDD).** Work is on branch `feat/temperament-output`
   (config `ECONOMY.TEMPERAMENT_OUTPUT`, `temperamentMultiplier` in
