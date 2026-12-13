@@ -6,6 +6,7 @@
 import { Buffer } from 'buffer'
 import { EventEmitter } from 'events'
 import process from 'process'
+import { log } from './core/utils/logger'
 
 type GlobalWindow = Window & typeof globalThis & Record<string, unknown>
 
@@ -52,5 +53,5 @@ if (typeof window !== 'undefined') {
     globalWin.process = processPolyfill as unknown as typeof globalWin.process
   }
 
-  console.log('[Polyfills] Browser polyfills initialized')
+  log.debug('[Polyfills] Browser polyfills initialized')
 }
