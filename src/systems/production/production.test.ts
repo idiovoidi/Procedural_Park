@@ -17,7 +17,7 @@ const genome = (overrides: Partial<Genome> = {}): Genome => ({
   ...generateGenome(1),
   archetype: 'terrestrial',
   size: 'medium',
-  temperament: 'shy',
+  temperament: 'aggressive',
   locomotion: 'walk',
   bodyPlan: 'quadruped',
   rarity: 0.1,
