@@ -1,7 +1,8 @@
 name: E2E (multiplayer)
 
 # Starts the Vite dev server and drives two real Chromium browsers through the
-# peer-to-peer WebRTC handshake. Separate from deploy.yml so it can gate PRs
+# peer-to-peer WebRTC handshake, after the same lint, type-check, test and build steps that
+# deploy.yml runs on main. Separate from deploy.yml so it can gate PRs
 # without blocking a Pages deploy.
 on:
   pull_request:
@@ -34,8 +35,15 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # The same checks deploy.yml runs on main, so a PR shows red before it can break a deploy.
+      - name: Lint and type-check
+        run: npm run check && npm run type-check
+
       - name: Unit tests
         run: npm test
+
+      - name: Build
+        run: npm run build
 
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
