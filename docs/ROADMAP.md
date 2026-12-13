@@ -164,7 +164,7 @@ Mitchell approved park tiers, building materials and a breeders' assistant. Item
   Verify: `npm run build` prints no chunk-size warning; the game starts and each moved panel
   still opens.
 
-- [ ] **Quieter console.** Replace leftover `console.log` calls in production code with a small
+- [x] **Quieter console.** (#27) Only one call was left, in `src/polyfills.ts`. Replace leftover `console.log` calls in production code with a small
   logger that only prints debug lines in development builds.
   Verify: `grep -rn "console.log" src --include=*.ts | grep -v test` lists none outside the logger.
 
