@@ -1,0 +1,68 @@
+# How creatures are generated
+
+A wild creature comes from one seed (`generateGenome` in `src/systems/creatures/genome/genome.ts`).
+The seed picks, in order: rarity, archetype (the theme: colours, materials, part styles), body plan
+(which parts exist and where), size, temperament, body type, torso, the seven shape genes, the
+palette, the pattern, the head and eyes, limbs, wings, tail, and a budget of optional parts
+(horns, ears, antennae, spines, fur, scales) that grows with rarity. Creatures with the same
+structure share a species and a species name (`species-name.ts`).
+
+Breeding (`breed.ts`) keeps one parent's body whole, takes each part group from either parent,
+blends genes and colours, and sometimes mutates or gains a part neither parent had.
+
+## Checking variety from code
+
+Creatures can't be looked at in the cloud browser, so variety is measured in code:
+
+```bash
+npm run variety
+```
+
+prints the spread of 2,000 wild creatures and of bred lines (20 creatures bred for 2, 4 and 8
+generations with no new wild blood). `variety.test.ts` keeps guard rails on the parts that are
+healthy. `src/dev/creature-preview.ts` still shows creatures side by side on a machine with WebGL.
+
+What the measures mean:
+
+- **Sharing a name**: the share of species whose name is also used by a different species.
+- **Gene spread**: the standard deviation of the shape genes (girth, length, head, eye, limb,
+  tail, wing), each 0 to 1.
+- **Pattern contrast**: the contrast ratio between the body colour and the pattern colour
+  (1 means the same brightness; below 1.5 a pattern is hard to see).
+- **Plain**: a solid colour with no optional parts at all.
+- **Kept after N generations**: the last generation's spread divided by the first's. Near 100%
+  means bred lines stay as varied as the creatures they came from.
+
+## Findings (2026-12-13, before any changes)
+
+```
+Wild creatures (2000)
+  archetypes: aquatic 22%, terrestrial 20%, aerial 20%, crystalline 20%, ethereal 18%
+  body plans: winged_biped 17%, biped 14%, floater 14%, swimmer 14%, quadruped 13%, cluster 13%, serpent 10%, hexapod 5%
+  patterns:   solid 34%, gradient 29%, spots 15%, stripes 13%, tiger 3%, leopard 3%, patches 3%
+  sizes:      medium 34%, small 24%, large 22%, tiny 13%, huge 7%
+  species: 1684, sharing a name with another species: 26%
+  body colour by twelfths of the wheel: 7% 14% 3% 8% 10% 4% 19% 7% 5% 8% 8% 7%
+  gene spread: 0.145
+  pattern contrast (median): 1.40, faint: 55%
+  plain (solid, no optional parts): 4%
+Bred lines (20 creatures, no new blood)
+  after 2 generations: gene spread kept 64%, colour spread kept 64%, species kept 95%
+  after 4 generations: gene spread kept 38%, colour spread kept 37%, species kept 90%
+  after 8 generations: gene spread kept 23%, colour spread kept 12%, species kept 85%
+```
+
+Weak spots, each a roadmap item ("Creature generation" in `docs/ROADMAP.md`):
+
+1. **Bred lines turn alike.** Every gene and hue of a child is a blend between its parents, so
+   each generation pulls toward the average. After 8 generations a line keeps 23% of its shape
+   spread and 12% of its colour spread: a breeder's park drifts toward one colour.
+2. **Half of all patterns barely show.** The pattern colour is always the same saturation and
+   lightness (0.7, 0.4), whatever the body colour, so on mid-dark bodies spots and stripes are
+   nearly the same brightness as the skin (median contrast 1.40).
+3. **A quarter of species share a name with another.** Each archetype has about 240 name words
+   and 3 nouns per body plan, so the codex can show two different species under one name.
+4. **Most creatures are solid or gradient (63%).** Tiger, leopard and patches only exist on
+   terrestrial creatures; ethereal and crystalline creatures can only be solid or gradient.
+5. **Individuals in a species look the same.** Shape genes change body width by only 0.88 to
+   1.12 and most genes sit near 0.5, so two creatures of one species differ by a few percent.
