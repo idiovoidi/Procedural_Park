@@ -92,3 +92,43 @@ are elusive (night only). Maps matter because contracts ask for specific archety
 founders only really come from Saltmarsh. Pressure is deliberately soft: three crates per trip,
 founders are skittish (trust drains 0.25/s untended; a feeding every 5 s outpaces it), and nothing
 ever harms the player. The ranch keeps running on the economy clock while away.
+
+## Seed spread (2026-12-13)
+
+The guard rails in `balance.test.ts` run one bot game on the game's world seed (1337). The seed
+picks the wild founders, breeding rolls and contracts, so `createBalanceWorld(seed)` and
+`runSim({ seed })` now take one, and `BALANCE_SEEDS=1 npx vitest run
+src/systems/balance/seeds.test.ts` prints the guard-rail measures for 12 seeds:
+
+```
+seed  | breeding/hands-off | margin | drip growth 60->240 | drip margin | climb
+1337  |               1.20 |   0.61 |                2.08 |        0.41 |  0.39
+   1  |               1.38 |   0.55 |                0.34 |        0.06 |  0.48
+   2  |               1.38 |   0.33 |                0.23 |        0.08 |  0.20
+   3  |               1.95 |   0.49 |                1.41 |        0.27 |  0.04
+   4  |               0.95 |   0.29 |                0.09 |        0.01 |  0.89
+   5  |               1.61 |   0.56 |                1.48 |        0.20 |  0.98
+   6  |               1.72 |   0.56 |                6.57 |        0.36 | -0.10
+   7  |               1.94 |   0.59 |                1.26 |        0.22 |  0.97
+   8  |               0.84 |   0.25 |                1.81 |        0.42 | -0.24
+   9  |               1.03 |   0.48 |                0.09 |        0.02 | -0.12
+  10  |               1.05 |   0.46 |                0.26 |        0.04 |  0.71
+  11  |               1.30 |   0.27 |                0.03 |        0.01 |  0.06
+```
+
+What it shows:
+
+- **The default seed is a lucky one.** The guard rails pass on 1337, but `does not depend on how
+  the bot sells` (drip growth above 1.05) fails on 6 of the 12 seeds, `contracts make breeding
+  worth it` (above 1.05) on 3, and `breeding climbs` on 3. That is why small tuning changes
+  (such as the temperament bonus on branch `feat/temperament-output`) flip tests: they move the
+  one run from one outcome to another.
+- **Holding back sales can bankrupt the bot.** On seed 11 with `drip` selling the bot spent about
+  319k on food and sold about 223k of resources; coins fell from 60k at minute 60 to 6 at minute
+  240. Food is bought for every creature every cycle, but `drip` stops selling once prices fall
+  below 60% of base, so on some seeds income stops while costs carry on.
+- **Unconfirmed guess:** seeds whose founders lean on one archetype flood one resource's market,
+  so its price stays depressed. Check this before tuning anything.
+
+Breeding/hands-off is the "contracts make breeding worth it" ratio; drip growth is drip net worth
+at minute 240 over minute 60; climb is the average rarity of bred creatures minus founders.

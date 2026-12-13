@@ -42,10 +42,12 @@ export interface SimReport {
 export interface SimOptions {
   minutes: number
   policy?: Partial<BotPolicy>
+  /** World seed; defaults to the game's. */
+  seed?: number
 }
 
-export function runSim({ minutes, policy }: SimOptions): SimReport {
-  const w = createBalanceWorld()
+export function runSim({ minutes, policy, seed }: SimOptions): SimReport {
+  const w = createBalanceWorld(seed)
   const bot = new Bot(w, policy)
   const samples: Sample[] = []
   const salesAt: number[] = []

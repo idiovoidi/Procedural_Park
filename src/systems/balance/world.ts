@@ -99,7 +99,8 @@ export interface BalanceWorld {
   advance(seconds: number): void
 }
 
-export function createBalanceWorld(): BalanceWorld {
+/** `seed` picks the wild founders, breeding rolls and contracts; it defaults to the game's. */
+export function createBalanceWorld(seed: number = GAME_CONFIG.WORLD_SEED): BalanceWorld {
   const clock = new SimClock()
   const roster = new Roster()
   const grid = new PenGrid()
@@ -108,7 +109,7 @@ export function createBalanceWorld(): BalanceWorld {
   const production = new ProductionSystem(roster, grid, resources)
   const currency = new Ledger(GAME_CONFIG.STARTING_CURRENCY)
   const market = new MarketSystem(roster, resources, currency)
-  const breeding = new BreedingSystem(roster, grid, currency, GAME_CONFIG.WORLD_SEED)
+  const breeding = new BreedingSystem(roster, grid, currency, seed)
   const codex = new Codex()
   const food = new FoodManager()
   const build = new BuildController(grid, currency)
@@ -153,12 +154,12 @@ export function createBalanceWorld(): BalanceWorld {
     prices: (id) => STORE_ITEMS.find((i) => i.id === id)?.price,
   })
   clock.onTick((tick) => staff.tick(tick))
-  const contracts = new ContractBoard(roster, currency, GAME_CONFIG.WORLD_SEED)
+  const contracts = new ContractBoard(roster, currency, seed)
   clock.onTick((tick) => contracts.tick(tick))
   clock.onTick((tick) => breeding.tick(tick))
 
   const wild = Array.from({ length: GAME_CONFIG.CREATURE_COUNT }, (_, i) =>
-    generateGenome(hashSeed(GAME_CONFIG.WORLD_SEED, i))
+    generateGenome(hashSeed(seed, i))
   )
 
   return {
