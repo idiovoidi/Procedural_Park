@@ -132,3 +132,50 @@ What it shows:
 
 Breeding/hands-off is the "contracts make breeding worth it" ratio; drip growth is drip net worth
 at minute 240 over minute 60; climb is the average rarity of bred creatures minus founders.
+
+### Why some seeds went broke (Balance 2)
+
+The cause was the bot, not the economy. Two mistakes made the measuring stick read low:
+
+- **It paid for food that did not fit.** Restocking bought the servings it wanted and then put
+  them in the trough, but a full trough turns food away, so the coins were spent for nothing. On
+  seed 4 the bot bought about 255k of food over four hours and only about 156k was ever eaten.
+  A player's stocking (`src/systems/care/stocking.ts`) only takes what fits, so the game was fine.
+  The bot now buys at most the room left.
+- **`drip` let the store overflow.** Holding back sales below 60% of base is sensible, but the
+  bot kept holding even with the store full, so new output was thrown away while it kept buying
+  food for the creatures making it (seed 4: 23% of output wasted, against 1% when selling
+  everything). `drip` now sells down anything above half the store, whatever the price.
+
+No value in `game-config.ts` changed. After the fix, across the same 12 seeds:
+
+```
+seed  | breeding/hands-off | margin | drip growth 60->240 | drip margin | climb
+1337  |               1.10 |   0.61 |                2.54 |        0.56 |  0.39
+   1  |               1.23 |   0.44 |                2.17 |        0.56 |  0.31
+   2  |               1.45 |   0.42 |                2.16 |        0.50 |  0.27
+   3  |               1.43 |   0.49 |                2.62 |        0.60 |  0.03
+   4  |               1.62 |   0.54 |                2.28 |        0.57 |  0.89
+   5  |               1.46 |   0.59 |                2.23 |        0.56 |  0.61
+   6  |               1.32 |   0.62 |                3.06 |        0.53 | -0.16
+   7  |               1.17 |   0.67 |                1.71 |        0.56 |  0.97
+   8  |               1.25 |   0.56 |                1.50 |        0.43 | -0.30
+   9  |               1.39 |   0.52 |                2.91 |        0.54 |  0.75
+  10  |               0.83 |   0.50 |                1.70 |        0.29 |  0.71
+  11  |               0.96 |   0.30 |                1.75 |        0.42 |  0.19
+```
+
+Drip growth is now above 1.05 on all 12 seeds and breeding/hands-off on 10 of 12. What is
+still uneven, for Balance 3 and later items:
+
+- **Breeding is not worth it on seeds 10 and 11**, and **breeding climbs** is negative on seeds
+  6 and 8. Judge these on a median of several seeds rather than one run.
+- **Creatures eat the food they like best, not the cheapest.** In a pen that mixes crystal and
+  ethereal creatures, the ethereal ones eat crystal (50 coins, about 70% efficiency) instead of
+  berries (10 coins, about 35%), roughly doubling their food bill; and a crystal creature whose
+  crystal has run out eats berries at 9% efficiency, emptying the trough for everyone. This is a
+  real rule of the game (`CareSystem.eat`), so a player meets it too. See the roadmap item
+  "Fussy eaters".
+- **One bin per pen overflows on fibre-heavy seeds.** On seed 10 about a fifth of the output is
+  wasted even when selling everything, because several large fibre creatures fill a pen's bin
+  inside one collection. Players have auto-collectors and more bins; the bot builds one bin.

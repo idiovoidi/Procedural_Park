@@ -151,9 +151,11 @@ export class Bot {
       keyof ReturnType<typeof resources.getAll>
     >) {
       let units = resources.get(type)
+      // Hold back only while there is room: output that cannot be stored is thrown away.
+      const keep = resources.getCapacity(type) * 0.5
       while (units > 0) {
         const base = E.MARKET.BASE_UNIT_PRICE[type]
-        if (market.getUnitPrice(type) < base * this.policy.dripFloor) break
+        if (units <= keep && market.getUnitPrice(type) < base * this.policy.dripFloor) break
         const batch = Math.min(units, 5)
         if (!market.sellResource(type, batch)) break
         units -= batch
@@ -230,8 +232,10 @@ export class Bot {
         if (fromBag > 0 && food.removeFood(foodId, fromBag)) {
           need -= care.addFood(pen.id, foodId, fromBag)
         }
+        // Buy only what fits: a full trough turns food away, and a player would not pay for it.
+        const room = Math.floor(care.getTroughCapacity(pen.id) - care.getTroughTotal(pen.id))
         const price = PRICE[foodId]
-        const affordable = Math.min(need, Math.floor(this.coins() / price))
+        const affordable = Math.min(need, room, Math.floor(this.coins() / price))
         if (affordable > 0 && this.spend(affordable * price, 'Food')) {
           care.addFood(pen.id, foodId, affordable)
         }
