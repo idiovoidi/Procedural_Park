@@ -30,8 +30,61 @@ npx tsc --noEmit && npm run check && npm test && npm run build
   Playful creatures make more with a toy in the pen, curious ones with two or more kinds of
   neighbour, shy ones make less with no shelter, territorial ones more when alone. Rebase it,
   finish it once the guard rails are steady, and show the reason in the creature inspector.
-  Blocked until the item above lands.
+  Needs: Steady the balance guard rails.
   Verify: unit tests for each temperament in `production.test.ts`; balance tests pass.
+
+## Approved big features (Mitchell, 2026-12-13)
+
+Mitchell approved park tiers, building materials and a breeders' assistant. Items with a
+**Needs** line wait until that item is ticked on `main` (ticked means merged).
+
+- [ ] **Park tiers 1: track the tier.** Add a park-tier tracker (Settler, Keeper, Curator,
+  Director, Legend, GDD 15.1) worked out from net worth, species owned and pens built, with the
+  thresholds in `game-config.ts`. Save and restore it, show the tier on the HUD, and gate
+  nothing yet. Old saves get their tier worked out on load.
+  Verify: unit tests for each threshold, for save/restore, and that a fresh game is Settler.
+
+- [ ] **Park tiers 2: tier-up moment.** When the tier rises, show a toast and a short panel of
+  what the next tier needs (progress toward each threshold). Never drop a tier once reached.
+  Needs: Park tiers 1.
+  Verify: unit test that reaching a threshold fires one tier-up event and never goes back down.
+
+- [ ] **Building materials 1: costs in resources.** Let build pieces cost resources as well as
+  coins (GDD 7.4, Q2): roofs and shelters need fibre, decor needs down, crystal ground needs
+  shards. Fences, troughs, the first pen and ponds stay coin-only so a new park can't get stuck.
+  Build mode refuses with "Needs 3 fibre" and refunds half the materials on remove. Values in
+  `game-config.ts`.
+  Verify: unit tests for refusing, spending and refunding materials; the opening still works with
+  no resources; balance tests pass (update the balance bot to keep the materials it needs).
+
+- [ ] **Building materials 2: show the cost.** The build bar and the placement ghost show the
+  material cost next to the coin cost, and the market warns before selling stock that a queued
+  build needs.
+  Needs: Building materials 1.
+  Verify: unit test for the cost label; in game, hold a roof with no fibre and read the reason.
+
+- [ ] **Breeders' assistant 1: the rules.** A hireable assistant for the Breeding Den (GDD 8,
+  tier 5): the player sets a target (a trait, or a contract's ask), and each cycle the assistant
+  picks the best pair in the roster toward it using the existing pairing preview and starts a
+  breed when the den is free. Paid a wage like keepers, stops when unpaid, saves and restores.
+  Logic only, in `src/systems/staff` with tests.
+  Verify: unit tests that it picks the pair closest to the target, waits while the den is busy,
+  stops when unpaid, and survives save/reload.
+
+- [ ] **Breeders' assistant 2: hire and set a target in game.** At the Breeding Den (`Z`), add
+  "Hire assistant" and a target picker (traits, plus any open contract's ask), and a status line
+  saying what the assistant is breeding toward.
+  Needs: Breeders' assistant 1.
+  Verify: unit test for the target list; in game, hire one and watch a breed start on its own.
+
+- [ ] **Park tiers 3: unlock by tier.** Gate what GDD 15.1 lists: the second map and contracts
+  at Keeper, silos and auto-sell at Curator, keepers and the breeders' assistant at Director,
+  endless contracts at Legend. Things a save already owns stay usable whatever its tier.
+  Needs: Park tiers 2, Breeders' assistant 2.
+  Verify: unit tests for each gate and for an old save keeping what it owns; balance tests pass
+  (the balance bot must reach each tier).
+
+## Polish
 
 - [ ] **Land price on the build bar.** The "Buy land" slot shows the base price (150) even after
   strips are bought. Show the price of the next strip from `landPrice(stripsBought(...))`
@@ -84,14 +137,12 @@ npx tsc --noEmit && npm run check && npm test && npm run build
 
 These change the shape of the game or need an outside service, so they wait for the owner.
 
-- Resources as build materials (GDD open question 2).
-- A breeders' assistant who runs pairings while you are away.
 - Processors that combine resources into dearer goods.
 - A price premium for show-quality photos.
-- Park tiers (Settler to Legend) that unlock things as the park grows.
 - A TURN relay for online play (needs a hosted service and keys).
 
 ## Done since M7
 
 - [x] Ponds and ground tiles in build mode (#13)
 - [x] Buy land to grow the build zone (#14)
+- [x] This roadmap and `docs/AUTODEV.md` (#15)
