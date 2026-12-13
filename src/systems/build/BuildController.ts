@@ -18,6 +18,7 @@ import {
   type PropKind,
   worldToCell,
 } from '@systems/park'
+import { type LandOffer, landOffer, sideToward, stripShape } from './land'
 
 const { COSTS, REFUND_FRACTION, EDGE_PICK_FRACTION } = GAME_CONFIG.ECONOMY.BUILD
 const CELL = GAME_CONFIG.PARK.CELL_SIZE_M
@@ -34,6 +35,7 @@ export type BuildTool =
   | 'valve'
   | 'farm'
   | 'den'
+  | 'land'
   | 'toy'
   | 'shelter'
   | 'plant'
@@ -52,6 +54,7 @@ export const BUILD_TOOLS: readonly BuildTool[] = [
   'valve',
   'farm',
   'den',
+  'land',
   'toy',
   'shelter',
   'plant',
@@ -71,6 +74,7 @@ export const TOOL_LABELS: Record<BuildTool, string> = {
   valve: 'Auto-sell valve',
   farm: 'Food farm',
   den: 'Breeding den',
+  land: 'Buy land',
   toy: 'Toy',
   shelter: 'Shelter',
   plant: 'Plant',
@@ -135,6 +139,8 @@ export interface BuildTarget {
   cost: number
   /** Coins returned (from removing, or from replacing a piece). */
   refund: number
+  /** Set for the land tool: the strip a purchase adds to the build zone. */
+  land?: LandOffer
 }
 
 export interface BuildResult {
@@ -210,6 +216,8 @@ export class BuildController {
   public preview(x: number, z: number): BuildTarget | null {
     if (!Number.isFinite(x) || !Number.isFinite(z)) return null
     if (this.tool === 'remove') return this.previewRemove(x, z)
+    if (this.tool === 'land') return this.previewLand(x, z)
+
     if (this.tool === 'fence' || this.tool === 'tallFence' || this.tool === 'gate') {
       return this.previewFence(x, z)
     }
@@ -229,7 +237,8 @@ export class BuildController {
     this.apply(target)
     if (target.refund > 0) this.wallet.addMoney(target.refund, 'Build refund')
 
-    const verb = target.action === 'remove' ? 'Removed' : 'Built'
+    const verb =
+      target.action === 'remove' ? 'Removed' : target.tool === 'land' ? 'Bought' : 'Built'
     return { ok: true, message: `${verb} ${target.label}`, target }
   }
 
@@ -292,6 +301,32 @@ export class BuildController {
     if (this.grid.getProps(cell).length > 0)
       return { ...base, valid: false, reason: 'Cell is taken' }
     return this.withAffordability({ ...base, valid: true })
+  }
+
+  /** Aim just past an edge of the build zone to buy the strip of land beyond it. */
+  private previewLand(x: number, z: number): BuildTarget | null {
+    const cell = worldToCell(x, z)
+    const bounds = this.grid.getBounds()
+    const base = {
+      tool: this.tool,
+      kind: 'cell' as const,
+      cell,
+      action: 'place' as const,
+      cost: 0,
+      refund: 0,
+      label: 'land',
+    }
+    if (this.grid.inBounds(cell)) {
+      return { ...base, valid: false, reason: 'Aim just past the edge of the build zone' }
+    }
+    const side = sideToward(bounds, cell)
+    if (!side) return { ...base, valid: false, reason: 'Walk closer to the build zone' }
+    const offer = landOffer(bounds, side)
+    if (!offer) return { ...base, valid: false, reason: "The park can't grow any further this way" }
+    const withOffer = { ...base, cost: offer.cost, land: offer }
+    const blocked = this.site?.blockReason(stripShape(offer.strip))
+    if (blocked) return { ...withOffer, valid: false, reason: blocked }
+    return this.withAffordability({ ...withOffer, valid: true })
   }
 
   private previewRoof(x: number, z: number): BuildTarget | null {
@@ -373,6 +408,12 @@ export class BuildController {
 
   private apply(target: BuildTarget): void {
     const { tool, cell, edge } = target
+
+    if (tool === 'land' && target.land) {
+      const { side } = target.land
+      this.grid.expandBounds({ [side]: GAME_CONFIG.ECONOMY.BUILD.LAND.STRIP_CELLS })
+      return
+    }
 
     if (target.action === 'remove') {
       if (target.kind === 'edge' && edge) {
