@@ -3,6 +3,7 @@
  * Manages the main game loop and update cycle
  */
 
+import { GAME_CONFIG } from '@core/constants'
 import type { GameSystems } from './SystemsCoordinator'
 
 export class GameLoop {
@@ -57,7 +58,7 @@ export class GameLoop {
 
     const now = performance.now()
     const realDt = (now - this.lastTime) / 1000
-    const dt = Math.min(realDt, 0.1) // Cap at 100ms for physics and animation stability
+    const dt = Math.min(realDt, GAME_CONFIG.MAX_FRAME_DT_S)
     this.lastTime = now
 
     this.update(dt, now, realDt)

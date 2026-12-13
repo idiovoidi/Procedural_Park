@@ -16,9 +16,9 @@ import type {
 
 // Main shader manager class
 export class ShaderManager {
-  private composer!: EffectComposer
-  private renderPass!: RenderPass
-  private inscryptionPass!: ShaderPass
+  private composer?: EffectComposer
+  private renderPass?: RenderPass
+  private inscryptionPass?: ShaderPass
   private config: ShaderConfig
   private renderer: THREE.WebGLRenderer
   private scene: THREE.Scene
@@ -132,6 +132,7 @@ export class ShaderManager {
 
   // Update shader uniforms
   private updateUniforms(config: Partial<ShaderConfig>): void {
+    if (!this.inscryptionPass) return
     const uniforms = this.inscryptionPass.uniforms as InscryptionShaderUniforms
 
     // Debug logging for new uniforms
@@ -316,7 +317,7 @@ export class ShaderManager {
   // Enable or disable the shader effect
   setEnabled(enabled: boolean): void {
     this.config.enabled = enabled
-    this.inscryptionPass.enabled = enabled
+    if (this.inscryptionPass) this.inscryptionPass.enabled = enabled
   }
 
   // Handle window resize with error handling
@@ -352,7 +353,7 @@ export class ShaderManager {
   // Render the scene with post-processing and comprehensive error handling
   render(deltaTime: number = 0): void {
     try {
-      if (this.config.enabled && !this.hasShaderError && this.composer) {
+      if (this.config.enabled && !this.hasShaderError && this.composer && this.inscryptionPass) {
         // Update time uniform for potential animated effects
         const uniforms = this.inscryptionPass.uniforms as InscryptionShaderUniforms
         uniforms.time.value += deltaTime
@@ -481,7 +482,7 @@ export class ShaderManager {
     try {
       if (this.composer) {
         this.composer.dispose()
-        this.composer = undefined as unknown as EffectComposer
+        this.composer = undefined
       }
     } catch (error) {
       errors.push(new Error(`Composer disposal failed: ${error}`))
@@ -489,8 +490,8 @@ export class ShaderManager {
 
     // Clear references
     try {
-      this.renderPass = undefined as unknown as RenderPass
-      this.inscryptionPass = undefined as unknown as ShaderPass
+      this.renderPass = undefined
+      this.inscryptionPass = undefined
       this.hasShaderError = true
       this.config.enabled = false
     } catch (error) {
