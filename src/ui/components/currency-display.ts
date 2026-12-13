@@ -7,11 +7,13 @@ export class CurrencyDisplay {
   private container: HTMLDivElement
   private balanceElement: HTMLSpanElement
   private iconElement: HTMLSpanElement
+  private tierElement: HTMLSpanElement
 
   constructor() {
     this.container = this.createContainer()
     this.iconElement = this.container.querySelector('.currency-icon') as HTMLSpanElement
     this.balanceElement = this.container.querySelector('.currency-balance') as HTMLSpanElement
+    this.tierElement = this.container.querySelector('.currency-tier') as HTMLSpanElement
     document.body.appendChild(this.container)
   }
 
@@ -21,6 +23,7 @@ export class CurrencyDisplay {
     container.innerHTML = `
       <span class="currency-icon">🪙</span>
       <span class="currency-balance">100</span>
+      <span class="currency-tier" style="font-size: 12px; color: #cfe8ff; border-left: 1px solid rgba(255, 255, 255, 0.3); padding-left: 8px;">Settler</span>
     `
     container.style.cssText = `
       position: fixed;
@@ -59,6 +62,12 @@ export class CurrencyDisplay {
   public updateBalance(amount: number): void {
     this.balanceElement.textContent = amount.toString()
     this.animateChange()
+  }
+
+  /** Show the park tier (GDD 15.1); the hint says what the next tier needs, on hover. */
+  public setTier(name: string, hint: string): void {
+    this.tierElement.textContent = name
+    this.tierElement.title = hint
   }
 
   /**

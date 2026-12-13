@@ -3,6 +3,7 @@ import { log } from '@core/utils'
 import type { ShaderConfig } from '@rendering/shaders'
 import { type ShaderDebugCallbacks, ShaderDebugUI } from '@rendering/shaders'
 import type { FoodItem } from '@systems/food'
+import { type ParkTierDef, parkTierHint } from '@systems/progression'
 import type * as THREE from 'three'
 import { ArenaPanel } from '../components/arena-panel'
 import { BreedingPanel } from '../components/breeding-panel'
@@ -621,6 +622,11 @@ export class UIManager {
    */
   public updateCurrency(amount: number): void {
     this.currencyDisplay.updateBalance(amount)
+  }
+
+  /** Show the park tier beside the coins, with what the next tier needs on hover. */
+  public updateParkTier(tier: ParkTierDef, next: ParkTierDef | null): void {
+    this.currencyDisplay.setTier(tier.name, parkTierHint(next))
   }
 
   /**

@@ -495,4 +495,19 @@ export const GAME_CONFIG = {
     /** Score at or above which a requirement shows green / amber (below amber is red). */
     STATUS_THRESHOLDS: { good: 0.9, warn: 0.5 },
   },
+
+  /**
+   * Park tiers (GDD 15.1). A park reaches a tier once it meets every threshold of that tier:
+   * net worth (coins plus what the creatures would sell for), species owned at some point
+   * (from the codex) and pens built. A tier, once reached, is never lost. Settler is the start.
+   * Set from the balance bot: it reaches Keeper in about 10 minutes, Curator in about 20,
+   * Director within the hour and Legend in two to three hours; a person plays slower.
+   */
+  PARK_TIERS: [
+    { id: 'settler', name: 'Settler', netWorth: 0, species: 0, pens: 0 },
+    { id: 'keeper', name: 'Keeper', netWorth: 1500, species: 4, pens: 2 },
+    { id: 'curator', name: 'Curator', netWorth: 12000, species: 15, pens: 4 },
+    { id: 'director', name: 'Director', netWorth: 50000, species: 35, pens: 6 },
+    { id: 'legend', name: 'Legend', netWorth: 110000, species: 60, pens: 9 },
+  ],
 } as const

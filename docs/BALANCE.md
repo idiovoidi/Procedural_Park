@@ -93,6 +93,21 @@ founders only really come from Saltmarsh. Pressure is deliberately soft: three c
 founders are skittish (trust drains 0.25/s untended; a feeding every 5 s outpaces it), and nothing
 ever harms the player. The ranch keeps running on the economy clock while away.
 
+## Park tiers (2026-12-13)
+
+Thresholds in `GAME_CONFIG.PARK_TIERS`: net worth (coins plus what the creatures would sell for),
+species owned and pens built. Every threshold of a tier must be met; a tier is never lost.
+
+| Tier | Net worth | Species | Pens | Bot reaches it (minute, 12 seeds) |
+|---|---|---|---|---|
+| Keeper | 1,500 | 4 | 2 | 6 to 10 |
+| Curator | 12,000 | 15 | 4 | 9 to 17 |
+| Director | 50,000 | 35 | 6 | 19 to 66 |
+| Legend | 110,000 | 60 | 9 | 79 to 166, not reached in 240 on 1 seed |
+
+The bot plays far faster than a person, so a player should take several times longer.
+`src/systems/progression/pace.test.ts` keeps this pace on the five guard-rail seeds.
+
 ## Seed spread (2026-12-13)
 
 The guard rails in `balance.test.ts` run one bot game on the game's world seed (1337). The seed
