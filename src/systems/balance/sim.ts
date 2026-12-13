@@ -6,6 +6,7 @@
  */
 
 import { creatureValue } from '@systems/market'
+import { PARK_TIERS, ParkTierTracker, readParkStats } from '@systems/progression'
 import { Bot, type BotPolicy } from './bot'
 import { createBalanceWorld } from './world'
 
@@ -37,6 +38,8 @@ export interface SimReport {
   speciesKnown: number
   actions: Bot['actions']
   final: Sample
+  /** Minute each park tier was first reached (index as in PARK_TIERS), null if never. */
+  tierMinutes: Array<number | null>
 }
 
 export interface SimOptions {
@@ -51,6 +54,8 @@ export function runSim({ minutes, policy, seed }: SimOptions): SimReport {
   const bot = new Bot(w, policy)
   const samples: Sample[] = []
   const salesAt: number[] = []
+  const tier = new ParkTierTracker()
+  const tierMinutes: Array<number | null> = PARK_TIERS.map((_, i) => (i === 0 ? 0 : null))
 
   const sales = () =>
     (w.currency.earned.resourceSales ?? 0) + (w.currency.earned.creatureSales ?? 0)
@@ -58,6 +63,9 @@ export function runSim({ minutes, policy, seed }: SimOptions): SimReport {
   for (let minute = 1; minute <= minutes; minute++) {
     w.advance(60)
     bot.step()
+    if (tier.update(readParkStats(w))) {
+      for (let i = 1; i <= tier.getIndex(); i++) tierMinutes[i] ??= minute
+    }
 
     salesAt.push(sales())
     const window = 10
@@ -88,6 +96,7 @@ export function runSim({ minutes, policy, seed }: SimOptions): SimReport {
       ? w.stats.starvingCreatureCycles / w.stats.creatureCycles
       : 0,
     speciesKnown: w.codex.count(),
+    tierMinutes,
     actions: bot.actions,
     final: samples[samples.length - 1],
   }

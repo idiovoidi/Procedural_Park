@@ -99,3 +99,11 @@ and hatch, read the Ranch Book, reload.
   **Ground** (4 per cell). Picking Ground again while holding it steps through wetland, forest
   floor, rock, crystal, cloud moss and meadow; laying meadow back is free. Props can't stand on
   water. Remove takes away props, then the roof, then water one level at a time, then laid ground.
+
+## Park tiers
+
+- The coin pill (top right) now shows the park tier: Settler at the start. Hover it to see what
+  the next tier needs (net worth, species owned, pens built).
+- Reaching a tier shows a toast. Selling creatures or pulling down pens never drops the tier.
+- Load an older save: it gets the tier its park has earned, with no toast.
+- Nothing is locked by tier yet.

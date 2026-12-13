@@ -13,6 +13,7 @@ import { MapManager } from '../maps'
 import { MarketSystem } from '../market'
 import { PenGrid } from '../park'
 import { ProductionSystem, ResourceInventory } from '../production'
+import { ParkTierTracker } from '../progression'
 import { Roster } from '../roster'
 import { StaffSystem } from '../staff'
 import {
@@ -344,5 +345,57 @@ describe('restorePark', () => {
     }
     expect(() => restorePark(b, hostile, 0)).not.toThrow()
     expect(restorePark(b, hostile, 0).ok).toBe(true)
+  })
+})
+
+describe('park tier in a save', () => {
+  it('keeps the tier reached, even when the park has since shrunk', () => {
+    const a = { ...busyWorld(), tier: new ParkTierTracker() }
+    a.tier.restore({ version: 1, reached: 3 }) // Director, more than this small park earns now
+    const save = JSON.parse(JSON.stringify(capturePark(a, [], 0)))
+    expect(save.tier).toEqual({ version: 1, reached: 3 })
+
+    const b = { ...newWorld(), tier: new ParkTierTracker() }
+    const heard: string[] = []
+    b.tier.onChange((t) => heard.push(t.id))
+    const result = restorePark(b, save, 0)
+    expect(result.restored).toContain('tier')
+    expect(b.tier.getTier().id).toBe('director')
+    expect(heard).toEqual([]) // loading is not a promotion
+  })
+
+  it('works the tier out for an older save that has none', () => {
+    const a = busyWorld()
+    a.currency.addMoney(5000)
+    // Three more species and a second pen: enough for Keeper.
+    for (let seed = 10; seed < 13; seed++) a.roster.add(generateGenome(seed), { penId: a.penId })
+    for (let x = 6; x <= 7; x++) {
+      a.grid.addFence({ x, z: 6, axis: 'h' })
+      a.grid.addFence({ x, z: 8, axis: 'h' })
+    }
+    for (let z = 6; z <= 7; z++) {
+      a.grid.addFence({ x: 6, z, axis: 'v' })
+      a.grid.addFence({ x: 8, z, axis: 'v' })
+    }
+    expect(a.grid.getPens().length).toBeGreaterThanOrEqual(2)
+    const save = JSON.parse(JSON.stringify(capturePark(a, [], 0)))
+    delete save.tier
+
+    const b = { ...newWorld(), tier: new ParkTierTracker() }
+    b.tier.restore({ version: 1, reached: 4 }) // left over from another park: must not stick
+    const result = restorePark(b, save, 0)
+    expect(result.failed).toEqual([])
+    expect(b.tier.getTier().id).toBe('keeper')
+  })
+
+  it('a corrupt tier loses only itself', () => {
+    const a = { ...busyWorld(), tier: new ParkTierTracker() }
+    const save = JSON.parse(JSON.stringify(capturePark(a, [], 0)))
+    save.tier = { version: 1, reached: 'legend' }
+    const b = { ...newWorld(), tier: new ParkTierTracker() }
+    const result = restorePark(b, save, 0)
+    expect(result.failed).toEqual(['tier'])
+    expect(result.restored).toContain('roster')
+    expect(b.tier.getTier().id).toBe('settler')
   })
 })
