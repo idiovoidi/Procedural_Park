@@ -56,7 +56,7 @@ Mitchell asked to keep refining how creatures are generated. Findings and the me
   so two species rarely share a name. A saved codex takes the new names when it loads.
   Verify: under 5% of species share a name (new rail); codex tests pass.
 
-- [ ] **Patterns for every archetype.** Give aquatic, aerial, ethereal and crystalline creatures
+- [x] **Patterns for every archetype.** (#40) Give aquatic, aerial, ethereal and crystalline creatures
   at least four patterns each (for example aquatic stripes and patches, crystalline facets as
   patches), so solid and gradient together drop below half.
   Verify: solid plus gradient under 50% (new rail); every archetype shows at least 4 patterns.

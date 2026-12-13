@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { ARCHETYPE_THEMES } from './archetype-themes'
 import { formatVarietyReport, measureBreedingDrift, measureWildVariety } from './variety'
 
 // `npm run variety` prints the full report. These tests keep the parts that are healthy now
@@ -55,5 +56,12 @@ describe('creature variety', () => {
 
   it('few species share a name with another species', () => {
     expect(wild.nameClashes).toBeLessThan(0.05)
+  })
+
+  it('most creatures have a pattern, and every archetype has several', () => {
+    expect((wild.patterns.solid ?? 0) + (wild.patterns.gradient ?? 0)).toBeLessThan(0.5)
+    for (const theme of Object.values(ARCHETYPE_THEMES)) {
+      expect(theme.patterns.length).toBeGreaterThanOrEqual(4)
+    }
   })
 })

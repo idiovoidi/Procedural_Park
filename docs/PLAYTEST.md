@@ -163,3 +163,9 @@ and hatch, read the Ranch Book, reload.
   names you know them by.
 - Walk a map and compare species names: two different-looking species should almost never share
   a name.
+
+## Patterns for every archetype
+
+- Walk the maps: water creatures can be blotchy like koi or banded, flyers can be patchy, ghostly
+  creatures can be speckled or patchy, crystal creatures can show facets (patches) or veins
+  (stripes). Fewer creatures are a single plain colour.

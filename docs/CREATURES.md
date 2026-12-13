@@ -94,3 +94,9 @@ lighter than the body until the contrast reaches 2.2. Median pattern contrast we
 per archetype (was 8, 4 and 6) and 5 nouns per body plan (was 3). Species sharing a name with
 another went from 26% to 3% of 1,684 species; a player meets far fewer species, so clashes are
 rare. Every species has a new name, and a saved codex takes the new names when it loads.
+
+**Patterns for every archetype** (`archetype-themes.ts`): aerial creatures can be patchy, aquatic
+ones patchy or banded (tiger), ethereal ones spotted or patchy, crystalline ones patchy (facets)
+or striped (veins). Solid and gradient together went from 63% to 37% of wild creatures. Some
+wild creatures on existing maps now wear a different pattern than before, which makes them a
+different species.
