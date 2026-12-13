@@ -1,5 +1,8 @@
 # Playtest notes (M1 slice)
 
+New notes go in their own file under `docs/playtest/` (one per change, named after it), so
+changes made side by side don't clash in this file. This file keeps the older notes.
+
 Recorded while writing the slice E2E test (`tests/e2e/slice.spec.ts`), which plays the loop in the
 real game: build pen + trough + bin + den, house two creatures, run an hour, collect, sell, breed
 and hatch, read the Ranch Book, reload.
@@ -141,10 +144,3 @@ and hatch, read the Ranch Book, reload.
 
 - Nothing changes in game. Run `npm run variety`: it prints the spread of 2,000 wild creatures and
   of bred lines, matching the "Findings" in `docs/CREATURES.md`.
-
-## Build zone outline
-
-- Press `J` for build mode: a faint pale line runs round the edge of the build zone, just above
-  the ground. Outside the line is where "Buy land" adds a strip.
-- Buy a strip of land: the line moves out to the new edge at once.
-- Leave build mode or go on an expedition: the line goes away.
