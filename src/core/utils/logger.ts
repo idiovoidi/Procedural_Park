@@ -5,7 +5,8 @@ export type LogLevel = 'debug' | 'info' | 'warn' | 'error'
 
 const LEVEL_ORDER: Record<LogLevel, number> = { debug: 0, info: 1, warn: 2, error: 3 }
 
-let minLevel: LogLevel = import.meta.env.DEV ? 'debug' : 'warn'
+// `env` is missing when Node loads this file (the browser tests import game code directly).
+let minLevel: LogLevel = import.meta.env?.DEV ? 'debug' : 'warn'
 
 export const log = {
   setLevel(level: LogLevel): void {

@@ -10,7 +10,8 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
+  // 'list' prints each test's time in the CI log, so a slow test shows up.
+  reporter: process.env.CI ? [['list'], ['github'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: `http://localhost:${PORT}/Procedural_Park/`,
     trace: 'retain-on-failure',
@@ -21,9 +22,12 @@ export default defineConfig({
       args: ['--disable-features=WebRtcHideLocalIpsWithMdns'],
     },
   },
-  // Starts the real Vite dev server (the same one `npm run dev` uses).
+  // Locally: the Vite dev server (the same one `npm run dev` uses). In CI: the built site in
+  // `dist/` (the job builds it first), which loads without compiling each module on demand.
   webServer: {
-    command: `npx vite --port ${PORT} --strictPort`,
+    command: process.env.CI
+      ? `npx vite preview --port ${PORT} --strictPort`
+      : `npx vite --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}/Procedural_Park/`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
