@@ -10,6 +10,7 @@
 
 import { GAME_CONFIG } from '@core/constants'
 import { type LandOffer, landOffer, sideToward, stripShape } from '@systems/build/land'
+import type { ResourceType } from '@systems/economy'
 import type { Shape } from '@systems/layout/footprint'
 import {
   type Cell,
@@ -21,7 +22,8 @@ import {
 } from '@systems/park'
 import type { BiomeType } from '@systems/terrain'
 
-const { COSTS, REFUND_FRACTION, EDGE_PICK_FRACTION, GROUND_TYPES } = GAME_CONFIG.ECONOMY.BUILD
+const { COSTS, REFUND_FRACTION, EDGE_PICK_FRACTION, GROUND_TYPES, MATERIALS, GROUND_MATERIALS } =
+  GAME_CONFIG.ECONOMY.BUILD
 const CELL = GAME_CONFIG.PARK.CELL_SIZE_M
 
 export type BuildTool =
@@ -108,6 +110,45 @@ export interface Wallet {
   addMoney(amount: number, reason?: string): void
 }
 
+/** Units of each resource (fibre, down, shards ...) a piece costs or returns. */
+export type Materials = Partial<Record<ResourceType, number>>
+
+/** The part of ResourceInventory build mode needs to spend and refund materials. */
+export interface MaterialStock {
+  get(type: ResourceType): number
+  remove(type: ResourceType, amount: number): boolean
+  add(type: ResourceType, amount: number): number
+}
+
+/** Materials a build tool costs, or nothing for a coin-only piece. */
+export function materialsFor(tool: BuildTool): Materials | undefined {
+  return (MATERIALS as Partial<Record<BuildTool, Materials>>)[tool]
+}
+
+/** Materials one cell of a ground type costs, or nothing when it is coin-only. */
+export function groundMaterialsFor(type: string): Materials | undefined {
+  return (GROUND_MATERIALS as Partial<Record<string, Materials>>)[type]
+}
+
+/** The materials a removal gives back: `REFUND_FRACTION` of each, rounded down. */
+export function materialRefund(materials: Materials | undefined): Materials | undefined {
+  if (!materials) return undefined
+  const back: Materials = {}
+  for (const [type, amount] of Object.entries(materials) as Array<[ResourceType, number]>) {
+    const units = Math.floor(amount * REFUND_FRACTION)
+    if (units > 0) back[type] = units
+  }
+  return Object.keys(back).length > 0 ? back : undefined
+}
+
+/** Plain words for a set of materials: "3 fibre", "2 down and 1 shards". */
+export function describeMaterials(materials: Materials): string {
+  return (Object.entries(materials) as Array<[ResourceType, number]>)
+    .filter(([, amount]) => amount > 0)
+    .map(([type, amount]) => `${amount} ${type}`)
+    .join(' and ')
+}
+
 /**
  * What stands on the ground around the build zone. Build mode asks it before allowing a
  * placement, so pens never grow into a building, the plaza or the railway.
@@ -158,6 +199,10 @@ export interface BuildTarget {
   cost: number
   /** Coins returned (from removing, or from replacing a piece). */
   refund: number
+  /** Resources spent as well as coins (only when build mode has a material stock). */
+  materials?: Materials
+  /** Resources returned by a removal or replacement. */
+  materialRefund?: Materials
   /** Set for the land tool: the strip a purchase adds to the build zone. */
   land?: LandOffer
 }
@@ -215,13 +260,24 @@ export class BuildController {
   private readonly grid: PenGrid
   private readonly wallet: Wallet
   private readonly site: BuildSite | null
+  private readonly stock: MaterialStock | null
   private tool: BuildTool = 'fence'
   private groundType: GroundType = GROUND_TYPES[0]
 
-  constructor(grid: PenGrid, wallet: Wallet, site: BuildSite | null = null) {
+  /**
+   * Without a `stock`, every piece costs coins only (used by tests and tools that don't model
+   * resources). With one, pieces listed in `MATERIALS` also spend resources from it.
+   */
+  constructor(
+    grid: PenGrid,
+    wallet: Wallet,
+    site: BuildSite | null = null,
+    stock: MaterialStock | null = null
+  ) {
     this.grid = grid
     this.wallet = wallet
     this.site = site
+    this.stock = stock
   }
 
   public getTool(): BuildTool {
@@ -269,11 +325,17 @@ export class BuildController {
     if (!target) return { ok: false, message: 'Aim at the ground', target: null }
     if (!target.valid) return { ok: false, message: target.reason ?? 'Cannot build here', target }
 
+    if (!this.spendMaterials(target.materials)) {
+      const reason = `Needs ${describeMaterials(target.materials ?? {})}`
+      return { ok: false, message: reason, target: { ...target, valid: false, reason } }
+    }
     if (target.cost > 0 && !this.wallet.removeMoney(target.cost, `Built ${target.label}`)) {
+      this.giveMaterials(target.materials)
       return { ok: false, message: 'Not enough coins', target: { ...target, valid: false } }
     }
     this.apply(target)
     if (target.refund > 0) this.wallet.addMoney(target.refund, 'Build refund')
+    this.giveMaterials(target.materialRefund)
 
     const verb =
       target.action === 'remove' ? 'Removed' : target.tool === 'land' ? 'Bought' : 'Built'
@@ -328,6 +390,7 @@ export class BuildController {
       cost: COSTS[this.tool as keyof typeof COSTS],
       refund: 0,
       label: TOOL_LABELS[this.tool].toLowerCase(),
+      materials: this.priced(materialsFor(this.tool)),
     }
     if (!this.grid.inBounds(cell))
       return { ...base, valid: false, reason: 'Outside the build zone' }
@@ -396,12 +459,15 @@ export class BuildController {
     // Laid ground that is replaced returns part of its cost, and going back to the park's own
     // ground is free (it only takes the laid ground up).
     const laid = current !== this.grid.getDefaultGround()
+    const toDefault = type === this.grid.getDefaultGround()
     return this.withAffordability({
       ...base,
-      cost: type === this.grid.getDefaultGround() ? 0 : COSTS.ground,
+      cost: toDefault ? 0 : COSTS.ground,
       action: laid ? 'replace' : 'place',
       valid: true,
       refund: laid ? refundFor(COSTS.ground) : 0,
+      materials: toDefault ? undefined : this.priced(groundMaterialsFor(type)),
+      materialRefund: laid ? this.priced(materialRefund(groundMaterialsFor(current))) : undefined,
     })
   }
 
@@ -415,6 +481,7 @@ export class BuildController {
       cost: COSTS.roof,
       refund: 0,
       label: 'roof',
+      materials: this.priced(materialsFor('roof')),
     }
     if (!this.grid.inBounds(cell))
       return { ...base, valid: false, reason: 'Outside the build zone' }
@@ -455,11 +522,19 @@ export class BuildController {
         kind: 'cell',
         valid: true,
         refund: refundFor(COSTS[last]),
+        materialRefund: this.priced(materialRefund(materialsFor(last))),
         label: TOOL_LABELS[last].toLowerCase(),
       }
     }
     if (this.grid.hasRoof(cell)) {
-      return { ...base, kind: 'cell', valid: true, refund: refundFor(COSTS.roof), label: 'roof' }
+      return {
+        ...base,
+        kind: 'cell',
+        valid: true,
+        refund: refundFor(COSTS.roof),
+        materialRefund: this.priced(materialRefund(materialsFor('roof'))),
+        label: 'roof',
+      }
     }
     // Then water, one level at a time, then laid ground.
     const water = this.grid.getWater(cell)
@@ -479,6 +554,7 @@ export class BuildController {
         kind: 'cell',
         valid: true,
         refund: refundFor(COSTS.ground),
+        materialRefund: this.priced(materialRefund(groundMaterialsFor(ground))),
         label: `${GROUND_LABELS[ground as GroundType]?.toLowerCase() ?? ground} ground`,
       }
     }
@@ -498,7 +574,48 @@ export class BuildController {
     if (net > 0 && !this.wallet.canAfford(net)) {
       return { ...target, valid: false, reason: `Need ${net} coins` }
     }
+    const short = this.shortOf(target.materials)
+    if (short) return { ...target, valid: false, reason: `Needs ${describeMaterials(short)}` }
     return target
+  }
+
+  // ---- Materials ---------------------------------------------------------------------------
+
+  /** Materials only count when build mode has a stock to take them from. */
+  private priced(materials: Materials | undefined): Materials | undefined {
+    return this.stock && materials ? materials : undefined
+  }
+
+  /** The materials the player lacks for a piece (the full amount of each), or null. */
+  private shortOf(materials: Materials | undefined): Materials | null {
+    if (!materials || !this.stock) return null
+    const short: Materials = {}
+    for (const [type, amount] of Object.entries(materials) as Array<[ResourceType, number]>) {
+      if (this.stock.get(type) < amount) short[type] = amount
+    }
+    return Object.keys(short).length > 0 ? short : null
+  }
+
+  /** Take every material, or none of them. */
+  private spendMaterials(materials: Materials | undefined): boolean {
+    if (!materials || !this.stock) return true
+    if (this.shortOf(materials)) return false
+    const taken: Materials = {}
+    for (const [type, amount] of Object.entries(materials) as Array<[ResourceType, number]>) {
+      if (!this.stock.remove(type, amount)) {
+        this.giveMaterials(taken)
+        return false
+      }
+      taken[type] = amount
+    }
+    return true
+  }
+
+  private giveMaterials(materials: Materials | undefined): void {
+    if (!materials || !this.stock) return
+    for (const [type, amount] of Object.entries(materials) as Array<[ResourceType, number]>) {
+      this.stock.add(type, amount)
+    }
   }
 
   /** Aim just past an edge of the build zone to buy the strip of land beyond it. */
