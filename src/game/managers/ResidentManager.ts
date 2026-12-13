@@ -85,6 +85,22 @@ export class ResidentManager {
     return this.residents.get(creatureId)?.instance
   }
 
+  /** The drawn resident nearest a point, within `range` metres, or null. */
+  public nearest(
+    from: THREE.Vector3,
+    range: number
+  ): { creatureId: string; instance: CreatureInstance; distance: number } | null {
+    if (!this.visible) return null
+    let best: { creatureId: string; instance: CreatureInstance; distance: number } | null = null
+    for (const [creatureId, r] of this.residents) {
+      const distance = from.distanceTo(r.instance.group.position)
+      if (distance < range && (!best || distance < best.distance)) {
+        best = { creatureId, instance: r.instance, distance }
+      }
+    }
+    return best
+  }
+
   /** Bring the drawn creatures in line with the roster and the pens. */
   public sync(): void {
     const { roster, grid } = this.deps
