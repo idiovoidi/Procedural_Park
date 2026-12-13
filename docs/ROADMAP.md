@@ -150,10 +150,15 @@ Mitchell approved park tiers, building materials and a breeders' assistant. Item
   `updateMiniMapPlayerPosition`. Add it to the UI manager and draw the player on the minimap.
   Verify: unit test for the position mapping; in game, walk and watch the dot.
 
-- [ ] **Refresh `docs/outstanding_issues.md`.** It describes problems that are already fixed
+- [x] **Refresh `docs/outstanding_issues.md`.** (#33) It describes problems that are already fixed
   (for example `Game.ts` size and the managers that now exist). Check each point against the
   code, delete what is done, and keep what is still true with a file and line.
   Verify: every remaining point names a file that exists.
+
+- [ ] **Small code tidy-ups.** Points 1 to 3 of `docs/outstanding_issues.md`: use
+  `FEED_CREATURE_RANGE_M` in `FoodManager`, move the frame-time cap into `GAME_CONFIG`, and make
+  the shader manager's torn-down fields optional instead of casting `undefined`.
+  Verify: lint, typecheck and unit tests pass; the shader fallback still shows when shaders fail.
 
 - [x] **Faster browser tests.** (#23) The E2E job takes about 20 minutes, 19 of them in
   `npm run test:e2e`, because the tests run two WebGL pages against the Vite dev server, which
