@@ -97,7 +97,7 @@ If the download doesn't appear:
 3. Check browser's download settings/permissions
 4. Look in browser's Downloads folder or history (Ctrl+J)
 
-See [CREATURE-CARD-TROUBLESHOOTING.md](./CREATURE-CARD-TROUBLESHOOTING.md) for detailed debugging steps.
+See [archive/CREATURE-CARD-TROUBLESHOOTING.md](./archive/CREATURE-CARD-TROUBLESHOOTING.md) for detailed debugging steps.
 
 ## Notes
 

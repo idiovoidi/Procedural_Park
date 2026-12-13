@@ -1,6 +1,6 @@
 # Module Documentation
 
-This directory contains detailed documentation for each module in the AI Snap codebase.
+This directory contains detailed documentation for each module in the Procedural Park codebase.
 
 ## Module Overview
 

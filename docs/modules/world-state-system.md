@@ -1,6 +1,6 @@
 # World State System
 
-The World State System provides save/load functionality for AI Snap, allowing players to persist their progress across sessions.
+The World State System provides save/load functionality for Procedural Park, allowing players to persist their progress across sessions.
 
 ## Overview
 
