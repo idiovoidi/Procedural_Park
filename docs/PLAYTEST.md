@@ -137,6 +137,11 @@ and hatch, read the Ranch Book, reload.
   rare or better and pay about 50% more.
 - Contracts already on the board when the tier rises stay as they were until they are replaced.
 
+## Creature variety report
+
+- Nothing changes in game. Run `npm run variety`: it prints the spread of 2,000 wild creatures and
+  of bred lines, matching the "Findings" in `docs/CREATURES.md`.
+
 ## Hand-feeding residents
 
 - Pick a food (B), stand next to one of your own creatures in a pen and press `F`: a toast says
