@@ -163,6 +163,20 @@ export const GAME_CONFIG = {
     /** Happiness (0..1) maps linearly onto this output multiplier range. */
     HAPPINESS_MULTIPLIER: { min: 0.25, max: 1.25 },
 
+    /**
+     * Temperament bonus (GDD 7.5): how a pen's setup suits a creature's character changes its
+     * output. Playful creatures want a toy; curious ones want variety (at least `CURIOUS_KINDS`
+     * different enrichment props); shy ones need a shelter to hide in, or they make less;
+     * territorial ones work best alone in their pen. Aggressive creatures have no preference.
+     */
+    TEMPERAMENT_OUTPUT: {
+      PLAYFUL_TOY_BONUS: 0.1,
+      CURIOUS_VARIETY_BONUS: 0.1,
+      CURIOUS_KINDS: 2,
+      SHY_NO_SHELTER_PENALTY: 0.1,
+      TERRITORIAL_ALONE_BONUS: 0.1,
+    },
+
     /** Resource units a medium, common, adult creature yields per cycle at 75 happiness (1x). */
     BASE_OUTPUT_PER_CYCLE: {
       terrestrial: 6,

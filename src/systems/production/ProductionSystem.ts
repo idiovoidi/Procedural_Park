@@ -97,10 +97,12 @@ export class ProductionSystem {
 
     for (const creature of this.roster.list() as OwnedCreature[]) {
       const penId = creature.penId
-      if (!penId || !this.grid.getPen(penId)) continue // no closed pen: nothing is produced
+      const pen = penId ? this.grid.getPen(penId) : undefined
+      if (!penId || !pen) continue // no closed pen: nothing is produced
       if (creature.fullness <= 0) continue // starving: production stops, no harm done
 
-      const units = outputPerCycle(creature)
+      const residents = this.roster.getByPen(penId).length
+      const units = outputPerCycle({ ...creature, pen: { props: pen.props, residents } })
       if (units <= 0) continue
       const resource: ResourceType = RESOURCE_BY_ARCHETYPE[creature.genome.archetype]
 

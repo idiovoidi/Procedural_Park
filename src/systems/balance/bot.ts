@@ -15,7 +15,7 @@ import { dietEfficiency, getFoodPerCycle, RESOURCE_BY_ARCHETYPE } from '@systems
 import { STORE_ITEMS } from '@systems/food/store-data'
 import { creatureValue } from '@systems/market'
 import { type Cell, cellToWorld, type Edge, scorePen } from '@systems/park'
-import { outputPerCycle } from '@systems/production'
+import { outputPerCycle, type PenContext } from '@systems/production'
 import type { BalanceWorld } from './world'
 
 const E = GAME_CONFIG.ECONOMY
@@ -102,10 +102,12 @@ export class Bot {
     const { roster, grid, market } = this.w
     for (const c of roster.list()) {
       if (c.ageStage !== 'adult' || !c.penId || !grid.getPen(c.penId)) continue
+      const pen = grid.getPen(c.penId)
       const units = outputPerCycle({
         genome: c.genome,
         happiness: c.happiness,
         ageStage: c.ageStage,
+        pen: pen ? { props: pen.props, residents: roster.getByPen(c.penId).length } : undefined,
       })
       const income = units * market.getUnitPrice(RESOURCE_BY_ARCHETYPE[c.genome.archetype])
       const food = this.foodFor(c.genome)
@@ -347,6 +349,7 @@ export class Bot {
   private profitPerMinute(genome: Genome): number {
     const { grid, roster, market } = this.w
     let quality = 0.8 // before the first pen exists, assume an ordinary pen
+    let penContext: PenContext | undefined
     if (grid.getPens().length > 0) {
       const penId = findPenFor(grid, roster, genome)
       const pen = penId ? grid.getPen(penId) : undefined
@@ -354,8 +357,14 @@ export class Bot {
       const residents = roster.getByPen(penId).map((c) => ({ id: c.id, genome: c.genome }))
       const report = scorePen(pen, [...residents, { id: '__new__', genome }])
       quality = report.occupants.find((o) => o.creatureId === '__new__')?.quality ?? 0
+      penContext = { props: pen.props, residents: residents.length + 1 }
     }
-    const units = outputPerCycle({ genome, happiness: quality * 100, ageStage: 'adult' })
+    const units = outputPerCycle({
+      genome,
+      happiness: quality * 100,
+      ageStage: 'adult',
+      pen: penContext,
+    })
     const price = market.getUnitPrice(RESOURCE_BY_ARCHETYPE[genome.archetype])
     const food = this.cheapestFood([genome])
     return units * price - (food?.costPerCycle ?? 99)
