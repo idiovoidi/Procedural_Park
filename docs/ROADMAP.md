@@ -20,14 +20,10 @@ npx tsc --noEmit && npm run check && npm test && npm run build
   (opt-in) prints the guard-rail measures for 12 seeds. Findings in `docs/BALANCE.md`,
   "Seed spread": the guard rails pass only because the default seed is a lucky one.
 
-- [ ] **Balance 2: find why some seeds go broke.** On 6 of 12 seeds, holding back sales (`drip`)
-  leaves the bot spending more on food than it earns, and on 3 breeding is not worth it. Find the
-  cause first (founder archetype mix flooding one resource is a guess, see `docs/BALANCE.md`), then
-  make the smallest tuning change that fixes it, with values in `game-config.ts`.
-  Needs: Balance 1.
-  Verify: `BALANCE_SEEDS=1 npx vitest run src/systems/balance/seeds.test.ts` shows drip growth
-  above 1.05 and breeding/hands-off above 1.05 on at least 10 of 12 seeds; `balance.test.ts`
-  passes unchanged.
+- [x] **Balance 2: find why some seeds go broke.** (#18) The cause was the balance bot: it paid
+  for food that did not fit in the troughs, and `drip` let the store overflow. Both fixed in the
+  bot with tests in `bot.test.ts`; no tuning needed. Drip growth now passes on 12 of 12 seeds and
+  breeding/hands-off on 10 of 12 (`docs/BALANCE.md`, "Why some seeds went broke").
 
 - [ ] **Balance 3: judge the guard rails across seeds.** Change `balance.test.ts` so each guard
   rail checks several seeds (for example the median of 5, plus no seed going broke) instead of
@@ -122,6 +118,16 @@ Mitchell approved park tiers, building materials and a breeders' assistant. Item
   Verify: unit test for a resident photo paying once; in game, photograph a resident.
 
 ## Next
+
+- [ ] **Fussy eaters.** A creature eats the trough food it likes best, even when a cheaper food it
+  digests well enough is there, and eats food it barely digests (9%) when its favourite runs out,
+  emptying the trough for the others (`docs/BALANCE.md`, "Why some seeds went broke"). Make a
+  creature skip foods below `ECONOMY.CARE.MIN_TROUGH_EFFICIENCY` (0.25) and, among the foods it
+  digests at least that well, prefer the one the pen's other residents need least (simplest: the
+  one closest to its own best that no other resident ranks first). Show in the pen panel which
+  resident eats which food.
+  Verify: unit tests in `CareSystem.test.ts` for skipping a 9% food and for an ethereal creature
+  leaving crystal to a crystal eater when berries are there; balance tests pass.
 
 - [ ] **Minimap player dot.** `src/game/GameLoop.ts` has a TODO for
   `updateMiniMapPlayerPosition`. Add it to the UI manager and draw the player on the minimap.
