@@ -228,7 +228,7 @@ export class SaveLoadManager {
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `aisnap_save_${slotId}_${Date.now()}.json`
+      a.download = `procedural-park-save_${slotId}_${Date.now()}.json`
       a.click()
       URL.revokeObjectURL(url)
 

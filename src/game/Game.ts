@@ -57,7 +57,7 @@ export class Game {
 
     // Always expose game instance for debugging
     ;(window as unknown as { game: Game }).game = this
-    log.debug('🎮 AI Snap Game initialized')
+    log.debug('🎮 Procedural Park initialized')
     log.debug('Environment:', import.meta.env.DEV ? 'Development' : 'Production')
     log.debug('Game instance available as window.game')
   }

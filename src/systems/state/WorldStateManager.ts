@@ -13,6 +13,7 @@ import type {
   WorldState,
 } from './world-state-types'
 
+// Keys keep the game's old name (AI Snap) so existing browser saves still load. Don't rename.
 const STORAGE_PREFIX = 'aisnap_save_'
 const METADATA_KEY = 'aisnap_save_metadata'
 const CURRENT_VERSION = '1.0.0'
