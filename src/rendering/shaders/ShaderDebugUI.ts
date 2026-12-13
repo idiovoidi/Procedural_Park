@@ -288,7 +288,12 @@ export class ShaderDebugUI {
       if (e.key === 'F4') {
         e.preventDefault()
         this.toggle()
+        return
       }
+
+      // The rest only apply while the panel is open: F5 is also quick save, and 1-4 pick
+      // build tools, so these must not fire during normal play.
+      if (!this.isVisible) return
 
       // F5 - Toggle shader on/off
       if (e.key === 'F5') {
