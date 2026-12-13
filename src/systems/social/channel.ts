@@ -29,25 +29,33 @@ interface Envelope {
   d: string
 }
 
+/** Sends one text frame. Returns false if it could not be sent. */
+export type SendText = (text: string) => boolean
+
 export class SocialChannel {
-  private readonly sendText: (text: string) => void
+  private readonly sendText: SendText
   private handlers = new Map<string, Set<Handler>>()
   private partial = new Map<number, { parts: string[]; got: number; chars: number }>()
   private nextId = 1
 
-  constructor(sendText: (text: string) => void) {
+  constructor(sendText: SendText) {
     this.sendText = sendText
   }
 
-  public send(message: SocialMessage): void {
+  /**
+   * Send a message. Returns false if the transport refused a frame (the link is down), in
+   * which case the rest of the message is not sent and the friend will not see it.
+   */
+  public send(message: SocialMessage): boolean {
     const text = JSON.stringify(message)
     if (text.length > MAX_MESSAGE_CHARS) throw new Error('Social message too large')
     const n = Math.max(1, Math.ceil(text.length / CHUNK_CHARS))
     const m = this.nextId++
     for (let i = 0; i < n; i++) {
       const env: Envelope = { m, i, n, d: text.slice(i * CHUNK_CHARS, (i + 1) * CHUNK_CHARS) }
-      this.sendText(JSON.stringify(env))
+      if (!this.sendText(JSON.stringify(env))) return false
     }
+    return true
   }
 
   public on(type: string, handler: Handler): () => void {

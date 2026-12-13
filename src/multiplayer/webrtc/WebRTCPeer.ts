@@ -70,16 +70,19 @@ export class WebRTCPeer {
   /**
    * Send data through the data channel
    */
-  public send(data: ArrayBuffer): void {
+  /** Send data to the peer. Returns false if it could not be handed to the data channel. */
+  public send(data: ArrayBuffer): boolean {
     if (!this.peer || !this.connected) {
       console.warn('Cannot send data: peer not connected')
-      return
+      return false
     }
 
     try {
       this.peer.send(data)
+      return true
     } catch (error) {
       this.onError(new Error(`Failed to send data: ${(error as Error).message}`))
+      return false
     }
   }
 

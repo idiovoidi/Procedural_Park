@@ -1,9 +1,10 @@
 /**
  * Card trading (GDD 12.2, MP-1)
  * Offer a creature to a connected friend; if they accept, it moves to their roster. The
- * hand-over is atomic from the receiver's side: the sender removes the creature *first*, then
- * confirms, and only that confirmation adds it to the receiver's roster. So a creature can
+ * hand-over is atomic from the receiver's side: the sender confirms, removes the creature in
+ * the same step, and only that confirmation adds it to the receiver's roster. So a creature can
  * never be duplicated, and if it vanished meanwhile (sold, or off breeding) the trade is voided.
+ * If the link is already down when the confirmation is sent, the sender keeps the creature.
  * Swapping is just two offers, one each way.
  */
 
@@ -146,7 +147,11 @@ export class TradeManager {
     this.emit({ kind: 'offered', offer })
   }
 
-  /** The friend accepted my offer: take the creature out first, then confirm. */
+  /**
+   * The friend accepted my offer: confirm, and take the creature out in the same step. Nothing
+   * runs between the two, so the friend can never get it while I keep it. If the confirmation
+   * could not be sent (the link just dropped), the creature stays with me.
+   */
   private onAccept(m: SocialMessage): void {
     const id = String(m.id)
     const o = this.outgoing.get(id)
@@ -157,8 +162,11 @@ export class TradeManager {
       this.emit({ kind: 'voided', name: o.name, reason: 'it is no longer available' })
       return
     }
+    if (!this.channel.send({ type: 'trade.confirm', id })) {
+      this.emit({ kind: 'voided', name: o.name, reason: 'the connection dropped' })
+      return
+    }
     this.roster.remove(o.creatureId)
-    this.channel.send({ type: 'trade.confirm', id })
     this.emit({ kind: 'sent', name: o.name })
   }
 

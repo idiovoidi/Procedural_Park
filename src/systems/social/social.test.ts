@@ -14,18 +14,24 @@ import {
 import { MAX_INCOMING, type TradeEvent, TradeManager } from './TradeManager'
 import { VisitShare } from './VisitShare'
 
-/** Two channels wired back to back. `drop` lets a test lose frames in transit. */
+/**
+ * Two channels wired back to back. `drop` lets a test lose frames in transit; `aDown` makes
+ * A's transport refuse to send, as it does once the link has dropped.
+ */
 function link() {
   const sent: string[] = []
   let a!: SocialChannel
   let b!: SocialChannel
-  const wire = { drop: (_text: string): boolean => false }
+  const wire = { drop: (_text: string): boolean => false, aDown: false }
   a = new SocialChannel((t) => {
+    if (wire.aDown) return false
     if (!wire.drop(t)) b.receive(t)
+    return true
   })
   b = new SocialChannel((t) => {
     sent.push(t)
     if (!wire.drop(t)) a.receive(t)
+    return true
   })
   return { a, b, wire, sent }
 }
@@ -46,6 +52,7 @@ describe('SocialChannel', () => {
     const spy = new SocialChannel((t) => {
       frames.push(t)
       b.receive(t)
+      return true
     })
     const big = 'x'.repeat(CHUNK_CHARS * 3 + 17)
     let got: unknown = null
@@ -61,9 +68,12 @@ describe('SocialChannel', () => {
 
   it('reassembles chunks that arrive out of order, and ignores duplicates', () => {
     const frames: string[] = []
-    const out = new SocialChannel((t) => frames.push(t))
+    const out = new SocialChannel((t) => {
+      frames.push(t)
+      return true
+    })
     out.send({ type: 'm', data: 'y'.repeat(CHUNK_CHARS * 2) })
-    const inn = new SocialChannel(() => {})
+    const inn = new SocialChannel(() => true)
     let count = 0
     inn.on('m', () => count++)
     for (const f of [frames[2], frames[0], frames[0], frames[1]]) inn.receive(f)
@@ -71,7 +81,7 @@ describe('SocialChannel', () => {
   })
 
   it('ignores junk, inconsistent chunks and oversized claims without throwing', () => {
-    const inn = new SocialChannel(() => {})
+    const inn = new SocialChannel(() => true)
     let count = 0
     inn.on('x', () => count++)
     for (const junk of [
@@ -88,13 +98,13 @@ describe('SocialChannel', () => {
   })
 
   it('refuses to send something absurdly large', () => {
-    const out = new SocialChannel(() => {})
+    const out = new SocialChannel(() => true)
     expect(() => out.send({ type: 'x', d: 'z'.repeat(MAX_MESSAGE_CHARS + 1) })).toThrow()
   })
 })
 
 function pair() {
-  const { a, b } = link()
+  const { a, b, wire } = link()
   const rosterA = new Roster()
   const rosterB = new Roster()
   let ids = 0
@@ -104,7 +114,7 @@ function pair() {
   const eventsB: TradeEvent[] = []
   tradeA.onEvent((e) => eventsA.push(e))
   tradeB.onEvent((e) => eventsB.push(e))
-  return { rosterA, rosterB, tradeA, tradeB, eventsA, eventsB }
+  return { rosterA, rosterB, tradeA, tradeB, eventsA, eventsB, wire }
 }
 
 describe('trading', () => {
@@ -252,6 +262,29 @@ describe('trading', () => {
 
     for (let i = 0; i < MAX_INCOMING + 3; i++) offer({})
     expect(tradeB.getIncoming()).toHaveLength(MAX_INCOMING)
+  })
+
+  it('keeps the creature if the link drops just as the friend accepts', () => {
+    const { rosterA, rosterB, tradeA, tradeB, eventsA, wire } = pair()
+    const c = rosterA.add(generateGenome(10), { name: 'Lucky' })
+    tradeA.offer(c.id)
+    wire.aDown = true // the accept arrives, but my confirmation can no longer be sent
+    tradeB.accept(tradeB.getIncoming()[0].offer.id)
+    expect(rosterA.has(c.id)).toBe(true)
+    expect(rosterB.count()).toBe(0)
+    expect(tradeA.getOutgoing()).toEqual([])
+    expect(eventsA.at(-1)).toEqual({
+      kind: 'voided',
+      name: 'Lucky',
+      reason: 'the connection dropped',
+    })
+  })
+
+  it('reports whether a message could be sent', () => {
+    const { a, wire } = link()
+    expect(a.send({ type: 'ping' })).toBe(true)
+    wire.aDown = true
+    expect(a.send({ type: 'ping' })).toBe(false)
   })
 
   it('forgets pending trades on disconnect without moving anything', () => {
