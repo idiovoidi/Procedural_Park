@@ -4,6 +4,7 @@ import { deriveAnatomy } from './derive'
 import { generateGenome } from './genome'
 import { hashSeed } from './random'
 import { generateSpeciesName } from './species-name'
+import { GENE_STRETCH, type StretchedGene, stretch } from './stretch'
 import type { Genes, Genome } from './types'
 
 /**
@@ -41,6 +42,11 @@ export interface WildVariety {
   patternContrast: number
   /** Of creatures with a visible pattern, the share whose pattern is hard to see (contrast < 1.5). */
   faintPatterns: number
+  /**
+   * How much two creatures of one species differ: for each stretched part, the 90th-percentile
+   * creature's size over the 10th's, minus one (0.15 = 15% bigger).
+   */
+  individualSpread: Record<StretchedGene, number>
   /** Share with no pattern and no optional part at all (no horns, ears, antennae, spines, fur, scales). */
   plain: number
 }
@@ -114,6 +120,14 @@ export function measureWildVariety(count = 2000, seed = 42): WildVariety {
       !g.scales
   )
 
+  const individualSpread = {} as Record<StretchedGene, number>
+  for (const gene of Object.keys(GENE_STRETCH) as StretchedGene[]) {
+    const values = genomes.map((g) => g.genes[gene]).sort((a, b) => a - b)
+    const p10 = values[Math.floor(values.length * 0.1)]
+    const p90 = values[Math.floor(values.length * 0.9)]
+    individualSpread[gene] = stretch(gene, p90) / stretch(gene, p10) - 1
+  }
+
   return {
     count,
     archetypes: share(genomes.map((g) => g.archetype)),
@@ -127,6 +141,7 @@ export function measureWildVariety(count = 2000, seed = 42): WildVariety {
     patternContrast: contrasts[Math.floor(contrasts.length / 2)] ?? 0,
     faintPatterns: contrasts.filter((c) => c < 1.5).length / Math.max(1, contrasts.length),
     plain: plain.length / count,
+    individualSpread,
   }
 }
 
@@ -188,6 +203,9 @@ export function formatVarietyReport(wild: WildVariety, drift: BreedingDrift[]): 
     `  gene spread: ${wild.geneSpread.toFixed(3)}`,
     `  pattern contrast (median): ${wild.patternContrast.toFixed(2)}, faint: ${pct(wild.faintPatterns)}`,
     `  plain (solid, no optional parts): ${pct(wild.plain)}`,
+    `  one species, 90th vs 10th percentile: ${Object.entries(wild.individualSpread)
+      .map(([gene, v]) => `${gene} +${pct(v)}`)
+      .join(', ')}`,
     'Bred lines (20 creatures, no new blood)',
     ...drift.map(
       (d) =>

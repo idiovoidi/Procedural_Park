@@ -69,7 +69,8 @@ Weak spots, each a roadmap item ("Creature generation" in `docs/ROADMAP.md`):
 4. **Most creatures are solid or gradient (63%).** Tiger, leopard and patches only exist on
    terrestrial creatures; ethereal and crystalline creatures can only be solid or gradient.
 5. **Individuals in a species look the same.** Shape genes change body width by only 0.88 to
-   1.12 and most genes sit near 0.5, so two creatures of one species differ by a few percent.
+   1.12 and most genes sit near 0.5, so the 10th and 90th percentile of a species differ by
+   about 9% in width.
 
 ## After the fixes
 
@@ -100,3 +101,9 @@ ones patchy or banded (tiger), ethereal ones spotted or patchy, crystalline ones
 or striped (veins). Solid and gradient together went from 63% to 37% of wild creatures. Some
 wild creatures on existing maps now wear a different pattern than before, which makes them a
 different species.
+
+**Individuals look different** (`GENE_STRETCH` in `stretch.ts`, used by the torso, limb and wing
+builders and the head size): the shape genes stretch parts further. Between the 10th and 90th
+percentile of one species, body width now differs by 16% (was 9%), length 18% (was 11%), head
+28% (was 22%), limbs 24% (was 15%) and wings 24% (was 17%). Feet still land on the ground,
+because the builder places the body from its bounding box.

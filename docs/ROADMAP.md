@@ -61,7 +61,7 @@ Mitchell asked to keep refining how creatures are generated. Findings and the me
   patches), so solid and gradient together drop below half.
   Verify: solid plus gradient under 50% (new rail); every archetype shows at least 4 patterns.
 
-- [ ] **Individuals look different.** Widen how far the shape genes stretch the body, limbs,
+- [x] **Individuals look different.** (#41) Widen how far the shape genes stretch the body, limbs,
   tail and wings, so two creatures of one species can be told apart, while staying inside the
   body plan's look.
   Verify: export the stretch ranges and add a measure; the middle 80% of a species differs by

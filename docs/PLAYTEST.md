@@ -169,3 +169,9 @@ and hatch, read the Ranch Book, reload.
 - Walk the maps: water creatures can be blotchy like koi or banded, flyers can be patchy, ghostly
   creatures can be speckled or patchy, crystal creatures can show facets (patches) or veins
   (stripes). Fewer creatures are a single plain colour.
+
+## Individuals look different
+
+- Find several creatures of one species (or breed a litter): some are visibly stouter or slimmer,
+  longer or shorter, with longer or shorter legs and wings and bigger or smaller heads.
+- Every creature's feet still touch the ground, including the longest-legged ones.

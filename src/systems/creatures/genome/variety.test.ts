@@ -64,4 +64,10 @@ describe('creature variety', () => {
       expect(theme.patterns.length).toBeGreaterThanOrEqual(4)
     }
   })
+
+  it('creatures of one species can be told apart', () => {
+    // Body width and length differ by at least 12% between the 10th and 90th percentile.
+    expect(wild.individualSpread.girth).toBeGreaterThan(0.12)
+    expect(wild.individualSpread.length).toBeGreaterThan(0.12)
+  })
 })

@@ -1,5 +1,6 @@
 import { HALF_PI } from '@core/constants'
 import type { Random } from '@core/types'
+import { stretch } from '@systems/creatures/genome/stretch'
 import type { Anatomy } from '@systems/creatures/types'
 import * as THREE from 'three'
 import { getLimbThicknessMultiplier, getSizeMultiplier } from './body-types'
@@ -32,7 +33,7 @@ export function buildLimbs(
     scale: getSizeMultiplier(anatomy.size),
     thickness: getLimbThicknessMultiplier(anatomy.bodyType),
     lanky: anatomy.bodyType === 'lanky',
-    lengthScale: 0.85 + anatomy.genes.limb * 0.4,
+    lengthScale: stretch('limb', anatomy.genes.limb),
   }
 
   for (const set of anatomy.limbSets) {
