@@ -624,6 +624,11 @@ export class UIManager {
     this.currencyDisplay.updateBalance(amount)
   }
 
+  /** What clicking the park tier beside the coins does. */
+  public onParkTierClick(callback: () => void): void {
+    this.currencyDisplay.onTierClick(callback)
+  }
+
   /** Show the park tier beside the coins, with what the next tier needs on hover. */
   public updateParkTier(tier: ParkTierDef, next: ParkTierDef | null): void {
     this.currencyDisplay.setTier(tier.name, parkTierHint(next))

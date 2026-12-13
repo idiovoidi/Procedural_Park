@@ -9,6 +9,8 @@ export type {
   ParkTierId,
   ParkTierListener,
   ParkTierSnapshot,
+  TierProgress,
+  TierProgressRow,
 } from './ParkTier'
-export { PARK_TIERS, ParkTierTracker, parkTierHint, tierFor } from './ParkTier'
+export { PARK_TIERS, ParkTierTracker, parkTierHint, tierFor, tierProgress } from './ParkTier'
 export { readParkStats } from './stats'

@@ -65,6 +65,12 @@ export class CurrencyDisplay {
   }
 
   /** Show the park tier (GDD 15.1); the hint says what the next tier needs, on hover. */
+  /** Called when the player clicks the tier (to show what the next tier needs). */
+  public onTierClick(callback: () => void): void {
+    this.tierElement.style.cursor = 'pointer'
+    this.tierElement.addEventListener('click', callback)
+  }
+
   public setTier(name: string, hint: string): void {
     this.tierElement.textContent = name
     this.tierElement.title = hint

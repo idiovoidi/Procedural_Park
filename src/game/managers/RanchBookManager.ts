@@ -4,6 +4,7 @@ import type { Genome } from '@systems/creatures/genome'
 import { getCreatureEconomyProfile, getRarityTier } from '@systems/economy'
 import { creatureValue } from '@systems/market'
 import { canAddOccupant } from '@systems/park'
+import { readParkStats, tierProgress } from '@systems/progression'
 import type { CodexRow, PenOption, RanchBookView, RosterRow } from '@ui/components/ranch-book'
 import type { GameSystems } from '../SystemsCoordinator'
 
@@ -47,6 +48,7 @@ export class RanchBookManager {
       this.refresh()
     })
     const refresh = () => this.refresh()
+    this.systems.tier.onChange(refresh)
     roster.onChange(refresh)
     park.onEdit(refresh)
     // Stat bars move slowly: refresh once a minute while open (patched in place).
@@ -57,6 +59,12 @@ export class RanchBookManager {
 
   public toggle(): void {
     this.systems.ui.getRanchBook().toggle()
+    this.refresh()
+  }
+
+  /** Open the book on the Park tab: the tier and what the next one needs. */
+  public openPark(): void {
+    this.systems.ui.getRanchBook().openTab('park')
     this.refresh()
   }
 
@@ -138,7 +146,7 @@ export class RanchBookManager {
   }
 
   private buildView(): RanchBookView {
-    const { roster, codex } = this.systems
+    const { roster, codex, currency, park, tier } = this.systems
 
     const rosterRows: RosterRow[] = roster.list().map((c) => {
       const parents = c.parentIds
@@ -200,6 +208,13 @@ export class RanchBookManager {
       ownedSpeciesCount: codex.ownedCount(),
       roster: rosterRows,
       codex: codexRows,
+      park: (() => {
+        const p = tierProgress(
+          readParkStats({ currency, roster, codex, grid: park }),
+          tier.getIndex()
+        )
+        return { tier: p.tier.name, next: p.next?.name ?? null, rows: p.rows }
+      })(),
     }
   }
 }
