@@ -21,6 +21,8 @@ export interface PenInspectorRow {
   happiness: number
   /** Share (0..1) of what it needs from the pen. */
   quality: number
+  /** How the pen suits its temperament (bonus earned or what is missing), if it has a preference. */
+  temperament?: string | null
 }
 
 export interface PenInspectorView {
@@ -56,6 +58,7 @@ const STYLE = `
   #pen-inspector .pi-summary { color: #9aa3b8; margin-bottom: 4px; }
   #pen-inspector .pi-problem { color: #ffb36b; }
   #pen-inspector .pi-row { margin-top: 5px; }
+  #pen-inspector .pi-temper { color: #9aa3b8; font-size: 11px; }
   #pen-inspector .pi-bars { display: flex; gap: 3px; margin-top: 2px; }
   #pen-inspector .pi-bar { flex: 1; height: 5px; background: rgba(255,255,255,0.12); border-radius: 3px; overflow: hidden; }
   #pen-inspector .pi-bar > i { display: block; height: 100%; }
@@ -159,6 +162,12 @@ export class ToolBelt {
       bars.className = 'pi-bars'
       bars.append(bar(row.fullness, '#e0a050'), bar(row.happiness, '#7ad07a'))
       el.append(name, bars)
+      if (row.temperament) {
+        const temper = document.createElement('div')
+        temper.className = 'pi-temper'
+        temper.textContent = row.temperament
+        el.append(temper)
+      }
       this.inspector.append(el)
     }
     this.inspector.style.display = 'block'

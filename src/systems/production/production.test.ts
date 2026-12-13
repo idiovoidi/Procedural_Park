@@ -5,7 +5,13 @@ import { generateGenome } from '../creatures/genome'
 import { RESOURCE_BY_ARCHETYPE, SimClock } from '../economy'
 import { PenGrid } from '../park'
 import { Roster } from '../roster'
-import { happinessMultiplier, outputPerCycle } from './output'
+import {
+  happinessMultiplier,
+  outputPerCycle,
+  type PenContext,
+  temperamentMultiplier,
+  temperamentNote,
+} from './output'
 import { ProductionSystem } from './ProductionSystem'
 import { RESOURCE_TYPES, ResourceInventory } from './ResourceInventory'
 
@@ -17,7 +23,7 @@ const genome = (overrides: Partial<Genome> = {}): Genome => ({
   ...generateGenome(1),
   archetype: 'terrestrial',
   size: 'medium',
-  temperament: 'shy',
+  temperament: 'aggressive',
   locomotion: 'walk',
   bodyPlan: 'quadruped',
   rarity: 0.1,
@@ -85,6 +91,71 @@ describe('outputPerCycle (GDD 7.5)', () => {
         inputs({ archetype: 'crystalline', size: 'large', rarity: 0.85 }, 100, 'juvenile')
       )
     ).toBeCloseTo(expected, 10)
+  })
+})
+
+describe('temperament bonus (GDD 7.5)', () => {
+  const T = E.TEMPERAMENT_OUTPUT
+  const pen = (props: PenContext['props'] = {}, residents = 2): PenContext => ({ props, residents })
+
+  it('leaves output alone when no pen is given', () => {
+    const base = E.BASE_OUTPUT_PER_CYCLE.terrestrial
+    for (const temperament of ['playful', 'curious', 'shy', 'territorial'] as const) {
+      expect(outputPerCycle(inputs({ temperament }))).toBeCloseTo(base, 10)
+    }
+  })
+
+  it('playful: a toy adds the bonus', () => {
+    expect(temperamentMultiplier('playful', pen())).toBe(1)
+    expect(temperamentMultiplier('playful', pen({ toy: 1 }))).toBeCloseTo(1 + T.PLAYFUL_TOY_BONUS)
+    const withToy = outputPerCycle({ ...inputs({ temperament: 'playful' }), pen: pen({ toy: 1 }) })
+    expect(withToy).toBeCloseTo(E.BASE_OUTPUT_PER_CYCLE.terrestrial * (1 + T.PLAYFUL_TOY_BONUS))
+  })
+
+  it('curious: needs enough kinds of enrichment, not just more of one', () => {
+    expect(temperamentMultiplier('curious', pen({ toy: 3 }))).toBe(1)
+    expect(temperamentMultiplier('curious', pen({ toy: 1, plant: 1 }))).toBeCloseTo(
+      1 + T.CURIOUS_VARIETY_BONUS
+    )
+  })
+
+  it('shy: makes less without a shelter', () => {
+    expect(temperamentMultiplier('shy', pen())).toBeCloseTo(1 - T.SHY_NO_SHELTER_PENALTY)
+    expect(temperamentMultiplier('shy', pen({ shelter: 1 }))).toBe(1)
+  })
+
+  it('territorial: makes more alone in its pen', () => {
+    expect(temperamentMultiplier('territorial', pen({}, 1))).toBeCloseTo(
+      1 + T.TERRITORIAL_ALONE_BONUS
+    )
+    expect(temperamentMultiplier('territorial', pen({}, 2))).toBe(1)
+  })
+
+  it('aggressive: has no preference', () => {
+    expect(temperamentMultiplier('aggressive', pen())).toBe(1)
+    expect(temperamentMultiplier('aggressive', pen({ toy: 1, shelter: 1 }, 1))).toBe(1)
+    expect(temperamentNote('aggressive', pen())).toBeNull()
+  })
+
+  it('explains the bonus or what is missing, for the pen inspector', () => {
+    expect(temperamentNote('playful', pen())).toMatch(/toy adds 10%/)
+    expect(temperamentNote('playful', pen({ toy: 1 }))).toMatch(/\+10% output from the toy/)
+    expect(temperamentNote('shy', pen())).toMatch(/no shelter/)
+    expect(temperamentNote('shy', pen({ shelter: 1 }))).toBeNull()
+    expect(temperamentNote('territorial', pen({}, 1))).toMatch(/to itself/)
+  })
+
+  it('the production system applies it from the real pen', () => {
+    const { production, add, runCycles, penId, grid } = setup()
+    add(genome({ temperament: 'playful' }))
+    runCycles(1)
+    expect(production.getBinTotal(penId)).toBeCloseTo(E.BASE_OUTPUT_PER_CYCLE.terrestrial, 10)
+    grid.addProp({ x: 3, z: 3 }, 'toy')
+    runCycles(1)
+    expect(production.getBinTotal(penId)).toBeCloseTo(
+      E.BASE_OUTPUT_PER_CYCLE.terrestrial * (2 + T.PLAYFUL_TOY_BONUS),
+      10
+    )
   })
 })
 

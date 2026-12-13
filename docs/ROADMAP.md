@@ -30,14 +30,8 @@ npx tsc --noEmit && npm run check && npm test && npm run build
   arrives. All rails pass with any output value moved 5% either way (`docs/BALANCE.md`,
   "Guard rails across seeds").
 
-- [ ] **Temperament output bonus (GDD).** Work is on branch `feat/temperament-output`
-  (config `ECONOMY.TEMPERAMENT_OUTPUT`, `temperamentMultiplier` in
-  `src/systems/economy/output.ts`, pen context passed from the production system and the bot).
-  Playful creatures make more with a toy in the pen, curious ones with two or more kinds of
-  neighbour, shy ones make less with no shelter, territorial ones more when alone. Rebase it,
-  finish it once the guard rails are steady, and show the reason in the creature inspector.
-  Needs: Balance 3.
-  Verify: unit tests for each temperament in `production.test.ts`; balance tests pass.
+- [x] **Temperament output bonus (GDD).** (#20) Playful, curious, shy and territorial creatures
+  respond to their pen; the pen inspector shows the bonus or what is missing. Guard rails pass.
 
 ## Approved big features (Mitchell, 2026-12-13)
 
