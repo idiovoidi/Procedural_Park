@@ -10,6 +10,7 @@ import {
   GROUND_LABELS,
   TOOL_LABELS,
 } from '@systems/build'
+import { zoneOutline } from '@systems/build/zoneOutline'
 import type { CameraController } from '@systems/camera'
 import type { CurrencyManager } from '@systems/currency'
 import { buildZoneFootprint } from '@systems/layout/park-sites'
@@ -53,6 +54,8 @@ export class BuildModeManager {
   /** On touch screens nothing can capture the pointer; the Build button places instead. */
   private touchMode = false
   private readonly ghost: THREE.Mesh
+  /** Faint line round the build zone, shown only in build mode. */
+  private readonly zoneLine: THREE.LineLoop
   private active = false
   private lastTarget: BuildTarget | null = null
 
@@ -62,6 +65,13 @@ export class BuildModeManager {
       // The build zone itself is where building is allowed; everything else is an obstacle.
       blockReason: (shape) => deps.layout.blockReason(shape, 0, [BUILD_ZONE_ID]),
     })
+    this.zoneLine = new THREE.LineLoop(
+      new THREE.BufferGeometry(),
+      new THREE.LineBasicMaterial({ color: 0xfff3c4, transparent: true, opacity: 0.55 })
+    )
+    this.zoneLine.visible = false
+    this.zoneLine.renderOrder = 1
+    deps.scene.add(this.zoneLine)
     this.syncBuildZone()
     deps.park.onEdit(() => this.syncBuildZone())
     this.view = new ParkView(deps.scene, deps.park, deps.heightAt)
@@ -105,7 +115,22 @@ export class BuildModeManager {
   private syncBuildZone(): void {
     const next = buildZoneFootprint(this.deps.park.getBounds())
     const current = this.deps.layout.get(BUILD_ZONE_ID)?.shape
-    if (JSON.stringify(current) !== JSON.stringify(next.shape)) this.deps.layout.add(next)
+    if (JSON.stringify(current) !== JSON.stringify(next.shape)) {
+      this.deps.layout.add(next)
+      this.drawZoneLine()
+    } else if (!this.zoneLine.geometry.getAttribute('position')) {
+      this.drawZoneLine()
+    }
+  }
+
+  /** Lays the zone outline just above the ground, following the terrain. */
+  private drawZoneLine(): void {
+    const { heightAt } = this.deps
+    const points = zoneOutline(this.deps.park.getBounds(), CELL / 2).map(
+      (p) => new THREE.Vector3(p.x, heightAt(p.x, p.z) + 0.15, p.z)
+    )
+    this.zoneLine.geometry.dispose()
+    this.zoneLine.geometry = new THREE.BufferGeometry().setFromPoints(points)
   }
 
   public isActive(): boolean {
@@ -126,6 +151,7 @@ export class BuildModeManager {
     this.hubOpen = open
     this.view.group.visible = open
     if (!open) this.disable()
+    this.zoneLine.visible = this.active && open
   }
 
   public setTouchMode(on: boolean): void {
@@ -145,6 +171,7 @@ export class BuildModeManager {
     // Building is a first-person activity: leave the automatic ride.
     if (camera.getMode() === 'ride') camera.setMode('freeroam')
     ui.getBuildHud().show()
+    this.zoneLine.visible = true
     ui.showToast('🔨 Build mode: click to build, right-click to remove')
   }
 
@@ -152,6 +179,7 @@ export class BuildModeManager {
     if (!this.active) return
     this.active = false
     this.ghost.visible = false
+    this.zoneLine.visible = false
     this.lastTarget = null
     this.deps.ui.getBuildHud().hide()
   }
@@ -323,5 +351,8 @@ export class BuildModeManager {
     this.ghost.removeFromParent()
     this.ghost.geometry.dispose()
     ;(this.ghost.material as THREE.Material).dispose()
+    this.zoneLine.removeFromParent()
+    this.zoneLine.geometry.dispose()
+    ;(this.zoneLine.material as THREE.Material).dispose()
   }
 }

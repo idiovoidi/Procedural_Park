@@ -119,3 +119,10 @@ and hatch, read the Ranch Book, reload.
 - Nothing is locked by tier yet.
 - The Ranch Book (`K`) has a **Park** tab: the tier and a bar for each thing the next tier
   needs. Clicking the tier by the coins (with the mouse free) opens it.
+
+## Build zone outline
+
+- Press `J` for build mode: a faint pale line runs round the edge of the build zone, just above
+  the ground. Outside the line is where "Buy land" adds a strip.
+- Buy a strip of land: the line moves out to the new edge at once.
+- Leave build mode or go on an expedition: the line goes away.

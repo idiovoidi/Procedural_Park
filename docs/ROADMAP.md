@@ -96,7 +96,7 @@ Mitchell approved park tiers, building materials and a breeders' assistant. Item
   Verify: a test that the label changes after one purchase; in game, buy a strip and watch the
   slot price rise.
 
-- [ ] **Show the build zone.** In build mode, draw a faint outline of the build-zone bounds on
+- [x] **Show the build zone.** (#31) In build mode, draw a faint outline of the build-zone bounds on
   the ground so players can see where they can build and where "Buy land" will add a strip.
   Update the outline when land is bought.
   Verify: unit test that the outline follows `PenGrid` bounds after `expandBounds`; in game,
