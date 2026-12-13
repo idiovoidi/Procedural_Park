@@ -57,7 +57,7 @@ Mitchell approved park tiers, building materials and a breeders' assistant. Item
   Needs: Park tiers 1.
   Verify: unit test that reaching a threshold fires one tier-up event and never goes back down.
 
-- [ ] **Building materials 1: costs in resources.** *In progress (#PR).* Let build pieces cost resources as well as
+- [ ] **Building materials 1: costs in resources.** *In progress (#25).* Let build pieces cost resources as well as
   coins (GDD 7.4, Q2): roofs and shelters need fibre, decor needs down, crystal ground needs
   shards. Fences, troughs, the first pen and ponds stay coin-only so a new park can't get stuck.
   Build mode refuses with "Needs 3 fibre" and refunds half the materials on remove. Values in
