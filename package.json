@@ -17,7 +17,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "balance": "BALANCE_REPORT=1 vitest run src/systems/balance/report.test.ts --reporter=verbose"
+    "balance": "BALANCE_REPORT=1 vitest run src/systems/balance/report.test.ts --reporter=verbose",
+    "variety": "VARIETY_REPORT=1 vitest run src/systems/creatures/genome/variety.test.ts --silent=false"
   },
   "devDependencies": {
     "@biomejs/biome": "2.4.13",
