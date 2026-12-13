@@ -89,3 +89,8 @@ colours back in play.
 **Patterns that show** (`patternColour` in `colour.ts`): the pattern colour is stepped darker or
 lighter than the body until the contrast reaches 2.2. Median pattern contrast went from 1.40 to
 2.38, and faint patterns from 55% to 0%.
+
+**Fewer shared species names** (`species-name.ts`): 24 first syllables, 6 middles and 16 endings
+per archetype (was 8, 4 and 6) and 5 nouns per body plan (was 3). Species sharing a name with
+another went from 26% to 3% of 1,684 species; a player meets far fewer species, so clashes are
+rare. Every species has a new name, and a saved codex takes the new names when it loads.

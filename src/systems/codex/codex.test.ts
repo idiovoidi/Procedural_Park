@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { GAME_CONFIG } from '../../core/constants'
-import { type Genome, generateGenome } from '../creatures/genome'
+import { type Genome, generateGenome, generateSpeciesName } from '../creatures/genome'
 import { Roster } from '../roster'
 import { Codex } from './Codex'
 
@@ -144,6 +144,20 @@ describe('save and restore', () => {
     expect(b.get(g(2).speciesId)?.studied).toBe(true)
     expect(b.recordPhoto(g(99))).toBe(true)
     expect(b.get(g(99).speciesId)?.order).toBe(3) // the discovery counter carried on
+  })
+
+  it('names each species as it is named today, keeping the saved name if the genome is odd', () => {
+    const a = new Codex()
+    a.recordPhoto(g(1))
+    a.recordPhoto(g(2))
+    const snap = JSON.parse(JSON.stringify(a.serialize()))
+    snap.entries[0].name = 'Old Name' // saved before species names changed
+    snap.entries[1].name = 'Kept Name'
+    snap.entries[1].best.genome = { odd: true }
+    const b = new Codex()
+    b.restore(snap)
+    expect(b.get(g(1).speciesId)?.name).toBe(generateSpeciesName(g(1)))
+    expect(b.get(g(2).speciesId)?.name).toBe('Kept Name')
   })
 
   it('skips corrupt entries and rejects unusable snapshots', () => {

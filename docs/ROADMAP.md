@@ -52,8 +52,8 @@ Mitchell asked to keep refining how creatures are generated. Findings and the me
   colour (darker on light bodies, lighter on dark ones) instead of a fixed 0.7 and 0.4.
   Verify: median pattern contrast at least 2 and faint patterns under 15% (new rails).
 
-- [ ] **Fewer shared species names.** More name syllables and nouns per archetype and plan, so
-  two species rarely share a name. Codex entries keep the name they were saved with.
+- [x] **Fewer shared species names.** (#39) More name syllables and nouns per archetype and plan,
+  so two species rarely share a name. A saved codex takes the new names when it loads.
   Verify: under 5% of species share a name (new rail); codex tests pass.
 
 - [ ] **Patterns for every archetype.** Give aquatic, aerial, ethereal and crystalline creatures

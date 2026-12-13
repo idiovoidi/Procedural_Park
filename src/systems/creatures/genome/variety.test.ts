@@ -52,4 +52,8 @@ describe('creature variety', () => {
     expect(wild.patternContrast).toBeGreaterThan(2)
     expect(wild.faintPatterns).toBeLessThan(0.15)
   })
+
+  it('few species share a name with another species', () => {
+    expect(wild.nameClashes).toBeLessThan(0.05)
+  })
 })

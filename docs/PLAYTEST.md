@@ -147,3 +147,11 @@ and hatch, read the Ranch Book, reload.
 - Look at spotted, striped, tiger, leopard and patchy creatures: the marks stand out clearly from
   the skin, darker on light creatures and lighter on dark ones, in the pattern's own colour.
 - Gradient creatures show a clear band across the middle.
+
+## Fewer shared species names
+
+- Every species has a new name. Load an older save: the Ranch Book's species list shows the new
+  names, matching what the field shows when you aim at a creature. Your own creatures keep the
+  names you know them by.
+- Walk a map and compare species names: two different-looking species should almost never share
+  a name.
