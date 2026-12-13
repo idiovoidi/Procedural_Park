@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest'
+import { formatVarietyReport, measureBreedingDrift, measureWildVariety } from './variety'
+
+// `npm run variety` prints the full report. These tests keep the parts that are healthy now
+// from slipping; see docs/CREATURES.md for what each measure means.
+describe('creature variety', () => {
+  const wild = measureWildVariety(2000, 42)
+
+  it('prints the report when asked', () => {
+    if (!process.env.VARIETY_REPORT) return
+    const drift = [2, 4, 8].map((g) => measureBreedingDrift(g))
+    console.log(formatVarietyReport(wild, drift))
+  })
+
+  it('every archetype and body plan turns up', () => {
+    expect(Object.keys(wild.archetypes)).toHaveLength(5)
+    expect(Object.keys(wild.plans)).toHaveLength(8)
+    for (const s of Object.values(wild.archetypes)) expect(s).toBeGreaterThan(0.12)
+    for (const s of Object.values(wild.plans)) expect(s).toBeGreaterThan(0.03)
+  })
+
+  it('most wild creatures are their own species', () => {
+    expect(wild.species / wild.count).toBeGreaterThan(0.7)
+  })
+
+  it('body colours cover the whole wheel', () => {
+    // No twelfth of the colour wheel is empty, and none takes more than a quarter.
+    for (const bin of wild.hueBins) {
+      expect(bin).toBeGreaterThan(0.01)
+      expect(bin).toBeLessThan(0.25)
+    }
+  })
+
+  it('body-shape genes keep their spread', () => {
+    expect(wild.geneSpread).toBeGreaterThan(0.12)
+  })
+
+  it('few wild creatures are completely plain', () => {
+    expect(wild.plain).toBeLessThan(0.15)
+  })
+})
