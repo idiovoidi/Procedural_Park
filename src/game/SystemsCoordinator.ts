@@ -349,7 +349,13 @@ export class SystemsCoordinator {
     ui.updateParkTier(tier.getTier(), tier.getNext())
     tier.onChange((reached) => {
       ui.updateParkTier(reached, tier.getNext())
-      ui.showToast(`Your park is now a ${reached.name} park!`, 4000)
+      const next = tier.getNext()
+      ui.showToast(
+        next
+          ? `🏞 Your park is now a ${reached.name} park! Next: ${next.name} (Ranch Book, K, Park tab)`
+          : `🏞 Your park is now a ${reached.name} park, the top tier!`,
+        5000
+      )
     })
 
     // Photo system callbacks

@@ -52,7 +52,9 @@ Mitchell approved park tiers, building materials and a breeders' assistant. Item
   nothing yet. Old saves get their tier worked out on load.
   Verify: unit tests for each threshold, for save/restore, and that a fresh game is Settler.
 
-- [ ] **Park tiers 2: tier-up moment.** When the tier rises, show a toast and a short panel of
+- [x] **Park tiers 2: tier-up moment.** (#24) The Ranch Book (`K`) has a Park tab with a bar for
+  each threshold of the next tier; click the tier by the coins to open it. The toast names the
+  next tier. When the tier rises, show a toast and a short panel of
   what the next tier needs (progress toward each threshold). Never drop a tier once reached.
   Needs: Park tiers 1.
   Verify: unit test that reaching a threshold fires one tier-up event and never goes back down.

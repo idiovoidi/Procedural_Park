@@ -107,3 +107,5 @@ and hatch, read the Ranch Book, reload.
 - Reaching a tier shows a toast. Selling creatures or pulling down pens never drops the tier.
 - Load an older save: it gets the tier its park has earned, with no toast.
 - Nothing is locked by tier yet.
+- The Ranch Book (`K`) has a **Park** tab: the tier and a bar for each thing the next tier
+  needs. Clicking the tier by the coins (with the mouse free) opens it.

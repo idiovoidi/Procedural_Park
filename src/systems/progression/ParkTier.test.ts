@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PARK_TIERS, ParkTierTracker, parkTierHint, tierFor } from './ParkTier'
+import { PARK_TIERS, ParkTierTracker, parkTierHint, tierFor, tierProgress } from './ParkTier'
 
 const at = (i: number) => {
   const t = PARK_TIERS[i]
@@ -100,8 +100,34 @@ describe('ParkTierTracker', () => {
 describe('parkTierHint', () => {
   it('says what the next tier needs', () => {
     expect(parkTierHint(PARK_TIERS[1])).toBe(
-      `Next: Keeper at ${PARK_TIERS[1].netWorth.toLocaleString('en-US')} net worth, ${PARK_TIERS[1].species} species and ${PARK_TIERS[1].pens} pens`
+      `Next: Keeper at ${PARK_TIERS[1].netWorth.toLocaleString('en-US')} net worth, ${PARK_TIERS[1].species} species and ${PARK_TIERS[1].pens} pens. Click for progress.`
     )
     expect(parkTierHint(null)).toContain('top')
+  })
+})
+
+describe('tierProgress', () => {
+  it('sets the park against each threshold of the next tier', () => {
+    const p = tierProgress({ netWorth: 900.7, species: 5, pens: 1 }, 0)
+    expect(p.tier.id).toBe('settler')
+    expect(p.next?.id).toBe('keeper')
+    expect(p.rows).toEqual([
+      { label: 'Net worth', have: 900, need: PARK_TIERS[1].netWorth },
+      { label: 'Species owned', have: 5, need: PARK_TIERS[1].species },
+      { label: 'Pens built', have: 1, need: PARK_TIERS[1].pens },
+    ])
+  })
+
+  it('goes by the tier reached, not by what the park would earn now', () => {
+    // Reached Director, then sold down: progress is still toward Legend.
+    const p = tierProgress({ netWorth: 10, species: 1, pens: 1 }, 3)
+    expect(p.tier.id).toBe('director')
+    expect(p.next?.id).toBe('legend')
+  })
+
+  it('has nothing left to show at the top tier', () => {
+    const p = tierProgress({ netWorth: 1e9, species: 999, pens: 99 }, PARK_TIERS.length - 1)
+    expect(p.next).toBeNull()
+    expect(p.rows).toEqual([])
   })
 })
