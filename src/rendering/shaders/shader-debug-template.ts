@@ -174,7 +174,7 @@ export const SHADER_DEBUG_PANEL_HTML = `
             <h4>Keyboard Shortcuts:</h4>
             <div class="shortcut-list">
               <div><kbd>F4</kbd> Toggle Debug Panel</div>
-              <div><kbd>F5</kbd> Toggle Shader On/Off</div>
+              <div>While this panel is open:</div>
               <div><kbd>F6</kbd> Toggle Auto Performance</div>
               <div><kbd>1-4</kbd> Load Development Presets</div>
               <div><kbd>Shift + 1-4</kbd> Load Quality Presets</div>
