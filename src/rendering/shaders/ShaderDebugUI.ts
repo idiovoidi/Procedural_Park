@@ -282,22 +282,13 @@ export class ShaderDebugUI {
     })
   }
 
+  /**
+   * Shortcuts that act only while the panel is open, so they don't clash with the game's own
+   * keys (F5 is quick save, 1 to 4 pick build tools). F4 to open it is handled by UIManager.
+   */
   private setupKeyboardShortcuts(): void {
     document.addEventListener('keydown', (e) => {
-      // F4 - Toggle debug panel
-      if (e.key === 'F4') {
-        e.preventDefault()
-        this.toggle()
-      }
-
-      // F5 - Toggle shader on/off
-      if (e.key === 'F5') {
-        e.preventDefault()
-        const newEnabled = !this.currentConfig.enabled
-        this.currentConfig.enabled = newEnabled
-        this.enabledCheckbox.checked = newEnabled
-        this.callbacks.onToggleShader(newEnabled)
-      }
+      if (!this.isVisible) return
 
       // F6 - Toggle auto performance adjustment
       if (e.key === 'F6') {

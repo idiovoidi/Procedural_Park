@@ -9,8 +9,9 @@
  * - ArrayBuffer transmission
  */
 
-import SimplePeer from 'simple-peer'
+import type SimplePeer from 'simple-peer'
 import type { WebRTCConfig } from '../types'
+import { getPeerLibrary } from './peer-library'
 
 /**
  * Chrome reports a locally or remotely requested close as a data-channel error: either
@@ -118,8 +119,12 @@ export class WebRTCPeer {
     }
     this.closing = false
 
+    // simple-peer is loaded on demand (see peer-library.ts); callers wait for it first.
+    const SimplePeerLib = getPeerLibrary()
+    if (!SimplePeerLib) throw new Error('The connection library has not loaded yet')
+
     // Create new Simple Peer instance
-    this.peer = new SimplePeer({
+    this.peer = new SimplePeerLib({
       initiator: isInitiator,
       config: {
         iceServers: this.config.iceServers,

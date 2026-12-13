@@ -1,5 +1,5 @@
-// Import polyfills FIRST before anything else
-import './polyfills'
+// The Node polyfills for simple-peer load with it, when a player goes online
+// (src/multiplayer/webrtc/peer-library.ts).
 import './style.css'
 import './accessibility.css'
 import type { IntegratedStateManager } from '@systems/state'

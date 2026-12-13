@@ -1,7 +1,7 @@
 import type { SettingsCallbacks, UICallbacks } from '@core/types'
 import { log } from '@core/utils'
-import type { ShaderConfig } from '@rendering/shaders'
-import { type ShaderDebugCallbacks, ShaderDebugUI } from '@rendering/shaders'
+import type { ShaderConfig, ShaderDebugCallbacks } from '@rendering/shaders'
+import type { ShaderDebugUI } from '@rendering/shaders/ShaderDebugUI'
 import type { FoodItem } from '@systems/food'
 import { type ParkTierDef, parkTierHint } from '@systems/progression'
 import type * as THREE from 'three'
@@ -63,7 +63,12 @@ export class UIManager {
   private togglePlayerStatsBtn: HTMLButtonElement
   private toggleCollectionBtn: HTMLButtonElement
   private audioCallbacks: UICallbacks = {}
+  /** The shader debug panel, built on first open (its code loads then, see ensureShaderDebugUI). */
   private shaderDebugUI: ShaderDebugUI | null = null
+  private shaderDebugLoading: Promise<ShaderDebugUI | null> | null = null
+  /** What the panel shows; kept while it isn't built so it opens up to date. */
+  private shaderDebugConfig: ShaderConfig | null = null
+  private shaderAutoPerformance: boolean | null = null
   private shaderStatusIndicator: HTMLDivElement | null = null
 
   constructor() {
@@ -206,6 +211,12 @@ export class UIManager {
     this.settings.onShowCreatureInfoChange = (enabled) =>
       this.toast.setShowCreatureInfoEnabled(enabled)
     this.settings.onShaderSettingsClick = () => this.toggleShaderDebugUI()
+    // F4 opens the shader debug panel, which loads on first use.
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'F4' || !this.shaderDebugConfig) return
+      e.preventDefault()
+      this.toggleShaderDebugUI()
+    })
   }
 
   // Callback functions that can be set by the game (matches SettingsCallbacks)
@@ -412,39 +423,67 @@ export class UIManager {
   }
 
   // Shader debug UI methods
+  /** Sets up the shader debug panel. It is built, and its code loaded, the first time it opens. */
   public initializeShaderDebugUI(initialConfig: ShaderConfig): void {
-    if (this.shaderDebugUI) {
-      this.shaderDebugUI.dispose()
-    }
+    this.disposeShaderDebugUI()
+    this.shaderDebugConfig = { ...initialConfig }
+  }
 
-    const callbacks: ShaderDebugCallbacks = {
-      onConfigChange: (config) => {
-        this.onShaderConfigChange?.(config)
-      },
-      onToggleShader: (enabled) => {
-        this.onShaderToggle?.(enabled)
-      },
-      onPresetLoad: (preset) => {
-        this.onShaderPresetLoad?.(preset)
-      },
-      onAutoPerformanceToggle: (enabled) => {
-        this.onAutoPerformanceToggle?.(enabled)
-      },
-    }
-
-    this.shaderDebugUI = new ShaderDebugUI(callbacks, initialConfig)
+  /** Builds the panel on first use; null if it was never set up or the code failed to load. */
+  private ensureShaderDebugUI(): Promise<ShaderDebugUI | null> {
+    if (this.shaderDebugUI) return Promise.resolve(this.shaderDebugUI)
+    if (!this.shaderDebugConfig) return Promise.resolve(null)
+    this.shaderDebugLoading ??= import('@rendering/shaders/ShaderDebugUI')
+      .then(({ ShaderDebugUI }) => {
+        const config = this.shaderDebugConfig
+        if (!config) return null // disposed while loading
+        const callbacks: ShaderDebugCallbacks = {
+          onConfigChange: (next) => {
+            if (this.shaderDebugConfig)
+              this.shaderDebugConfig = { ...this.shaderDebugConfig, ...next }
+            this.onShaderConfigChange?.(next)
+          },
+          onToggleShader: (enabled) => {
+            this.onShaderToggle?.(enabled)
+          },
+          onPresetLoad: (preset) => {
+            this.onShaderPresetLoad?.(preset)
+          },
+          onAutoPerformanceToggle: (enabled) => {
+            this.shaderAutoPerformance = enabled
+            this.onAutoPerformanceToggle?.(enabled)
+          },
+        }
+        const ui = new ShaderDebugUI(callbacks, config)
+        if (this.shaderAutoPerformance !== null) {
+          ui.setAutoPerformanceEnabled(this.shaderAutoPerformance)
+        }
+        this.shaderDebugUI = ui
+        return ui
+      })
+      .catch((error: unknown) => {
+        log.error('Shader debug panel failed to load:', error)
+        this.showToast('❌ Could not open the shader settings')
+        return null
+      })
+      .finally(() => {
+        this.shaderDebugLoading = null
+      })
+    return this.shaderDebugLoading
   }
 
   public updateShaderDebugUI(config: ShaderConfig): void {
+    this.shaderDebugConfig = { ...config }
     this.shaderDebugUI?.updateConfig(config)
   }
 
   public setShaderAutoPerformanceEnabled(enabled: boolean): void {
+    this.shaderAutoPerformance = enabled
     this.shaderDebugUI?.setAutoPerformanceEnabled(enabled)
   }
 
   public showShaderDebugUI(): void {
-    this.shaderDebugUI?.show()
+    void this.ensureShaderDebugUI().then((ui) => ui?.show())
   }
 
   public hideShaderDebugUI(): void {
@@ -452,7 +491,7 @@ export class UIManager {
   }
 
   public toggleShaderDebugUI(): void {
-    this.shaderDebugUI?.toggle()
+    void this.ensureShaderDebugUI().then((ui) => ui?.toggle())
   }
 
   public disposeShaderDebugUI(): void {
@@ -460,6 +499,7 @@ export class UIManager {
       this.shaderDebugUI.dispose()
       this.shaderDebugUI = null
     }
+    this.shaderDebugConfig = null
   }
 
   // Create shader status indicator

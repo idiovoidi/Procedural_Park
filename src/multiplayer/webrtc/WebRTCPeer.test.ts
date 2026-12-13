@@ -1,6 +1,7 @@
 import type { EventEmitter } from 'node:events'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_CONFIG } from '../types'
+import { loadPeerLibrary } from './peer-library'
 import { WebRTCPeer } from './WebRTCPeer'
 
 const { instances } = vi.hoisted(() => ({ instances: [] as unknown[] }))
@@ -20,6 +21,11 @@ vi.mock('simple-peer', async () => {
     }
   }
   return { default: FakePeer }
+})
+
+// simple-peer loads on demand in the game; load the stand-in before any test makes a peer.
+beforeAll(async () => {
+  await loadPeerLibrary()
 })
 
 const latestPeer = () => instances[instances.length - 1] as EventEmitter & { destroy: () => void }

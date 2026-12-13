@@ -16,7 +16,7 @@ import { PeerAvatar } from './peer-avatar'
 import { StateSync } from './state-sync'
 import type { GameEvent, GameState, WebRTCConfig } from './types'
 import { MessageType } from './types'
-import { ConnectionUI, WebRTCPeer } from './webrtc'
+import { ConnectionUI, loadPeerLibrary, WebRTCPeer } from './webrtc'
 
 export class WebRTCMultiplayer {
   private peer: WebRTCPeer
@@ -105,26 +105,27 @@ export class WebRTCMultiplayer {
    * Create a new session as host
    */
   public createSession(): void {
-    try {
-      this.isHost = true
-      this.ui.updateStatus({ state: 'connecting', message: 'Creating session...' })
-      this.peer.initAsHost()
-    } catch (error) {
-      this.handleError(error as Error)
-    }
+    this.isHost = true
+    this.ui.updateStatus({ state: 'connecting', message: 'Creating session...' })
+    this.withPeerLibrary(() => this.peer.initAsHost())
   }
 
   /**
    * Join an existing session as guest
    */
   public joinSession(offerData: string): void {
-    try {
-      this.isHost = false
-      this.ui.updateStatus({ state: 'connecting', message: 'Joining session...' })
-      this.peer.initAsGuest(offerData)
-    } catch (error) {
-      this.handleError(error as Error)
-    }
+    this.isHost = false
+    this.ui.updateStatus({ state: 'connecting', message: 'Joining session...' })
+    this.withPeerLibrary(() => this.peer.initAsGuest(offerData))
+  }
+
+  /** Runs `start` once the connection library has loaded; reports a failure either way. */
+  private withPeerLibrary(start: () => void): void {
+    loadPeerLibrary()
+      .then(start)
+      .catch((error: unknown) => {
+        this.handleError(error instanceof Error ? error : new Error(String(error)))
+      })
   }
 
   /**

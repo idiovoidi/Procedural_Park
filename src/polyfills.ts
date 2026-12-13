@@ -1,6 +1,6 @@
 /**
  * Browser polyfills for WebRTC libraries
- * This file MUST be imported before any code that uses simple-peer
+ * Loaded by peer-library.ts just before simple-peer, which needs them.
  */
 
 import { Buffer } from 'buffer'

@@ -205,11 +205,19 @@ Mitchell approved park tiers, building materials and a breeders' assistant. Item
   `dist/`, which the job already builds) and keep the dev server for local runs.
   Verify: the E2E job passes in CI and its "Run E2E tests" step takes well under 10 minutes.
 
-- [ ] **Smaller first download.** The main script is about 650 kB (190 kB gzipped), past Vite's
+- [x] **Smaller first download.** (#35) The main script is about 650 kB (190 kB gzipped), past Vite's
   500 kB warning. Load rarely used parts on demand (the debug panel, the shader debug UI, the
   arena, the video recorder) with dynamic `import()`.
   Verify: `npm run build` prints no chunk-size warning; the game starts and each moved panel
   still opens.
+  Done in part: online play's library (simple-peer and its polyfills) and the shader debug panel
+  now load on first use; the main script went from 660 kB to 535 kB (191 to 157 kB gzipped).
+  The debug panel, arena and video recorder turned out to be small (under 15 kB together).
+
+- [ ] **Smaller first download 2.** Get the main script under 500 kB. What is left is mostly
+  start-up UI: the online play panel (`ConnectionUI`, about 14 kB), the world map (12 kB) and the
+  Ranch Book (9 kB) could load when first opened. Measure with a source-map build first.
+  Verify: the main chunk in `npm run build` is under 500 kB; each moved screen still opens.
 
 - [x] **Quieter console.** (#27) Only one call was left, in `src/polyfills.ts`. Replace leftover `console.log` calls in production code with a small
   logger that only prints debug lines in development builds.

@@ -4,4 +4,5 @@
  */
 
 export { ConnectionUI } from './ConnectionUI'
+export { getPeerLibrary, loadPeerLibrary } from './peer-library'
 export { WebRTCPeer } from './WebRTCPeer'
