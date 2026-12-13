@@ -4,7 +4,7 @@
 
 ![Status](https://img.shields.io/badge/Status-In%20Development-yellow)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.9-blue)
-![Three.js](https://img.shields.io/badge/Three.js-0.179-green)
+![Three.js](https://img.shields.io/badge/Three.js-0.180-green)
 ![License](https://img.shields.io/badge/License-MIT-blue)
 
 Procedural Park is a first-person creature-ranching and zoo-management game that runs in the browser. Think *Zoo Tycoon* seen from the ground, with the hands-on feed-collect-automate loop of *Slime Rancher*. Every creature is procedurally generated from a genome, so the roster is never the same twice and the breeding game never runs out of new shapes.
@@ -44,9 +44,14 @@ The vertical slice is being built task by task (see [docs/TASKS.md](docs/TASKS.m
 | Market: sell resources and creatures | ✅ |
 | Capture loop: trust from feeding, lures, transport crates | ✅ |
 | Biomes, day/night, retro post-processing shaders | ✅ |
-| Save/load, P2P multiplayer over WebRTC | ✅ (being reworked for the new loop) |
-| Hub park with residents roaming pens, Breeding Den, codex | 🔨 next |
-| Automation, expeditions, trading, arena | 🗺️ later |
+| Hub park with residents roaming pens, Breeding Den, codex | ✅ |
+| Save/load with autosave and offline catch-up | ✅ |
+| Automation: feeder hoppers, collector bins, silos, auto-sell, food farms | ✅ |
+| Contract Board | ✅ |
+| Expeditions: extra maps, night-only founders, crate capacity | ✅ |
+| Friends over P2P WebRTC: trading, shared codex, park visits, joint breeding, duels | ✅ |
+| Pedigree, mutations, keepers (staff), arena auto-battler | ✅ |
+| Gamepad, touch controls, performance scaling, accessibility settings | ✅ |
 
 ## 🚀 Quick Start
 
@@ -82,42 +87,52 @@ npm run preview
 
 ## 🎮 Controls
 
-### Camera
-- **C** - Toggle camera mode (Ride/Free Roam)
-- **WASD** - Move camera (Free Roam mode)
-- **Mouse** - Look around (Free Roam mode)
+Press **H** in game for the full list.
+
+### Moving
+- **WASD** - Walk (free roam)
+- **Mouse** or **Arrow Keys** - Look around
 - **Shift** - Sprint
 - **Space** - Jump
-- **Arrow Keys** - Look around (alternative)
+- **C** - Switch between free roam and the train ride
+- **Tab** - Park map
 
-### Photography
+### Ranching
+- **J** - Build mode (**1-9, 0** or mouse wheel pick a tool)
+- **F** - Feed the nearest creature
+- **B** - Food inventory
+- **O** - Food store
+- **L** - Put down bait
+- **Y** - Crate a trusting creature
+- **Q** - Collect output from pens
+- **Z** - Breeding den
+- **U** - Market
+- **K** - Ranch Book: roster and codex
+
+The tool belt at the bottom of the screen also opens the Contract Board, Maps (expeditions),
+Friends (trading and visits), Arena and Keepers.
+
+### Photos
 - **T** - Take photo
 - **E** - Export creature card
-- **G** - Toggle gallery
+- **G** - Photo gallery
+- **;** - Record video (30 s max)
 
-### Interaction
-- **F** - Feed nearest creature
-- **B** - Toggle food inventory
-- **O** - Open food store
-- **U** - Open market
-- **J** - Toggle build mode
-- **Y** - Crate creature
-- **L** - Place lure
+### Ride and visuals
+- **R** - Restart the ride
+- **+ / -** - Speed the ride up or down
+- **P** - Pause
+- **N** - Day and night (some founders only come out at night)
+- **V** - Retro shader on or off
+- **[ ]** and **{ }** - Shader luminance and intensity
+- **X** - New random creature in the lab
 
-### UI
+### Menus
 - **I** - Player stats
-- **K** - Creature collection
-- **M** - Multiplayer menu
+- **M** - Multiplayer
 - **H** - Keyboard shortcuts
-- **Escape** - Settings menu
-- **P** - Pause game
-
-### Other
-- **R** - Restart ride
-- **X** - Randomize creatures
-- **V** - Toggle visual effects
-- **N** - Toggle day/night
-- **;** - Toggle video recording (30s max)
+- **Escape** - Settings
+- **F5 / F9** - Quick save and quick load
 
 ## 📁 Project Structure
 
@@ -246,7 +261,8 @@ npm run format       # Format code with Biome
 ```
 
 ### Debug Tools
-- **F12**: Toggle debug panel (FPS, memory, system status)
+- **F3**: Toggle debug panel (FPS, memory, system status)
+- **F4**: Shader debug panel
 - **Console**: System events and detailed logging
 - **State Panel**: View state machine transitions (dev mode)
 
@@ -292,7 +308,7 @@ Milestones from the [GDD](docs/GDD.md):
 
 ## 🐛 Known Issues
 
-- WebRTC multiplayer may have connection issues on some networks
+- Multiplayer connects peer to peer using public STUN servers only, with no TURN relay, so players behind strict firewalls or some mobile networks may not be able to connect
 - Safari has limited WebRTC support
 - Performance may vary on older hardware
 
@@ -305,7 +321,6 @@ MIT.
 - **Three.js** - 3D graphics library
 - **Vite** - Build tool and dev server
 - **simple-peer** - WebRTC wrapper
-- **postprocessing** - Visual effects pipeline
 
 ## 📧 Contact
 
