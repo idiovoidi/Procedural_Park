@@ -142,6 +142,7 @@ export class SaveLoadManager {
       maps: s.maps,
       arena: s.arena,
       staff: s.staff,
+      assistant: s.assistant,
       tier: s.tier,
       currency: s.currency,
       food: s.food,

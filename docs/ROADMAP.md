@@ -117,7 +117,7 @@ Mitchell approved park tiers, building materials and a breeders' assistant. Item
   Verify: unit tests that it picks the pair closest to the target, waits while the den is busy,
   stops when unpaid, and survives save/reload.
 
-- [ ] **Breeders' assistant 2: hire and set a target in game.** At the Breeding Den (`Z`), add
+- [x] **Breeders' assistant 2: hire and set a target in game.** (#43) At the Breeding Den (`Z`), add
   "Hire assistant" and a target picker (traits, plus any open contract's ask), and a status line
   saying what the assistant is breeding toward.
   Needs: Breeders' assistant 1.

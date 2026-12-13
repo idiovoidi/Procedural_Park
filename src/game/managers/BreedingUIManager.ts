@@ -1,11 +1,14 @@
+import { GAME_CONFIG } from '@core/constants'
 import { describeOffspring, sampleOffspring } from '@systems/breeding'
 import { generateSpeciesName } from '@systems/creatures/genome'
 import { getRarityTier } from '@systems/economy'
 import { describeRelation, relatedness } from '@systems/roster'
-import type { BreedingView } from '@ui/components/breeding-panel'
+import { assistantTargets, targetId } from '@systems/staff'
+import type { BreedingAssistantView, BreedingView } from '@ui/components/breeding-panel'
 import type { GameSystems } from '../SystemsCoordinator'
 
 const pct = (n: number): string => `${Math.round(n * 100)}%`
+const ASSISTANT = GAME_CONFIG.ECONOMY.STAFF.ASSISTANT
 
 /**
  * BreedingUIManager
@@ -18,6 +21,8 @@ export class BreedingUIManager {
   private penId: string | null = null
   private parentA: string | null = null
   private parentB: string | null = null
+  /** The assistant's status line scores every pair, so it is worked out only when its inputs change. */
+  private statusCache = { key: '', text: '' }
 
   constructor(systems: GameSystems) {
     this.systems = systems
@@ -40,6 +45,12 @@ export class BreedingUIManager {
         this.refresh()
       },
       onBreed: () => this.startBreeding(),
+      onHireAssistant: () => this.hireAssistant(),
+      onDismissAssistant: () => {
+        if (this.penId) this.systems.assistant.dismiss(this.penId)
+        this.systems.ui.showToast("👋 The breeders' assistant has left this den.")
+      },
+      onSetAssistantTarget: (id) => this.setAssistantTarget(id),
     })
 
     // Hatchings are announced even when the panel is closed (including ones that happened
@@ -60,6 +71,7 @@ export class BreedingUIManager {
     roster.onChange(refresh)
     park.onEdit(refresh)
     currency.onBalanceChange(refresh)
+    this.systems.assistant.onChange(refresh)
     // Progress bars: once a second while open.
     simClock.onTick((tick) => {
       if (panel.isOpen() && tick % 1 === 0) this.refresh()
@@ -83,6 +95,57 @@ export class BreedingUIManager {
       this.parentB = null
     }
     this.refresh()
+  }
+
+  private hireAssistant(): void {
+    const { assistant, ui } = this.systems
+    if (!this.penId) return
+    const result = assistant.hire(this.penId)
+    if (!result.ok) ui.showToast(`⚠️ ${result.reason}`)
+    else
+      ui.showToast(`🧑‍🌾 Assistant hired (🪙 -${ASSISTANT.HIRE_COST}). Pick what they breed for.`)
+  }
+
+  private setAssistantTarget(id: string): void {
+    if (!this.penId) return
+    const option = this.targetOptions(this.penId).find((o) => o.id === id)
+    if (option) this.systems.assistant.setTarget(this.penId, option.target)
+  }
+
+  private targetOptions(penId: string) {
+    const { roster, contracts, assistant } = this.systems
+    return assistantTargets(
+      roster.getByPen(penId).map((c) => c.genome),
+      contracts.getContracts(),
+      assistant.getTarget(penId)
+    )
+  }
+
+  private assistantView(penId: string): BreedingAssistantView {
+    const { assistant, breeding, roster, currency } = this.systems
+    const hired = assistant.hasAssistant(penId)
+    const current = targetId(assistant.getTarget(penId))
+    const key = JSON.stringify([
+      penId,
+      hired,
+      current,
+      assistant.isUnpaid(penId),
+      breeding.getDenStatus(penId).free,
+      roster.getByPen(penId).map((c) => [c.id, c.name, c.ageStage, Math.round(c.happiness / 5)]),
+      breeding.getJobs().map((j) => j.id),
+    ])
+    if (key !== this.statusCache.key) {
+      this.statusCache = { key, text: assistant.describeStatus(penId) }
+    }
+    return {
+      hired,
+      hireCost: ASSISTANT.HIRE_COST,
+      wagePerFeed: ASSISTANT.WAGE_PER_CYCLE,
+      canAffordHire: currency.getBalance() >= ASSISTANT.HIRE_COST,
+      targetId: current,
+      targets: hired ? this.targetOptions(penId).map(({ id, label }) => ({ id, label })) : [],
+      status: this.statusCache.text,
+    }
   }
 
   private refresh(): void {
@@ -170,6 +233,7 @@ export class BreedingUIManager {
       samples,
       canBreed,
       jobs,
+      assistant: this.penId ? this.assistantView(this.penId) : undefined,
     }
   }
 

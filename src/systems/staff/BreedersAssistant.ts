@@ -159,6 +159,25 @@ export class BreedersAssistant {
     return best
   }
 
+  /**
+   * One line saying what the assistant in this pen is doing, for the Breeding Den panel.
+   * Empty when the pen has no assistant. Scores every pair, so call it when the panel opens or
+   * the pen changes, not every frame.
+   */
+  public describeStatus(penId: string): string {
+    if (!this.targets.has(penId)) return ''
+    if (this.unpaid.has(penId))
+      return `Not working: missed their wage (${A.WAGE_PER_CYCLE} coins a feed)`
+    if (this.getTarget(penId).length === 0) return 'Pick a target and they start breeding'
+    const pair = this.pickPair(penId)
+    if (!pair) return 'No pair in this pen can breed toward the target'
+    const name = (id: string) => this.d.roster.get(id)?.name ?? 'a creature'
+    const odds = Math.round(pair.full * 100)
+    const next = `${name(pair.aId)} × ${name(pair.bId)} (${odds}% of their young match)`
+    if (this.d.den.getDenStatus(penId).free === 0) return `Waiting for a free den. Next: ${next}`
+    return `Next feed they breed ${next}`
+  }
+
   /** Call once per economy tick; works only on feeding-cycle boundaries. */
   public tick(tick: number): void {
     if (tick <= 0 || tick % CYCLE !== 0 || this.targets.size === 0) return
