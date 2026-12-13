@@ -304,6 +304,23 @@ export const GAME_CONFIG = {
       REWARD_PER_REQUIREMENT: 0.35,
       /** How many requirements a contract has, by slot number (the last entry repeats). */
       REQUIREMENTS_BY_SLOT: [1, 2, 2, 3],
+      /**
+       * Harder asks as the park grows, by park tier (Settler, Keeper, Curator, Director, Legend;
+       * the last entry repeats). EXTRA_REQUIREMENTS adds that many to every slot's count, as far
+       * as the template has traits to ask for. MIN_RARITY lifts the template's rarity, and when
+       * that makes it uncommon or better the contract always asks for that tier; the reward
+       * rises with it, since it is the template's value.
+       */
+      BY_TIER: {
+        EXTRA_REQUIREMENTS: [0, 0, 0, 1, 1],
+        /** 0.4 is uncommon, 0.6 rare (RARITY_TIERS). */
+        MIN_RARITY: [0, 0, 0, 0.4, 0.6],
+        /**
+         * Reward multiplier, so a harder ask is still worth breeding for. Without it the
+         * breeding bot ends behind a hands-off one (see docs/BALANCE.md).
+         */
+        REWARD_MULTIPLIER: [1, 1, 1, 1.3, 1.5],
+      },
     },
 
     /** Breeding (GDD 6): pairing rules, costs, timers and the odds preview. */

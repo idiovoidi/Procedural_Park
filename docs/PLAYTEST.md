@@ -128,3 +128,11 @@ and hatch, read the Ranch Book, reload.
 - Remove it: half the coins and half the materials (rounded down) come back.
 - A new park with no resources can still fence a pen, add a trough, bin, plant and pond.
 - Pieces built before this change also return materials when removed (at most a few units).
+
+## Harder contracts
+
+- Settler, Keeper and Curator parks see the same contracts as before.
+- Once the park is a Director park, new contracts on the Contract Board (tool belt) always ask for an uncommon
+  or better creature, often with one more trait, and pay about 30% more. At Legend they ask for
+  rare or better and pay about 50% more.
+- Contracts already on the board when the tier rises stay as they were until they are replaced.
