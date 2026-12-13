@@ -209,7 +209,7 @@ Mitchell approved park tiers, building materials and a breeders' assistant. Item
   rarely used screens (gallery, creature card export, debug panels) into dynamic imports.
   Verify: `npm run build` shows a smaller main chunk and no new warnings; the game still starts.
 
-- [ ] **Harder contracts later on.** Contract asks stay the same as the park grows. Scale the
+- [x] **Harder contracts later on.** (#34) Contract asks stay the same as the park grows. Scale the
   rarity, count or trait asked for with the number of maps unlocked or the park's net worth,
   with values in `game-config.ts`.
   Verify: unit tests for the scaling; balance tests pass.
