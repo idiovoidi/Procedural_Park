@@ -67,6 +67,11 @@ Mitchell asked to keep refining how creatures are generated. Findings and the me
   Verify: export the stretch ranges and add a measure; the middle 80% of a species differs by
   at least 10% in width and length; existing creature snapshot or builder tests still pass.
 
+- [x] **Every part slot counts.** (#42) A budget slot spent on ears or spines whose style is
+  'none' for the archetype now goes to another part the creature can grow.
+  Verify: no creature with a head has zero optional parts (genome test); no archetype has more
+  than 25% bare creatures (variety rail).
+
 ## Approved big features (Mitchell, 2026-12-13)
 
 Mitchell approved park tiers, building materials and a breeders' assistant. Items with a

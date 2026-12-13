@@ -175,3 +175,8 @@ and hatch, read the Ranch Book, reload.
 - Find several creatures of one species (or breed a litter): some are visibly stouter or slimmer,
   longer or shorter, with longer or shorter legs and wings and bigger or smaller heads.
 - Every creature's feet still touch the ground, including the longest-legged ones.
+
+## Every part slot counts
+
+- Ghostly (ethereal) and water creatures with a head more often have horns, antennae or ears
+  instead of a bare head. Headless wisps still have none.

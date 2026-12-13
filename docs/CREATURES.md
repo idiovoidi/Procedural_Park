@@ -107,3 +107,10 @@ builders and the head size): the shape genes stretch parts further. Between the 
 percentile of one species, body width now differs by 16% (was 9%), length 18% (was 11%), head
 28% (was 22%), limbs 24% (was 15%) and wings 24% (was 17%). Feet still land on the ground,
 because the builder places the body from its bounding box.
+
+**Every part slot counts** (`refillEmptyExtras` in `genome.ts`): a creature's optional-part budget
+could be spent on ears or spines whose style for its archetype is 'none', growing nothing (ethereal
+creatures have no spines, crystalline ones no ears). Such a slot now goes to another part the
+creature can grow. Creatures with no optional parts: ethereal 32% to 23%, aquatic 10% to 8%,
+crystalline 4% to 1%. The ethereal ones left are headless wisps, which have nothing to grow on.
+Only creatures that wasted a slot change.

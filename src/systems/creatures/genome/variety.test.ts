@@ -70,4 +70,9 @@ describe('creature variety', () => {
     expect(wild.individualSpread.girth).toBeGreaterThan(0.12)
     expect(wild.individualSpread.length).toBeGreaterThan(0.12)
   })
+
+  it('few creatures of any archetype grow no optional parts', () => {
+    // Headless ethereal wisps have nothing to grow on, so some stay bare on purpose.
+    for (const p of Object.values(wild.parts)) expect(p.none).toBeLessThan(0.25)
+  })
 })

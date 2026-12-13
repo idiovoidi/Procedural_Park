@@ -75,6 +75,7 @@ export function generateGenome(seed: number): Genome {
   const hornType = pickWeighted(rand, theme.hornTypes)
   const antennaType = pickWeighted(rand, theme.antennaTypes)
   const spineType = rollSpineType(rand, theme, plan, tailCount)
+  refillEmptyExtras(extras, base, plan, theme, { hasHead, rarity, earType, spineType })
 
   const hornCount = extras.has('horns') ? pickWeighted(rand, HORN_COUNTS) : 0
   const antennaCount = extras.has('antennae') ? pickWeighted(rand, ANTENNA_COUNTS) : 0
@@ -235,6 +236,55 @@ function rollExtras(
     chosen.delete('antennae')
   }
   return chosen
+}
+
+/**
+ * A budget slot spent on ears or spines whose rolled style is 'none' grows nothing, which left
+ * many ethereal and aquatic creatures with no optional parts at all (docs/CREATURES.md). Spend
+ * such a slot on another part the creature can grow instead. Uses its own stream, so creatures
+ * that wasted no slot come out exactly as before.
+ */
+function refillEmptyExtras(
+  extras: Set<ExtraId>,
+  seed: number,
+  plan: BodyPlan,
+  theme: ArchetypeTheme,
+  traits: {
+    hasHead: boolean
+    rarity: number
+    earType: Anatomy['earType']
+    spineType: Anatomy['spineType']
+  }
+): void {
+  const canGrow = (extra: ExtraId): boolean => {
+    switch (extra) {
+      case 'ears':
+        return traits.hasHead && traits.earType !== 'none'
+      case 'spines':
+        return traits.spineType !== 'none'
+      case 'fur':
+        return theme.furChance > 0
+      case 'scales':
+        return theme.scaleChance > 0
+      case 'horns':
+        return traits.hasHead && (!extras.has('antennae') || traits.rarity >= RARE_THRESHOLD)
+      case 'antennae':
+        return traits.hasHead && (!extras.has('horns') || traits.rarity >= RARE_THRESHOLD)
+    }
+  }
+  const empty = (['ears', 'spines'] as const).filter(
+    (extra) => extras.has(extra) && !canGrow(extra)
+  )
+  if (empty.length === 0) return
+
+  const rand = createSeededRandom(hashSeed(seed, 0xe7a5))
+  for (const extra of empty) {
+    extras.delete(extra)
+    const options = plan.extras.filter(
+      ([id]) => !extras.has(id) && !(empty as readonly ExtraId[]).includes(id) && canGrow(id)
+    )
+    if (options.length > 0) extras.add(pickWeighted(rand, options))
+  }
 }
 
 function rollSpineType(

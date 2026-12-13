@@ -47,6 +47,8 @@ export interface WildVariety {
    * creature's size over the 10th's, minus one (0.15 = 15% bigger).
    */
   individualSpread: Record<StretchedGene, number>
+  /** Per archetype: average optional parts (horns, ears, antennae, spines, fur, scales), and the share with none. */
+  parts: Record<string, { average: number; none: number }>
   /** Share with no pattern and no optional part at all (no horns, ears, antennae, spines, fur, scales). */
   plain: number
 }
@@ -120,6 +122,19 @@ export function measureWildVariety(count = 2000, seed = 42): WildVariety {
       !g.scales
   )
 
+  const partCount = (g: Genome) =>
+    [g.horns.count, g.ears.count, g.antennae.count, g.spines.count, g.furTufts, g.scales].filter(
+      Boolean
+    ).length
+  const parts: WildVariety['parts'] = {}
+  for (const archetype of new Set(genomes.map((g) => g.archetype))) {
+    const counts = genomes.filter((g) => g.archetype === archetype).map(partCount)
+    parts[archetype] = {
+      average: counts.reduce((a, b) => a + b, 0) / counts.length,
+      none: counts.filter((c) => c === 0).length / counts.length,
+    }
+  }
+
   const individualSpread = {} as Record<StretchedGene, number>
   for (const gene of Object.keys(GENE_STRETCH) as StretchedGene[]) {
     const values = genomes.map((g) => g.genes[gene]).sort((a, b) => a - b)
@@ -142,6 +157,7 @@ export function measureWildVariety(count = 2000, seed = 42): WildVariety {
     faintPatterns: contrasts.filter((c) => c < 1.5).length / Math.max(1, contrasts.length),
     plain: plain.length / count,
     individualSpread,
+    parts,
   }
 }
 
@@ -203,6 +219,9 @@ export function formatVarietyReport(wild: WildVariety, drift: BreedingDrift[]): 
     `  gene spread: ${wild.geneSpread.toFixed(3)}`,
     `  pattern contrast (median): ${wild.patternContrast.toFixed(2)}, faint: ${pct(wild.faintPatterns)}`,
     `  plain (solid, no optional parts): ${pct(wild.plain)}`,
+    `  optional parts per creature (none): ${Object.entries(wild.parts)
+      .map(([a, p]) => `${a} ${p.average.toFixed(1)} (${pct(p.none)})`)
+      .join(', ')}`,
     `  one species, 90th vs 10th percentile: ${Object.entries(wild.individualSpread)
       .map(([gene, v]) => `${gene} +${pct(v)}`)
       .join(', ')}`,
