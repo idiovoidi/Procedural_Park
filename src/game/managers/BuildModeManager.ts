@@ -7,6 +7,7 @@ import {
   type BuildResult,
   type BuildTarget,
   type BuildTool,
+  GROUND_LABELS,
   TOOL_LABELS,
 } from '@systems/build'
 import type { CameraController } from '@systems/camera'
@@ -74,21 +75,30 @@ export class BuildModeManager {
     deps.scene.add(this.ghost)
 
     const hud = deps.ui.getBuildHud()
-    hud.setTools(
-      BUILD_TOOLS.map((tool, i) => ({
-        id: tool,
-        key: slotKey(i),
-        label: TOOL_LABELS[tool],
-        cost: tool === 'remove' ? null : COSTS[tool as keyof typeof COSTS],
-      }))
-    )
-    hud.setActive(this.controller.getTool())
+    this.refreshHudTools()
     hud.setOnSelect((id) => this.selectTool(id as BuildTool))
 
     window.addEventListener('keydown', this.onKeyDown)
     window.addEventListener('mousedown', this.onMouseDown)
     window.addEventListener('contextmenu', this.onContextMenu)
     window.addEventListener('wheel', this.onWheel, { passive: true })
+  }
+
+  /** Lists the tools in the build HUD; the Ground slot names the ground type it lays. */
+  private refreshHudTools(): void {
+    const hud = this.deps.ui.getBuildHud()
+    hud.setTools(
+      BUILD_TOOLS.map((tool, i) => ({
+        id: tool,
+        key: slotKey(i),
+        label:
+          tool === 'ground'
+            ? `Ground: ${GROUND_LABELS[this.controller.getGroundType()]}`
+            : TOOL_LABELS[tool],
+        cost: tool === 'remove' ? null : COSTS[tool as keyof typeof COSTS],
+      }))
+    )
+    hud.setActive(this.controller.getTool())
   }
 
   /** Keeps the map's build-zone outline in step with the grid as the zone grows. */
@@ -146,7 +156,17 @@ export class BuildModeManager {
     this.deps.ui.getBuildHud().hide()
   }
 
+  /**
+   * Pick a tool. Picking the Ground tool while it is already in hand steps on to the next
+   * ground type (wetland, forest floor, rock ...), so one slot covers them all.
+   */
   public selectTool(tool: BuildTool): void {
+    if (tool === 'ground' && this.controller.getTool() === 'ground') {
+      const type = this.controller.cycleGroundType()
+      this.refreshHudTools()
+      this.deps.ui.showToast(`🔨 Ground: ${GROUND_LABELS[type]} (pick Ground again to change)`)
+      return
+    }
     this.controller.setTool(tool)
     this.deps.ui.getBuildHud().setActive(this.controller.getTool())
   }
@@ -232,7 +252,8 @@ export class BuildModeManager {
       const cx = (target.cell.x + 0.5) * CELL
       const cz = (target.cell.z + 0.5) * CELL
       const isRoof = target.tool === 'roof'
-      const height = isRoof ? 0.15 : 0.9
+      const isFlat = target.tool === 'pond' || target.tool === 'ground'
+      const height = isRoof ? 0.15 : isFlat ? 0.12 : 0.9
       this.ghost.scale.set(CELL * 0.9, height, CELL * 0.9)
       this.ghost.position.set(cx, heightAt(cx, cz) + (isRoof ? 3.4 : height / 2), cz)
     }

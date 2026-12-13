@@ -20,7 +20,7 @@ and hatch, read the Ranch Book, reload.
 
 ## Still open (candidates for the next pass)
 
-- Nothing in the UI paints ground, adds water, or buys land (GDD §6): coins pile up late.
+- Nothing in the UI buys land (GDD §6): coins pile up late. (Ponds and ground tiles: see below.)
 - Residents cannot be hand-fed or photographed; the trough is the only food path.
 - Real mouse placement needs pointer lock, which the E2E does not simulate; it drives the same
   build controller the mouse uses.
@@ -89,3 +89,13 @@ and hatch, read the Ranch Book, reload.
   return focus, Escape closes the top one, the belt is real buttons with pressed state, toasts and
   the pen inspector are polite live regions. Not yet: full keyboard navigation of the 3D view,
   colour-blind palettes, text-to-speech, remappable keys.
+
+## Ponds and ground tiles
+
+- Until now no tool changed a pen's ground or water, so water creatures could never meet their
+  water need and only terrestrial and aerial creatures could meet their ground need (up to 40% of
+  a pen's quality out of reach).
+- Build mode has **Pond** (15 per click: open ground to shallow pond, shallow to deep) and
+  **Ground** (4 per cell). Picking Ground again while holding it steps through wetland, forest
+  floor, rock, crystal, cloud moss and meadow; laying meadow back is free. Props can't stand on
+  water. Remove takes away props, then the roof, then water one level at a time, then laid ground.

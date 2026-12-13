@@ -1,6 +1,7 @@
 /**
  * ParkView
- * Draws the hub build grid: fences, gates, props, roofs and a tint over every closed pen.
+ * Draws the hub build grid: fences, gates, props, roofs, laid ground, ponds and a tint over
+ * every closed pen.
  *
  * It owns no game state. Whenever the grid is edited it works out which pieces *should*
  * exist, removes the ones that no longer should, and creates the ones that are new, keyed
@@ -9,6 +10,7 @@
 
 import { GAME_CONFIG } from '@core/constants'
 import { type Edge, edgeKey, type PenGrid, type PropKind } from '@systems/park'
+import type { BiomeType } from '@systems/terrain'
 import * as THREE from 'three'
 
 const CELL = GAME_CONFIG.PARK.CELL_SIZE_M
@@ -18,6 +20,20 @@ const TALL_FENCE_H = 3
 const GATE_H = 1.05
 const THICKNESS = 0.14
 const ROOF_Y = 3.4
+/** Heights above the terrain of the flat overlays, so they stack without flickering. */
+const GROUND_Y = 0.02
+const PEN_Y = 0.04
+const WATER_Y = 0.06
+
+/** Colour of each ground type when laid on a cell. */
+const GROUND_COLORS: Record<BiomeType, number> = {
+  meadow: 0x7cb342,
+  forest: 0x3e5f2a,
+  rocky: 0x8a8580,
+  wetland: 0x55603a,
+  crystal_cave: 0x7a5fb0,
+  floating_islands: 0xbfd8e8,
+}
 
 interface Piece {
   signature: string
@@ -53,6 +69,20 @@ export class ParkView {
     shelter: mat(0xb08a5a),
     plant: mat(0x4fa84f),
     roof: mat(0x2c3138, { transparent: true, opacity: 0.55 }),
+    shallow: new THREE.MeshStandardMaterial({
+      color: 0x4fa3c7,
+      roughness: 0.15,
+      metalness: 0.1,
+      transparent: true,
+      opacity: 0.8,
+    }),
+    deep: new THREE.MeshStandardMaterial({
+      color: 0x1d4f7a,
+      roughness: 0.1,
+      metalness: 0.15,
+      transparent: true,
+      opacity: 0.9,
+    }),
     pen: new THREE.MeshBasicMaterial({
       color: 0x6fd36f,
       transparent: true,
@@ -60,6 +90,8 @@ export class ParkView {
       depthWrite: false,
     }),
   }
+
+  private readonly groundMaterials = new Map<BiomeType, THREE.MeshStandardMaterial>()
 
   private readonly geometries = {
     fenceX: new THREE.BoxGeometry(CELL, FENCE_H, THICKNESS),
@@ -81,6 +113,7 @@ export class ParkView {
     plant: new THREE.ConeGeometry(CELL * 0.22, 0.9, 6),
     roof: new THREE.BoxGeometry(CELL, 0.12, CELL),
     penCell: new THREE.PlaneGeometry(CELL * 0.98, CELL * 0.98),
+    tile: new THREE.PlaneGeometry(CELL, CELL),
   }
 
   constructor(scene: THREE.Scene, grid: PenGrid, heightAt: HeightAt) {
@@ -122,6 +155,17 @@ export class ParkView {
     for (let z = b.minZ; z <= b.maxZ; z++) {
       for (let x = b.minX; x <= b.maxX; x++) {
         const cell = { x, z }
+        const ground = this.grid.getGround(cell)
+        if (ground !== this.grid.getDefaultGround()) {
+          wanted.set(`g:${x},${z}`, {
+            signature: ground,
+            make: () => this.makeGround(x, z, ground),
+          })
+        }
+        const water = this.grid.getWater(cell)
+        if (water !== 'none') {
+          wanted.set(`w:${x},${z}`, { signature: water, make: () => this.makeWater(x, z, water) })
+        }
         if (this.grid.hasRoof(cell)) {
           wanted.set(`r:${x},${z}`, { signature: 'roof', make: () => this.makeRoof(x, z) })
         }
@@ -178,8 +222,33 @@ export class ParkView {
     const cz = (z + 0.5) * CELL
     const mesh = new THREE.Mesh(this.geometries.penCell, this.materials.pen)
     mesh.rotation.x = -Math.PI / 2
-    mesh.position.set(cx, this.heightAt(cx, cz) + 0.04, cz)
+    mesh.position.set(cx, this.heightAt(cx, cz) + PEN_Y, cz)
     mesh.renderOrder = 1
+    return mesh
+  }
+
+  private makeGround(x: number, z: number, biome: BiomeType): THREE.Mesh {
+    let material = this.groundMaterials.get(biome)
+    if (!material) {
+      material = mat(GROUND_COLORS[biome] ?? GROUND_COLORS.meadow, { roughness: 0.95 })
+      this.groundMaterials.set(biome, material)
+    }
+    return this.flatTile(x, z, material, GROUND_Y)
+  }
+
+  private makeWater(x: number, z: number, level: 'shallow' | 'deep'): THREE.Mesh {
+    const mesh = this.flatTile(x, z, this.materials[level], WATER_Y)
+    mesh.renderOrder = 2
+    return mesh
+  }
+
+  private flatTile(x: number, z: number, material: THREE.Material, lift: number): THREE.Mesh {
+    const cx = (x + 0.5) * CELL
+    const cz = (z + 0.5) * CELL
+    const mesh = new THREE.Mesh(this.geometries.tile, material)
+    mesh.rotation.x = -Math.PI / 2
+    mesh.position.set(cx, this.heightAt(cx, cz) + lift, cz)
+    mesh.receiveShadow = true
     return mesh
   }
 
@@ -220,5 +289,7 @@ export class ParkView {
     this.pieces.clear()
     for (const g of Object.values(this.geometries)) g.dispose()
     for (const m of Object.values(this.materials)) m.dispose()
+    for (const m of this.groundMaterials.values()) m.dispose()
+    this.groundMaterials.clear()
   }
 }

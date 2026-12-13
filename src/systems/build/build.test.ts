@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { GAME_CONFIG } from '../../core/constants'
+import { generateGenome } from '../creatures/genome'
 import { CurrencyManager } from '../currency'
 import { parkFootprints } from '../layout/park-sites'
 import { WorldLayout } from '../layout/WorldLayout'
-import { type Cell, PenGrid } from '../park'
+import { type Cell, PenGrid, scorePen } from '../park'
 import {
   BUILD_TOOLS,
   BuildController,
@@ -12,7 +13,7 @@ import {
   nearestEdge,
 } from './BuildController'
 
-const { COSTS, REFUND_FRACTION } = GAME_CONFIG.ECONOMY.BUILD
+const { COSTS, REFUND_FRACTION, GROUND_TYPES } = GAME_CONFIG.ECONOMY.BUILD
 const CELL = GAME_CONFIG.PARK.CELL_SIZE_M
 
 type Side = 'n' | 's' | 'w' | 'e' | 'mid'
@@ -394,5 +395,158 @@ describe('BuildController with a site', () => {
     const build = new BuildController(grid, new CurrencyManager(1000), siteFor(makeLayout()))
     build.setTool('remove')
     expect(build.preview(1, 41)?.valid).toBe(true)
+  })
+})
+
+describe('ponds', () => {
+  it('digs a shallow pond, then deepens it, charging each time', () => {
+    const { grid, wallet, place } = setup()
+    const cell = { x: 2, z: 2 }
+    expect(place('pond', cell, 'mid')).toMatchObject({ ok: true, message: 'Built pond' })
+    expect(grid.getWater(cell)).toBe('shallow')
+    expect(place('pond', cell, 'mid')).toMatchObject({ ok: true, message: 'Built deep water' })
+    expect(grid.getWater(cell)).toBe('deep')
+    expect(wallet.getBalance()).toBe(1000 - 2 * COSTS.pond)
+  })
+
+  it('stops at deep water, without charging', () => {
+    const { grid, wallet, place } = setup()
+    const cell = { x: 2, z: 2 }
+    place('pond', cell, 'mid')
+    place('pond', cell, 'mid')
+    const before = wallet.getBalance()
+    expect(place('pond', cell, 'mid')).toMatchObject({ ok: false, message: 'Already deep water' })
+    expect(grid.getWater(cell)).toBe('deep')
+    expect(wallet.getBalance()).toBe(before)
+  })
+
+  it('can be dug anywhere in the zone, but not on a prop or outside', () => {
+    const { build, fenceRect, place } = setup()
+    expect(place('pond', { x: 8, z: 8 }, 'mid').ok).toBe(true)
+    fenceRect(0, 0, 2, 2)
+    place('trough', { x: 1, z: 1 }, 'mid')
+    expect(place('pond', { x: 1, z: 1 }, 'mid')).toMatchObject({
+      ok: false,
+      message: 'Cell is taken',
+    })
+    build.setTool('pond')
+    expect(build.commit(500, 500).message).toBe('Outside the build zone')
+  })
+
+  it('keeps props off water', () => {
+    const { fenceRect, place } = setup()
+    fenceRect(0, 0, 2, 2)
+    place('pond', { x: 1, z: 1 }, 'mid')
+    expect(place('trough', { x: 1, z: 1 }, 'mid')).toMatchObject({
+      ok: false,
+      message: "Can't build on water",
+    })
+  })
+
+  it('is filled in one level at a time by the remove tool, with a part refund', () => {
+    const { grid, wallet, place } = setup()
+    const cell = { x: 4, z: 4 }
+    place('pond', cell, 'mid')
+    place('pond', cell, 'mid')
+    const before = wallet.getBalance()
+    const refund = Math.floor(COSTS.pond * REFUND_FRACTION)
+    expect(place('remove', cell, 'mid')).toMatchObject({ ok: true, message: 'Removed deep water' })
+    expect(grid.getWater(cell)).toBe('shallow')
+    expect(place('remove', cell, 'mid')).toMatchObject({ ok: true, message: 'Removed pond' })
+    expect(grid.getWater(cell)).toBe('none')
+    expect(wallet.getBalance()).toBe(before + 2 * refund)
+  })
+
+  it("meets a water creature's need for water in its pen", () => {
+    const { grid, fenceRect, place } = setup()
+    fenceRect(0, 0, 3, 3) // 16 cells
+    const swimmer = {
+      id: 'fish',
+      genome: { ...generateGenome(7), archetype: 'aquatic' as const, locomotion: 'swim' as const },
+    }
+    const waterScore = () => scorePen(grid.getPens()[0], [swimmer]).occupants[0].requirements.water
+    expect(waterScore().score).toBe(0)
+    // Three deep cells out of sixteen is more than the 15% a swimmer needs.
+    for (const x of [0, 1, 2]) {
+      place('pond', { x, z: 0 }, 'mid')
+      place('pond', { x, z: 0 }, 'mid')
+    }
+    expect(waterScore().score).toBe(1)
+  })
+})
+
+describe('ground', () => {
+  it('lays the chosen ground type for a small cost', () => {
+    const { grid, wallet, build, place } = setup()
+    build.setGroundType('rocky')
+    expect(place('ground', { x: 3, z: 3 }, 'mid')).toMatchObject({
+      ok: true,
+      message: 'Built rock ground',
+    })
+    expect(grid.getGround({ x: 3, z: 3 })).toBe('rocky')
+    expect(wallet.getBalance()).toBe(1000 - COSTS.ground)
+  })
+
+  it('cycles through every ground type and wraps round', () => {
+    const { build } = setup()
+    const types = GROUND_TYPES as readonly string[]
+    expect(build.getGroundType()).toBe(types[0])
+    const seen = types.slice(1).map(() => build.cycleGroundType())
+    expect(seen).toEqual(types.slice(1))
+    expect(build.cycleGroundType()).toBe(types[0])
+    build.setGroundType('lava' as never)
+    expect(build.getGroundType()).toBe(types[0])
+  })
+
+  it('refuses the ground a cell already has, and ground on water', () => {
+    const { build, place } = setup()
+    build.setGroundType('meadow')
+    expect(place('ground', { x: 3, z: 3 }, 'mid').message).toBe('Already meadow')
+    build.setGroundType('wetland')
+    place('pond', { x: 5, z: 5 }, 'mid')
+    expect(place('ground', { x: 5, z: 5 }, 'mid').message).toBe('Fill in the water first')
+  })
+
+  it('swaps laid ground for a part refund, and laying meadow back is free', () => {
+    const { grid, wallet, build, place } = setup()
+    const cell = { x: 3, z: 3 }
+    build.setGroundType('wetland')
+    place('ground', cell, 'mid')
+    build.setGroundType('forest')
+    const before = wallet.getBalance()
+    expect(place('ground', cell, 'mid').ok).toBe(true)
+    expect(grid.getGround(cell)).toBe('forest')
+    const refund = Math.floor(COSTS.ground * REFUND_FRACTION)
+    expect(wallet.getBalance()).toBe(before - COSTS.ground + refund)
+    build.setGroundType('meadow')
+    expect(place('ground', cell, 'mid').ok).toBe(true)
+    expect(grid.getGround(cell)).toBe('meadow')
+    expect(wallet.getBalance()).toBe(before - COSTS.ground + 2 * refund)
+  })
+
+  it('is taken up by the remove tool once the cell has nothing else on it', () => {
+    const { grid, build, place } = setup()
+    const cell = { x: 3, z: 3 }
+    build.setGroundType('crystal_cave')
+    place('ground', cell, 'mid')
+    place('roof', cell, 'mid')
+    expect(place('remove', cell, 'mid').message).toBe('Removed roof')
+    expect(place('remove', cell, 'mid').message).toBe('Removed crystal ground')
+    expect(grid.getGround(cell)).toBe('meadow')
+    expect(place('remove', cell, 'mid').message).toBe('Nothing to remove here')
+  })
+
+  it("meets a creature's preferred ground in its pen", () => {
+    const { grid, build, fenceRect, place } = setup()
+    fenceRect(0, 0, 1, 1) // 4 cells
+    const crystal = {
+      id: 'gem',
+      genome: { ...generateGenome(9), archetype: 'crystalline' as const },
+    }
+    const biome = () => scorePen(grid.getPens()[0], [crystal]).occupants[0].requirements.biome
+    expect(biome().score).toBe(0)
+    build.setGroundType('crystal_cave')
+    for (const x of [0, 1]) for (const z of [0, 1]) place('ground', { x, z }, 'mid')
+    expect(biome().score).toBe(1)
   })
 })
