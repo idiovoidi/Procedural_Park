@@ -137,6 +137,11 @@ and hatch, read the Ranch Book, reload.
   rare or better and pay about 50% more.
 - Contracts already on the board when the tier rises stay as they were until they are replaced.
 
+## Creature variety report
+
+- Nothing changes in game. Run `npm run variety`: it prints the spread of 2,000 wild creatures and
+  of bred lines, matching the "Findings" in `docs/CREATURES.md`.
+
 ## Breeders' assistant in game
 
 - Open the Breeding Den (`Z`) with a den pen chosen. Under the eggs part there is a
