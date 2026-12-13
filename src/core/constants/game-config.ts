@@ -382,7 +382,16 @@ export const GAME_CONFIG = {
         shelter: 20,
         plant: 10,
         roof: 8,
+        /** Digging one level of water: open ground to a shallow pond, shallow to deep. */
+        pond: 15,
+        /** Laying one cell of a different ground type (wetland, forest floor, rock ...). */
+        ground: 4,
       },
+      /**
+       * Ground types the Ground tool lays, in the order repeated clicks on the tool cycle
+       * through. Meadow is the park's own ground, so laying it puts a cell back to normal.
+       */
+      GROUND_TYPES: ['wetland', 'forest', 'rocky', 'crystal_cave', 'floating_islands', 'meadow'],
       /** Share of a piece's cost returned when it is removed. */
       REFUND_FRACTION: 0.5,
       /** How far ahead (metres) the player can aim a placement. */

@@ -177,6 +177,11 @@ export class PenGrid {
     return true
   }
 
+  /** The ground every cell has until something else is laid on it. */
+  public getDefaultGround(): BiomeType {
+    return this.defaultGround
+  }
+
   public getGround(cell: Cell): BiomeType {
     return this.ground.get(cellKey(cell)) ?? this.defaultGround
   }

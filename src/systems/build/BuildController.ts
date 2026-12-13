@@ -18,8 +18,9 @@ import {
   type PropKind,
   worldToCell,
 } from '@systems/park'
+import type { BiomeType } from '@systems/terrain'
 
-const { COSTS, REFUND_FRACTION, EDGE_PICK_FRACTION } = GAME_CONFIG.ECONOMY.BUILD
+const { COSTS, REFUND_FRACTION, EDGE_PICK_FRACTION, GROUND_TYPES } = GAME_CONFIG.ECONOMY.BUILD
 const CELL = GAME_CONFIG.PARK.CELL_SIZE_M
 
 export type BuildTool =
@@ -38,6 +39,8 @@ export type BuildTool =
   | 'shelter'
   | 'plant'
   | 'roof'
+  | 'pond'
+  | 'ground'
   | 'remove'
 
 export const BUILD_TOOLS: readonly BuildTool[] = [
@@ -56,6 +59,8 @@ export const BUILD_TOOLS: readonly BuildTool[] = [
   'shelter',
   'plant',
   'roof',
+  'pond',
+  'ground',
   'remove',
 ]
 
@@ -75,7 +80,21 @@ export const TOOL_LABELS: Record<BuildTool, string> = {
   shelter: 'Shelter',
   plant: 'Plant',
   roof: 'Roof',
+  pond: 'Pond',
+  ground: 'Ground',
   remove: 'Remove',
+}
+
+/** A ground type the Ground tool can lay. */
+export type GroundType = (typeof GROUND_TYPES)[number]
+
+export const GROUND_LABELS: Record<GroundType, string> = {
+  wetland: 'Wetland',
+  forest: 'Forest floor',
+  rocky: 'Rock',
+  crystal_cave: 'Crystal',
+  floating_islands: 'Cloud moss',
+  meadow: 'Meadow',
 }
 
 /** The part of CurrencyManager build mode needs. */
@@ -191,6 +210,7 @@ export class BuildController {
   private readonly wallet: Wallet
   private readonly site: BuildSite | null
   private tool: BuildTool = 'fence'
+  private groundType: GroundType = GROUND_TYPES[0]
 
   constructor(grid: PenGrid, wallet: Wallet, site: BuildSite | null = null) {
     this.grid = grid
@@ -206,6 +226,22 @@ export class BuildController {
     if (BUILD_TOOLS.includes(tool)) this.tool = tool
   }
 
+  /** The ground type the Ground tool lays. */
+  public getGroundType(): GroundType {
+    return this.groundType
+  }
+
+  public setGroundType(type: GroundType): void {
+    if ((GROUND_TYPES as readonly string[]).includes(type)) this.groundType = type
+  }
+
+  /** Step the Ground tool on to the next ground type (wrapping round), and return it. */
+  public cycleGroundType(): GroundType {
+    const i = GROUND_TYPES.indexOf(this.groundType)
+    this.groundType = GROUND_TYPES[(i + 1) % GROUND_TYPES.length]
+    return this.groundType
+  }
+
   /** Describe what the current tool would do at a world position. Changes nothing. */
   public preview(x: number, z: number): BuildTarget | null {
     if (!Number.isFinite(x) || !Number.isFinite(z)) return null
@@ -214,6 +250,8 @@ export class BuildController {
       return this.previewFence(x, z)
     }
     if (this.tool === 'roof') return this.previewRoof(x, z)
+    if (this.tool === 'pond') return this.previewPond(x, z)
+    if (this.tool === 'ground') return this.previewGround(x, z)
     return this.previewProp(x, z)
   }
 
@@ -291,7 +329,71 @@ export class BuildController {
     }
     if (this.grid.getProps(cell).length > 0)
       return { ...base, valid: false, reason: 'Cell is taken' }
+    if (this.grid.getWater(cell) !== 'none') {
+      return { ...base, valid: false, reason: "Can't build on water" }
+    }
     return this.withAffordability({ ...base, valid: true })
+  }
+
+  /** Dig water: open ground becomes a shallow pond, a shallow pond becomes deep water. */
+  private previewPond(x: number, z: number): BuildTarget | null {
+    const cell = worldToCell(x, z)
+    const water = this.grid.getWater(cell)
+    const base = {
+      tool: this.tool,
+      kind: 'cell' as const,
+      cell,
+      action: 'place' as const,
+      cost: COSTS.pond,
+      refund: 0,
+      label: water === 'none' ? 'pond' : 'deep water',
+    }
+    if (!this.grid.inBounds(cell))
+      return { ...base, valid: false, reason: 'Outside the build zone' }
+    const blocked = this.site?.blockReason(cellShape(cell))
+    if (blocked) return { ...base, valid: false, reason: blocked }
+    if (this.grid.getProps(cell).length > 0) {
+      return { ...base, valid: false, reason: 'Cell is taken' }
+    }
+    if (water === 'deep') return { ...base, valid: false, reason: 'Already deep water' }
+    return this.withAffordability({ ...base, valid: true })
+  }
+
+  /** Lay the Ground tool's current ground type on a cell. */
+  private previewGround(x: number, z: number): BuildTarget | null {
+    const cell = worldToCell(x, z)
+    const type = this.groundType
+    const label = `${GROUND_LABELS[type].toLowerCase()} ground`
+    const base = {
+      tool: this.tool,
+      kind: 'cell' as const,
+      cell,
+      action: 'place' as const,
+      cost: COSTS.ground,
+      refund: 0,
+      label,
+    }
+    if (!this.grid.inBounds(cell))
+      return { ...base, valid: false, reason: 'Outside the build zone' }
+    const blocked = this.site?.blockReason(cellShape(cell))
+    if (blocked) return { ...base, valid: false, reason: blocked }
+    if (this.grid.getWater(cell) !== 'none') {
+      return { ...base, valid: false, reason: 'Fill in the water first' }
+    }
+    const current = this.grid.getGround(cell)
+    if (current === type) {
+      return { ...base, valid: false, reason: `Already ${GROUND_LABELS[type].toLowerCase()}` }
+    }
+    // Laid ground that is replaced returns part of its cost, and going back to the park's own
+    // ground is free (it only takes the laid ground up).
+    const laid = current !== this.grid.getDefaultGround()
+    return this.withAffordability({
+      ...base,
+      cost: type === this.grid.getDefaultGround() ? 0 : COSTS.ground,
+      action: laid ? 'replace' : 'place',
+      valid: true,
+      refund: laid ? refundFor(COSTS.ground) : 0,
+    })
   }
 
   private previewRoof(x: number, z: number): BuildTarget | null {
@@ -350,6 +452,27 @@ export class BuildController {
     if (this.grid.hasRoof(cell)) {
       return { ...base, kind: 'cell', valid: true, refund: refundFor(COSTS.roof), label: 'roof' }
     }
+    // Then water, one level at a time, then laid ground.
+    const water = this.grid.getWater(cell)
+    if (water !== 'none') {
+      return {
+        ...base,
+        kind: 'cell',
+        valid: true,
+        refund: refundFor(COSTS.pond),
+        label: water === 'deep' ? 'deep water' : 'pond',
+      }
+    }
+    const ground = this.grid.getGround(cell)
+    if (ground !== this.grid.getDefaultGround()) {
+      return {
+        ...base,
+        kind: 'cell',
+        valid: true,
+        refund: refundFor(COSTS.ground),
+        label: `${GROUND_LABELS[ground as GroundType]?.toLowerCase() ?? ground} ground`,
+      }
+    }
     return {
       ...base,
       kind: 'cell',
@@ -379,8 +502,11 @@ export class BuildController {
         this.grid.removeFence(edge)
       } else {
         const props = this.grid.getProps(cell)
+        const water = this.grid.getWater(cell)
         if (props.length > 0) this.grid.removeProp(cell, props[props.length - 1])
-        else this.grid.setRoof(cell, false)
+        else if (this.grid.hasRoof(cell)) this.grid.setRoof(cell, false)
+        else if (water !== 'none') this.grid.setWater(cell, water === 'deep' ? 'shallow' : 'none')
+        else this.grid.setGround(cell, this.grid.getDefaultGround())
       }
       return
     }
@@ -389,6 +515,10 @@ export class BuildController {
       this.grid.addFence(edge, fenceOptionsFor(tool))
     } else if (tool === 'roof') {
       this.grid.setRoof(cell, true)
+    } else if (tool === 'pond') {
+      this.grid.setWater(cell, this.grid.getWater(cell) === 'none' ? 'shallow' : 'deep')
+    } else if (tool === 'ground') {
+      this.grid.setGround(cell, this.groundType as BiomeType)
     } else {
       const kind = PROP_TOOLS[tool]
       if (kind) this.grid.addProp(cell, kind)
