@@ -242,6 +242,16 @@ export class UIManager {
     this.settings.toggle()
   }
 
+  /** Switch between day and night (N), exactly as the 🌙 button does. */
+  public toggleDayNight(): void {
+    this.settings.toggleDayNight()
+  }
+
+  /** Speed the ride up or slow it down (+/-). Returns the new speed's label. */
+  public stepRideSpeed(direction: 1 | -1): string {
+    return this.settings.stepRideSpeed(direction)
+  }
+
   // Shortcuts methods
   public toggleShortcuts() {
     this.shortcuts.toggle()
