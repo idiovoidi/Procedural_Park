@@ -1,4 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
+import type { Genome } from '../../src/systems/creatures/genome'
+import { getCreatureEconomyProfile } from '../../src/systems/economy'
 
 /**
  * End-to-end test of the M1 vertical slice, in the real game in a real browser:
@@ -72,8 +74,12 @@ test('slice: build, house, earn, breed, read, reload', async ({ page }) => {
   expect(penId).toBeTruthy()
 
   // --- House two adults of one species and feed the trough --------------------------------------
+  // The pen's food comes from the source in Node, so the test works against the built site too.
+  const genome: Genome = await page.evaluate(() => sys().creatures.getAllCreatures()[0].genome)
+  const food = getCreatureEconomyProfile(genome).diet[0].foodId
+
   const ids = await page.evaluate(
-    async ({ penId }) => {
+    async ({ penId, food }) => {
       const s = sys()
       const genome = s.creatures.getAllCreatures()[0].genome
       const stats = { fullness: 100, happiness: 100, trust: 100 }
@@ -81,12 +87,10 @@ test('slice: build, house, earn, breed, read, reload', async ({ page }) => {
       const b = s.roster.add(genome, { name: 'Birch', stats })
       s.roster.assignToPen(a.id, penId)
       s.roster.assignToPen(b.id, penId)
-      const eco = await import('/Procedural_Park/src/systems/economy/index.ts')
-      const food = eco.getCreatureEconomyProfile(genome).diet[0].foodId
       s.care.addFood(penId, food, 999)
       return { a: a.id, b: b.id }
     },
-    { penId }
+    { penId, food }
   )
 
   // --- Let the economy run an hour; resources pile up -------------------------------------------
@@ -110,12 +114,10 @@ test('slice: build, house, earn, breed, read, reload', async ({ page }) => {
 
   // --- Breed and hatch ----------------------------------------------------------------------------
   const hatched = await page.evaluate(
-    async ({ penId, a, b }) => {
+    async ({ penId, a, b, food }) => {
       const s = sys()
       s.currency.addMoney(500, 'test')
       // The trough ran dry over the hour: refill it and let them eat, as a player would.
-      const eco = await import('/Procedural_Park/src/systems/economy/index.ts')
-      const food = eco.getCreatureEconomyProfile(s.roster.get(a).genome).diet[0].foodId
       s.care.addFood(penId, food, 999)
       s.simClock.fastForward(120)
       const started = s.breeding.start(penId, a, b)
@@ -123,7 +125,7 @@ test('slice: build, house, earn, breed, read, reload', async ({ page }) => {
       s.simClock.fastForward(400)
       return { count: s.roster.count(), gen: Math.max(...s.roster.list().map((c: { generation: number }) => c.generation)) }
     },
-    { penId, a: ids.a, b: ids.b }
+    { penId, a: ids.a, b: ids.b, food }
   )
   expect(hatched).toEqual({ count: 3, gen: 1 })
 

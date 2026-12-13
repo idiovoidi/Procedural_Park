@@ -15,6 +15,7 @@ import type { CurrencyManager } from '@systems/currency'
 import { buildZoneFootprint } from '@systems/layout/park-sites'
 import type { WorldLayout } from '@systems/layout/WorldLayout'
 import type { PenGrid } from '@systems/park'
+import type { ResourceInventory } from '@systems/production'
 import type { UIManager } from '@ui/managers'
 import * as THREE from 'three'
 
@@ -32,6 +33,8 @@ interface Dependencies {
   camera: CameraController
   park: PenGrid
   currency: CurrencyManager
+  /** Carried resources; some pieces cost materials from it as well as coins. */
+  resources: ResourceInventory
   ui: UIManager
   heightAt: (x: number, z: number) => number
   /** Everything on the ground; build placements must stay clear of it. */
@@ -58,10 +61,15 @@ export class BuildModeManager {
 
   constructor(deps: Dependencies) {
     this.deps = deps
-    this.controller = new BuildController(deps.park, deps.currency, {
-      // The build zone itself is where building is allowed; everything else is an obstacle.
-      blockReason: (shape) => deps.layout.blockReason(shape, 0, [BUILD_ZONE_ID]),
-    })
+    this.controller = new BuildController(
+      deps.park,
+      deps.currency,
+      {
+        // The build zone itself is where building is allowed; everything else is an obstacle.
+        blockReason: (shape) => deps.layout.blockReason(shape, 0, [BUILD_ZONE_ID]),
+      },
+      deps.resources
+    )
     this.syncBuildZone()
     deps.park.onEdit(() => this.syncBuildZone())
     this.view = new ParkView(deps.scene, deps.park, deps.heightAt)

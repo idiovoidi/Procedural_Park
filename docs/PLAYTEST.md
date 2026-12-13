@@ -100,6 +100,16 @@ and hatch, read the Ranch Book, reload.
   floor, rock, crystal, cloud moss and meadow; laying meadow back is free. Props can't stand on
   water. Remove takes away props, then the roof, then water one level at a time, then laid ground.
 
+## Temperament bonus
+
+- Output now depends on how a pen suits a creature's temperament (GDD 7.5): playful creatures
+  make 10% more with a toy, curious ones 10% more with two different kinds of toy, shelter or
+  plant, territorial ones 10% more alone in their pen, and shy ones 10% less with no shelter.
+  Aggressive creatures don't mind. Values are `ECONOMY.TEMPERAMENT_OUTPUT` in `game-config.ts`.
+- The pen inspector (look into a pen) shows a grey line under each resident with the bonus it
+  earns or what the pen is missing, for example "playful: a toy adds 10% output".
+- To try it: build a toy (`J`) in a pen with a playful resident and watch its line change.
+
 ## Park tiers
 
 - The coin pill (top right) now shows the park tier: Settler at the start. Hover it to see what
@@ -109,6 +119,15 @@ and hatch, read the Ranch Book, reload.
 - Nothing is locked by tier yet.
 - The Ranch Book (`K`) has a **Park** tab: the tier and a bar for each thing the next tier
   needs. Clicking the tier by the coins (with the mouse free) opens it.
+
+## Building materials
+
+- In build mode, hold a roof or a shelter with no fibre: the ghost turns red and says
+  "Needs 2 fibre" (roof) or "Needs 3 fibre" (shelter). Toys need 2 down, crystal ground 2 shards.
+- Collect some output (Q), then build one: the coins and the materials both go down.
+- Remove it: half the coins and half the materials (rounded down) come back.
+- A new park with no resources can still fence a pen, add a trough, bin, plant and pond.
+- Pieces built before this change also return materials when removed (at most a few units).
 
 ## Land price on the build bar
 
