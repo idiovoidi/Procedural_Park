@@ -274,6 +274,7 @@ export class SystemsCoordinator {
       camera: cameraController,
       park,
       currency: currencyManager,
+      resources,
       ui: uiManager,
       heightAt: (x, z) => sceneManager.terrainSystem.getFloorHeightAt(x, z),
       layout: sceneManager.layout,
