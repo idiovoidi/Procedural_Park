@@ -16,13 +16,25 @@ npx tsc --noEmit && npm run check && npm test && npm run build
 
 ## Now
 
-- [ ] **Steady the balance guard rails.** `src/systems/balance/balance.test.ts` runs one bot game
-  and checks the result. That one run flips between two very different outcomes after small
-  tuning changes, which is what blocked the temperament bonus below. Make the guard rails judge
-  a few seeded runs (for example the median of 5 seeds) instead of one, keep `is deterministic`,
-  and record in `docs/BALANCE.md` how the bands were chosen. No gameplay change.
-  Verify: all balance tests pass on `main` as-is, and still pass when an output value in
-  `game-config.ts` is nudged by 5% either way.
+- [x] **Balance 1: measure across seeds.** `runSim` takes a seed, and `seeds.test.ts`
+  (opt-in) prints the guard-rail measures for 12 seeds. Findings in `docs/BALANCE.md`,
+  "Seed spread": the guard rails pass only because the default seed is a lucky one.
+
+- [ ] **Balance 2: find why some seeds go broke.** On 6 of 12 seeds, holding back sales (`drip`)
+  leaves the bot spending more on food than it earns, and on 3 breeding is not worth it. Find the
+  cause first (founder archetype mix flooding one resource is a guess, see `docs/BALANCE.md`), then
+  make the smallest tuning change that fixes it, with values in `game-config.ts`.
+  Needs: Balance 1.
+  Verify: `BALANCE_SEEDS=1 npx vitest run src/systems/balance/seeds.test.ts` shows drip growth
+  above 1.05 and breeding/hands-off above 1.05 on at least 10 of 12 seeds; `balance.test.ts`
+  passes unchanged.
+
+- [ ] **Balance 3: judge the guard rails across seeds.** Change `balance.test.ts` so each guard
+  rail checks several seeds (for example the median of 5, plus no seed going broke) instead of
+  one, keep `is deterministic`, and record the bands in `docs/BALANCE.md`.
+  Needs: Balance 2.
+  Verify: all balance tests pass, and still pass when an output value in `game-config.ts` is
+  nudged by 5% either way.
 
 - [ ] **Temperament output bonus (GDD).** Work is on branch `feat/temperament-output`
   (config `ECONOMY.TEMPERAMENT_OUTPUT`, `temperamentMultiplier` in
@@ -30,7 +42,7 @@ npx tsc --noEmit && npm run check && npm test && npm run build
   Playful creatures make more with a toy in the pen, curious ones with two or more kinds of
   neighbour, shy ones make less with no shelter, territorial ones more when alone. Rebase it,
   finish it once the guard rails are steady, and show the reason in the creature inspector.
-  Needs: Steady the balance guard rails.
+  Needs: Balance 3.
   Verify: unit tests for each temperament in `production.test.ts`; balance tests pass.
 
 ## Approved big features (Mitchell, 2026-12-13)
