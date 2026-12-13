@@ -1,30 +1,10 @@
 import * as THREE from 'three'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { stubCanvasDocument } from '../../test-utils/stub-canvas'
 import { spawnCreatureAt } from './builder'
 import { generateGenome } from './genome/genome'
 
-// Pattern textures draw to a canvas; a no-op context is enough to build meshes in Node.
-beforeAll(() => {
-  const context = new Proxy(
-    {},
-    {
-      get: (_target, property) => {
-        if (property === 'createLinearGradient' || property === 'createRadialGradient') {
-          return () => ({ addColorStop: () => {} })
-        }
-        if (property === 'getImageData' || property === 'createImageData') {
-          return () => ({ data: new Uint8ClampedArray(512 * 512 * 4) })
-        }
-        return () => {}
-      },
-      set: () => true,
-    }
-  )
-  Object.defineProperty(globalThis, 'document', {
-    value: { createElement: () => ({ width: 0, height: 0, getContext: () => context }) },
-    configurable: true,
-  })
-})
+beforeAll(stubCanvasDocument)
 
 const SEEDS = Array.from({ length: 60 }, (_, i) => i)
 
