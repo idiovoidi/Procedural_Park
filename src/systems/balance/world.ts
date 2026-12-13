@@ -112,7 +112,7 @@ export function createBalanceWorld(seed: number = GAME_CONFIG.WORLD_SEED): Balan
   const breeding = new BreedingSystem(roster, grid, currency, seed)
   const codex = new Codex()
   const food = new FoodManager()
-  const build = new BuildController(grid, currency)
+  const build = new BuildController(grid, currency, null, resources)
 
   roster.onChange((c) => {
     if (c.reason === 'added') codex.recordOwned(c.creature)

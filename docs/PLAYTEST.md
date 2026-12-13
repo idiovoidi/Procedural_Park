@@ -107,3 +107,12 @@ and hatch, read the Ranch Book, reload.
 - Reaching a tier shows a toast. Selling creatures or pulling down pens never drops the tier.
 - Load an older save: it gets the tier its park has earned, with no toast.
 - Nothing is locked by tier yet.
+
+## Building materials
+
+- In build mode, hold a roof or a shelter with no fibre: the ghost turns red and says
+  "Needs 2 fibre" (roof) or "Needs 3 fibre" (shelter). Toys need 2 down, crystal ground 2 shards.
+- Collect some output (Q), then build one: the coins and the materials both go down.
+- Remove it: half the coins and half the materials (rounded down) come back.
+- A new park with no resources can still fence a pen, add a trough, bin, plant and pond.
+- Pieces built before this change also return materials when removed (at most a few units).
