@@ -21,7 +21,7 @@ and hatch, read the Ranch Book, reload.
 ## Still open (candidates for the next pass)
 
 - Nothing in the UI buys land (GDD §6): coins pile up late. (Ponds and ground tiles: see below.)
-- Residents cannot be hand-fed or photographed; the trough is the only food path.
+- Residents cannot be photographed yet (hand-feeding them works, see "Hand-feeding residents").
 - Real mouse placement needs pointer lock, which the E2E does not simulate; it drives the same
   build controller the mouse uses.
 - Breeding only pays with rarer lines or trait contracts (see BALANCE.md).
@@ -141,6 +141,14 @@ and hatch, read the Ranch Book, reload.
 
 - Nothing changes in game. Run `npm run variety`: it prints the spread of 2,000 wild creatures and
   of bred lines, matching the "Findings" in `docs/CREATURES.md`.
+
+## Hand-feeding residents
+
+- Pick a food (B), stand next to one of your own creatures in a pen and press `F`: a toast says
+  how it liked the food, one item is used, and the creature fills up and cheers up like a trough
+  meal of that food. No coins are paid for it.
+- Press `F` again at once: it asks you to wait a few seconds. A full creature "isn't hungry".
+- With a wild creature nearer than any resident, `F` feeds the wild one as before.
 
 ## Bred lines keep their looks
 
