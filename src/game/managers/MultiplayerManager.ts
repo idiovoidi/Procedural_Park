@@ -138,8 +138,8 @@ export class MultiplayerManager {
   }
 
   /** Send a social-channel text frame to the friend. */
-  public sendSocial(text: string): void {
-    this.multiplayer.sendSocial(text)
+  public sendSocial(text: string): boolean {
+    return this.multiplayer.sendSocial(text)
   }
 
   /** Receive the friend's social-channel text frames. */

@@ -208,13 +208,17 @@ export class WebRTCMultiplayer {
     }
   }
 
-  /** Send a text message through the social channel (the caller chunks big payloads). */
-  public sendSocial(text: string): void {
-    if (!this.isConnected()) return
+  /**
+   * Send a text message through the social channel (the caller chunks big payloads).
+   * Returns false if it could not be sent, e.g. because the link has just dropped.
+   */
+  public sendSocial(text: string): boolean {
+    if (!this.isConnected()) return false
     try {
-      this.peer.send(this.stateSync.serializeSocial(text))
+      return this.peer.send(this.stateSync.serializeSocial(text))
     } catch (error) {
       console.error('Failed to send social message:', error)
+      return false
     }
   }
 
