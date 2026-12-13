@@ -8,6 +8,10 @@ When an item lands, tick it (`- [x]`) in the same PR and add the PR number, e.g.
 If an item turns out bigger than one PR, split it here into smaller items instead of building it
 all at once. If you find new work, add it as a new item in the right place with a "Verify" line.
 
+**What is left, in order:** Building materials 2, Park tiers 3, Photograph residents, Smaller
+first download 2. Fussy eaters and Bot stocks are parked (see their notes); everything under
+"Owner's call" waits for Mitchell.
+
 How every item is verified, on top of its own "Verify" line:
 
 ```bash
@@ -37,31 +41,32 @@ npx tsc --noEmit && npm run check && npm test && npm run build
 
 Mitchell asked to keep refining how creatures are generated. Findings and the measures are in
 `docs/CREATURES.md`; `npm run variety` prints them. Each fix adds a guard rail to
-`variety.test.ts` for what it improves.
+`variety.test.ts` for what it improves. The six fixes below were built as #37 to #42 and merged
+together as #42.
 
 - [x] **Creature variety report.** (#36) `measureWildVariety` and `measureBreedingDrift` in
   `src/systems/creatures/genome/variety.ts`, `npm run variety`, guard rails for what is healthy.
 
-- [x] **Bred lines keep their looks.** (#37) A child's genes and colours come mostly from one parent
+- [x] **Bred lines keep their looks.** (#42) A child's genes and colours come mostly from one parent
   or the other (with a little blending and noise) instead of always the average, so breeding
   does not pull every line toward one shape and one colour.
   Verify: after 8 generations, gene spread kept at least 60% and colour spread kept at least 50%
   (new rails in `variety.test.ts`); breeding and balance tests pass.
 
-- [x] **Patterns that show.** (#38) Pick the pattern colour's lightness and saturation from the body
+- [x] **Patterns that show.** (#42) Pick the pattern colour's lightness and saturation from the body
   colour (darker on light bodies, lighter on dark ones) instead of a fixed 0.7 and 0.4.
   Verify: median pattern contrast at least 2 and faint patterns under 15% (new rails).
 
-- [x] **Fewer shared species names.** (#39) More name syllables and nouns per archetype and plan,
+- [x] **Fewer shared species names.** (#42) More name syllables and nouns per archetype and plan,
   so two species rarely share a name. A saved codex takes the new names when it loads.
   Verify: under 5% of species share a name (new rail); codex tests pass.
 
-- [x] **Patterns for every archetype.** (#40) Give aquatic, aerial, ethereal and crystalline creatures
+- [x] **Patterns for every archetype.** (#42) Give aquatic, aerial, ethereal and crystalline creatures
   at least four patterns each (for example aquatic stripes and patches, crystalline facets as
   patches), so solid and gradient together drop below half.
   Verify: solid plus gradient under 50% (new rail); every archetype shows at least 4 patterns.
 
-- [x] **Individuals look different.** (#41) Widen how far the shape genes stretch the body, limbs,
+- [x] **Individuals look different.** (#42) Widen how far the shape genes stretch the body, limbs,
   tail and wings, so two creatures of one species can be told apart, while staying inside the
   body plan's look.
   Verify: export the stretch ranges and add a measure; the middle 80% of a species differs by
@@ -144,9 +149,9 @@ Mitchell approved park tiers, building materials and a breeders' assistant. Item
   Verify: unit test that the outline follows `PenGrid` bounds after `expandBounds`; in game,
   press `J` and see the outline.
 
-- [x] **Hand-feed residents.** (#29) No coins for it, and a full creature isn't fed. `F` only feeds wild creatures; residents eat only from the trough
-  (`docs/PLAYTEST.md`, "Still open"). Let `F` near a resident feed it from the food inventory,
-  meeting its food need and nudging happiness, using the same food items and prices.
+- [x] **Hand-feed residents.** (#29) `F` near one of your own creatures feeds it from the food
+  inventory: it fills up and cheers up like a trough meal of that food. No coins for it, and a
+  full creature isn't fed.
   Verify: unit test that hand-feeding a resident uses one food item and raises its need score;
   in game, stand by a pen resident with food and press `F`.
 
@@ -223,10 +228,6 @@ Mitchell approved park tiers, building materials and a breeders' assistant. Item
   logger that only prints debug lines in development builds.
   Verify: `grep -rn "console.log" src --include=*.ts | grep -v test` lists none outside the logger.
 
-- [ ] **Smaller first download.** The build warns that the main chunk is about 640 kB. Split
-  rarely used screens (gallery, creature card export, debug panels) into dynamic imports.
-  Verify: `npm run build` shows a smaller main chunk and no new warnings; the game still starts.
-
 - [x] **Harder contracts later on.** (#34) Contract asks stay the same as the park grows. Scale the
   rarity, count or trait asked for with the number of maps unlocked or the park's net worth,
   with values in `game-config.ts`.
@@ -245,3 +246,5 @@ These change the shape of the game or need an outside service, so they wait for 
 - [x] Ponds and ground tiles in build mode (#13)
 - [x] Buy land to grow the build zone (#14)
 - [x] This roadmap and `docs/AUTODEV.md` (#15)
+- [x] Docs refresh: README, CLAUDE.md, keyboard help, docs index, code goals, food system and
+  AUTODEV brought up to date with the game (#45, #47 to #50)

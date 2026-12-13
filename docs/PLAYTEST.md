@@ -1,4 +1,4 @@
-# Playtest notes (M1 slice)
+# Playtest notes
 
 New notes go in their own file under `docs/playtest/` (one per change, named after it), so
 changes made side by side don't clash in this file. This file keeps the older notes.
@@ -23,8 +23,7 @@ and hatch, read the Ranch Book, reload.
 
 ## Still open (candidates for the next pass)
 
-- Nothing in the UI buys land (GDD §6): coins pile up late. (Ponds and ground tiles: see below.)
-- Residents cannot be photographed yet (hand-feeding them works, see "Hand-feeding residents").
+- Residents cannot be photographed yet (roadmap item "Photograph residents").
 - Real mouse placement needs pointer lock, which the E2E does not simulate; it drives the same
   build controller the mouse uses.
 - Breeding only pays with rarer lines or trait contracts (see BALANCE.md).
