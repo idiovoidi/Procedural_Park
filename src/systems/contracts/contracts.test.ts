@@ -56,6 +56,74 @@ describe('contract generation', () => {
   })
 })
 
+describe('harder contracts as the park grows', () => {
+  const T = C.BY_TIER
+  const at = (level: number, n: number, slot = 0) => generateContract(7, n, slot, 0, level)
+  const tierAsk = (c: Contract) =>
+    c.requirements.find((r) => r.kind === 'tier')?.value as number | undefined
+
+  it('leaves Settler, Keeper and Curator contracts as they were', () => {
+    for (let n = 1; n <= 20; n++) {
+      expect(at(0, n)).toEqual(generateContract(7, n, 0, 0))
+      expect(at(1, n)).toEqual(at(0, n))
+      expect(at(2, n)).toEqual(at(0, n))
+    }
+  })
+
+  it('asks for a rarer creature and more traits at Director and Legend, and pays more', () => {
+    for (const level of [3, 4]) {
+      const minTier = level === 3 ? 1 : 2 // uncommon, then rare
+      for (let n = 1; n <= 20; n++) {
+        for (let slot = 0; slot < C.BOARD_SLOTS; slot++) {
+          const easy = at(0, n, slot)
+          const hard = at(level, n, slot)
+          expect(tierAsk(hard)).toBeGreaterThanOrEqual(minTier)
+          expect(hard.requirements.length).toBeGreaterThanOrEqual(easy.requirements.length)
+          expect(hard.requirements.length).toBeLessThanOrEqual(
+            easy.requirements.length + T.EXTRA_REQUIREMENTS[level]
+          )
+          expect(hard.reward).toBeGreaterThan(easy.reward * T.REWARD_MULTIPLIER[level] * 0.999)
+        }
+      }
+    }
+  })
+
+  it('adds the extra trait when the template has one to ask for', () => {
+    const counts = Array.from({ length: 40 }, (_, i) => at(3, i + 1).requirements.length)
+    expect(counts.some((n) => n === C.REQUIREMENTS_BY_SLOT[0] + T.EXTRA_REQUIREMENTS[3])).toBe(true)
+  })
+
+  it('treats tiers past the list as the last, and bad levels as Settler', () => {
+    expect(at(9, 5)).toEqual(at(4, 5))
+    expect(at(-2, 5)).toEqual(at(0, 5))
+    expect(at(Number.NaN, 5)).toEqual(at(0, 5))
+  })
+
+  it('is still satisfiable at the top tier', () => {
+    const c = at(4, 3)
+    expect(matchesContract(c, { genome: matchFor(c, 0), ageStage: 'adult' })).toBe(true)
+  })
+
+  it('posts new contracts for the level the board is set to, leaving posted ones alone', () => {
+    const { board } = setup()
+    const before = board.getContracts().map((c) => c.id)
+    board.setLevel(4)
+    expect(board.getLevel()).toBe(4)
+    board.tick(1)
+    expect(board.getContracts().map((c) => c.id)).toEqual(before)
+    board.tick(C.DURATION_TICKS)
+    board.tick(C.DURATION_TICKS + C.REPLACE_DELAY_TICKS)
+    const fresh = board.getContracts()
+    expect(fresh).toHaveLength(C.BOARD_SLOTS)
+    for (const c of fresh) {
+      expect(before).not.toContain(c.id)
+      expect(tierAsk(c)).toBeGreaterThanOrEqual(2)
+    }
+    board.setLevel(Number.NaN)
+    expect(board.getLevel()).toBe(0)
+  })
+})
+
 describe('contract board', () => {
   it('fills every slot on the first tick', () => {
     const { board } = setup()
