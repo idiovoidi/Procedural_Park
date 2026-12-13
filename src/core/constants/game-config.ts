@@ -237,6 +237,17 @@ export const GAME_CONFIG = {
       WAGE_PER_CYCLE: 3,
       /** Happiness a keeper's attention adds to each creature of the pen every cycle. */
       ATTENTION_HAPPINESS: 2,
+      /**
+       * Breeders' assistant (GDD 8, tier 5): hired for a pen with a breeding den. Every feeding
+       * cycle they are paid, then, if a den is free, breed the pair of residents whose sample
+       * offspring come closest to the player's target. Unpaid, they simply wait.
+       */
+      ASSISTANT: {
+        HIRE_COST: 400,
+        WAGE_PER_CYCLE: 5,
+        /** Sample children per pair used to judge how close a pair gets to the target. */
+        SAMPLES: 24,
+      },
     },
 
     /**

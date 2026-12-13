@@ -1,8 +1,16 @@
 /**
  * Staff
- * Barrel export for keepers
+ * Barrel export for keepers and the breeders' assistant
  */
 
+export {
+  type AssistantDen,
+  type AssistantDeps,
+  type AssistantSnapshot,
+  BreedersAssistant,
+  type PairScore,
+  scorePair,
+} from './BreedersAssistant'
 export {
   type HireResult,
   type StaffDeps,
