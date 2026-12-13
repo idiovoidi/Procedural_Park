@@ -367,6 +367,8 @@ export const GAME_CONFIG = {
     /** Build mode: what each piece costs, and how aiming works. */
     BUILD: {
       COSTS: {
+        /** Price of the first strip of land; later strips cost more (see LAND). */
+        land: 150,
         fence: 3,
         tallFence: 6,
         gate: 10,
@@ -398,6 +400,13 @@ export const GAME_CONFIG = {
       MAX_REACH_M: 14,
       /** Aiming closer than this fraction of a cell to an edge selects that edge for removal. */
       EDGE_PICK_FRACTION: 0.3,
+      /**
+       * Buying land (GDD 5.1, decision Q3). Each purchase pushes one side of the build zone out
+       * by `STRIP_CELLS`. The n-th strip (counting from 0) costs `COSTS.land` x `PRICE_GROWTH`^n,
+       * so land stays a coin sink for the whole game. The zone can't grow past the park's
+       * buildings, plaza or railway, or more than `MAX_EXTENT_CELLS` from the centre.
+       */
+      LAND: { STRIP_CELLS: 2, PRICE_GROWTH: 1.3, MAX_EXTENT_CELLS: 24, AIM_REACH_CELLS: 4 },
     },
 
     /** Collector bins: how much output a pen can store before the rest is wasted. */

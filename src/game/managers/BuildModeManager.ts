@@ -171,6 +171,20 @@ export class BuildModeManager {
     this.deps.ui.getBuildHud().setActive(this.controller.getTool())
   }
 
+  /** Shows the strip of land a purchase would add as a flat slab. Returns false for other tools. */
+  private drawLandGhost(target: BuildTarget): boolean {
+    if (!target.land) return false
+    const { strip } = target.land
+    const w = (strip.maxX - strip.minX + 1) * CELL
+    const d = (strip.maxZ - strip.minZ + 1) * CELL
+    const cx = strip.minX * CELL + w / 2
+    const cz = strip.minZ * CELL + d / 2
+    this.ghost.scale.set(w, 0.2, d)
+    this.ghost.position.set(cx, this.deps.heightAt(cx, cz) + 0.1, cz)
+    this.ghost.visible = true
+    return true
+  }
+
   /** The world point the crosshair is aimed at on the ground, or null. */
   public getAimPoint(): { x: number; z: number } | null {
     const { camera } = this.deps
@@ -239,6 +253,7 @@ export class BuildModeManager {
         ? GHOST_COLORS.remove
         : GHOST_COLORS.place
     ;(this.ghost.material as THREE.MeshBasicMaterial).color.setHex(color)
+    if (this.drawLandGhost(target)) return
 
     if (target.kind === 'edge' && target.edge) {
       const e = target.edge
