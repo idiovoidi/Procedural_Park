@@ -3,6 +3,7 @@
  * Manages food inventory and feeding interactions
  */
 
+import { GAME_CONFIG } from '@core/constants'
 import type { CreatureInstance } from '@systems/creatures'
 import type * as THREE from 'three'
 import { DEFAULT_FOOD_INVENTORY, FOOD_ITEMS } from './food-data'
@@ -110,7 +111,7 @@ export class FoodManager {
 
     // Check distance to creature
     const distance = camera.position.distanceTo(creature.group.position)
-    if (distance > 15) return null
+    if (distance > GAME_CONFIG.FEED_CREATURE_RANGE_M) return null
 
     // Calculate effectiveness based on creature archetype
     const archetype = creature.anatomy.archetype

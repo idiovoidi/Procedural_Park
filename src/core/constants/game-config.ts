@@ -75,6 +75,9 @@ export const GAME_CONFIG = {
   STORE_PROXIMITY_M: 10,
   FEED_CREATURE_RANGE_M: 15,
 
+  /** Longest frame step (seconds) fed to physics and animation, so a stalled tab doesn't jump. */
+  MAX_FRAME_DT_S: 0.1,
+
   // Camera and movement
   CAMERA_SPEED_DEFAULT: 0.025,
   CAMERA_SPEED_VERY_SLOW: 0.015,

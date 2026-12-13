@@ -5,33 +5,23 @@ Fixed points from the older list are at the bottom, so nobody chases them again.
 
 ## Still true
 
-1. **Feeding range written twice.** `src/systems/food/FoodManager.ts:113` checks `distance > 15`
-   while `src/game/managers/FoodSystemManager.ts:115` uses `GAME_CONFIG.FEED_CREATURE_RANGE_M`
-   (also 15, `src/core/constants/game-config.ts:76`). Changing the config would leave the
-   inner check behind. Fix: use the config value in `FoodManager`.
-
-2. **Frame-time cap is an inline number.** `src/game/GameLoop.ts:60` caps `dt` at `0.1` s.
-   It is commented, but it belongs in `GAME_CONFIG` beside the other timing values.
-
-3. **Shader teardown nulls fields through a cast.** `src/rendering/shaders/ShaderManager.ts:484`
-   and `:492-493` set `composer`, `renderPass` and `inscryptionPass` to
-   `undefined as unknown as ...`. The types still say they are always set, so later code is not
-   made to check. Fix: make the fields optional and check before use.
-
-4. **CreatureManager takes eight constructor arguments.** `src/game/managers/CreatureManager.ts:39`
+1. **CreatureManager takes eight constructor arguments.** `src/game/managers/CreatureManager.ts:39`
    needs the scene, curve, audio, camera, UI, state manager and park structures. It works, but it
    is the hardest manager to test alone (`CreatureManager.test.ts` builds most of them). A small
    deps interface, as `StaffSystem` and `BuildController` use, would help.
 
-5. **Large files.** The biggest are `src/ui/managers/UIManager.ts` (737 lines),
+2. **Large files.** The biggest are `src/ui/managers/UIManager.ts` (737 lines),
    `src/systems/terrain/terrain-props.ts` (662), `src/systems/park/PenGrid.ts` (644),
    `src/rendering/shaders/ShaderDebugUI.ts` (631) and `src/game/Game.ts` (567). None is urgent;
    split them when a change needs to touch most of one.
 
-6. **One TODO left.** `src/game/GameLoop.ts:154`, the mini-map player dot. PR #32 does it.
+3. **One TODO left.** `src/game/GameLoop.ts:154`, the mini-map player dot. PR #32 does it.
 
 ## Fixed since the old list
 
+- The feeding range is `GAME_CONFIG.FEED_CREATURE_RANGE_M` in `FoodManager` too, the frame-time
+  cap is `GAME_CONFIG.MAX_FRAME_DT_S`, and `ShaderManager`'s composer and passes are optional
+  fields that are checked before use, with no `undefined as unknown as` casts (#44).
 - `Game.ts` is 567 lines (was 918). Save/load, food, photos, building and the rest live in
   `src/game/managers/` (`SaveLoadManager`, `FoodSystemManager`, `PhotoManager` and others).
 - No `console.log` left in production code; `src/core/utils/logger.ts` has levels and is quiet

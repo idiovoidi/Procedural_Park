@@ -194,7 +194,7 @@ Mitchell approved park tiers, building materials and a breeders' assistant. Item
   code, delete what is done, and keep what is still true with a file and line.
   Verify: every remaining point names a file that exists.
 
-- [ ] **Small code tidy-ups.** Points 1 to 3 of `docs/outstanding_issues.md`: use
+- [x] **Small code tidy-ups.** (#44) Points 1 to 3 of `docs/outstanding_issues.md`: use
   `FEED_CREATURE_RANGE_M` in `FoodManager`, move the frame-time cap into `GAME_CONFIG`, and make
   the shader manager's torn-down fields optional instead of casting `undefined`.
   Verify: lint, typecheck and unit tests pass; the shader fallback still shows when shaders fail.
