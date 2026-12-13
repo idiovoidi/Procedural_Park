@@ -408,7 +408,21 @@ export const GAME_CONFIG = {
        * through. Meadow is the park's own ground, so laying it puts a cell back to normal.
        */
       GROUND_TYPES: ['wetland', 'forest', 'rocky', 'crystal_cave', 'floating_islands', 'meadow'],
-      /** Share of a piece's cost returned when it is removed. */
+      /**
+       * Resources some pieces cost as well as coins (GDD 7.4, decision Q2), so creature output
+       * has a use besides selling. Fences, gates, troughs, the machines, plants, ponds and land
+       * stay coin-only, so a new park can never get stuck for lack of output.
+       */
+      MATERIALS: {
+        roof: { fibre: 2 },
+        shelter: { fibre: 3 },
+        toy: { down: 2 },
+      },
+      /** Resources for laying one cell of ground, by ground type (the rest are coin-only). */
+      GROUND_MATERIALS: {
+        crystal_cave: { shards: 2 },
+      },
+      /** Share of a piece's cost (coins and materials) returned when it is removed. */
       REFUND_FRACTION: 0.5,
       /** How far ahead (metres) the player can aim a placement. */
       MAX_REACH_M: 14,
