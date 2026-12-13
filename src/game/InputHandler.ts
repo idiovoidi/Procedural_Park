@@ -17,7 +17,10 @@ export interface InputHandlerCallbacks {
   onTogglePause: () => void
   onToggleRecording: () => void
   onToggleShader: () => void
-  onToggleCreatureInfo: () => void
+  onAdjustShaderThreshold: (direction: 1 | -1) => void
+  onAdjustShaderIntensity: (direction: 1 | -1) => void
+  onRideSpeed: (direction: 1 | -1) => void
+  onToggleDayNight: () => void
   onToggleGallery: () => void
   onToggleMap: () => void
   onToggleCollection: () => void
@@ -25,7 +28,6 @@ export interface InputHandlerCallbacks {
   onToggleSettings: () => void
   onToggleShortcuts: () => void
   onTogglePlayerStats: () => void
-  onToggleDebug: () => void
   onToggleFoodInventory: () => void
   onFeedCreature: () => void
   onRandomizeCreature: () => void
@@ -69,12 +71,26 @@ export class InputHandler {
     this.inputManager.on('game.restartRide', () => this.callbacks.onRestartRide())
     this.inputManager.on('game.pause', () => this.callbacks.onTogglePause())
     this.inputManager.on('game.randomizeCreature', () => this.callbacks.onRandomizeCreature())
+    this.inputManager.on('game.speedUp', () => this.callbacks.onRideSpeed(1))
+    this.inputManager.on('game.speedDown', () => this.callbacks.onRideSpeed(-1))
 
     // Video actions
     this.inputManager.on('video.toggleRecording', () => this.callbacks.onToggleRecording())
 
     // Shader actions
     this.inputManager.on('shader.toggle', () => this.callbacks.onToggleShader())
+    this.inputManager.on('shader.adjustThresholdUp', () =>
+      this.callbacks.onAdjustShaderThreshold(1)
+    )
+    this.inputManager.on('shader.adjustThresholdDown', () =>
+      this.callbacks.onAdjustShaderThreshold(-1)
+    )
+    this.inputManager.on('shader.adjustIntensityUp', () =>
+      this.callbacks.onAdjustShaderIntensity(1)
+    )
+    this.inputManager.on('shader.adjustIntensityDown', () =>
+      this.callbacks.onAdjustShaderIntensity(-1)
+    )
 
     // UI toggles
     this.inputManager.on('ui.toggleGallery', () => this.callbacks.onToggleGallery())
@@ -84,6 +100,7 @@ export class InputHandler {
     this.inputManager.on('ui.toggleSettings', () => this.callbacks.onToggleSettings())
     this.inputManager.on('ui.toggleShortcuts', () => this.callbacks.onToggleShortcuts())
     this.inputManager.on('ui.togglePlayerStats', () => this.callbacks.onTogglePlayerStats())
+    this.inputManager.on('ui.toggleDayNight', () => this.callbacks.onToggleDayNight())
 
     // Food actions
     this.inputManager.on('food.toggleInventory', () => this.callbacks.onToggleFoodInventory())

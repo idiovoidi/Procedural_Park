@@ -240,9 +240,12 @@ export class Game {
       onTogglePause: () => this.togglePause(),
       onToggleRecording: () => this.toggleRecording(),
       onToggleShader: () => this.toggleShader(),
-      onToggleCreatureInfo: () => {
-        // TODO: Implement toggle creature info
+      onAdjustShaderThreshold: (direction) => this.adjustShader('threshold', direction),
+      onAdjustShaderIntensity: (direction) => this.adjustShader('intensity', direction),
+      onRideSpeed: (direction) => {
+        this.systems.ui.showToast(`🚂 Ride speed: ${this.systems.ui.stepRideSpeed(direction)}`)
       },
+      onToggleDayNight: () => this.systems.ui.toggleDayNight(),
       onToggleGallery: () => this.systems.ui.toggleGallery(),
       onToggleMap: () => this.systems.ui.toggleWorldMap(),
       onToggleCollection: () => this.systems.ui.toggleCollection(),
@@ -250,7 +253,6 @@ export class Game {
       onToggleSettings: () => this.systems.ui.toggleSettings(),
       onToggleShortcuts: () => this.systems.ui.toggleShortcuts(),
       onTogglePlayerStats: () => this.togglePlayerStats(),
-      onToggleDebug: () => this.systems.debug.toggle(),
       onJump: () => this.systems.camera.jump(),
       onToggleFoodInventory: () => this.food.toggleInventory(),
       onFeedCreature: () => this.food.feedNearestCreature(),
@@ -347,6 +349,18 @@ export class Game {
   private toggleShader(): void {
     const enabled = this.systems.shaders.toggle()
     this.systems.ui.showToast(enabled ? '🎨 Shader ON' : '🎨 Shader OFF')
+  }
+
+  /** Nudge the shader's luminance threshold ([ ]) or intensity ({ }) and show the new value. */
+  private adjustShader(setting: 'threshold' | 'intensity', direction: 1 | -1): void {
+    const { shaders, ui } = this.systems
+    if (setting === 'threshold') {
+      shaders.adjustThreshold(direction * GAME_CONFIG.SHADER_THRESHOLD_KEY_STEP)
+      ui.showToast(`🎨 Luminance: ${shaders.getConfig().luminanceThreshold.toFixed(2)}`)
+    } else {
+      shaders.adjustIntensity(direction * GAME_CONFIG.SHADER_INTENSITY_KEY_STEP)
+      ui.showToast(`🎨 Intensity: ${shaders.getConfig().intensity.toFixed(2)}`)
+    }
   }
 
   /**

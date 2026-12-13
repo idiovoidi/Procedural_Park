@@ -80,6 +80,14 @@ export const GAME_CONFIG = {
   CAMERA_SPEED_VERY_SLOW: 0.015,
   CAMERA_SPEED_NORMAL: 0.035,
   CAMERA_SPEED_FAST: 0.05,
+  /** Ride speed limits (the settings slider's range) and how far one +/- key press moves it. */
+  RIDE_SPEED_MIN: 0.01,
+  RIDE_SPEED_MAX: 0.1,
+  RIDE_SPEED_KEY_STEP: 0.01,
+
+  // Shader keys: how far one [ ] (luminance) or { } (intensity) press moves the setting
+  SHADER_THRESHOLD_KEY_STEP: 0.05,
+  SHADER_INTENSITY_KEY_STEP: 0.1,
 
   // Timing
   MAX_FRAME_TIME_MS: 50,
