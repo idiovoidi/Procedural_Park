@@ -1,6 +1,7 @@
 /**
  * Ranch Book
- * The roster (every creature you own, no cap) and the codex (every species you have met).
+ * The roster (every creature you own, no cap), the codex (every species you have met) and the
+ * park's tier with what the next tier needs.
  * A pure view: it renders the data it is given and reports actions through callbacks. All text
  * goes in via textContent, since creature names can come from imported cards.
  *
@@ -48,12 +49,27 @@ export interface CodexRow {
   hint: string
 }
 
+/** One threshold of the next park tier. */
+export interface ParkTierRow {
+  label: string
+  have: number
+  need: number
+}
+
+export interface ParkTierView {
+  tier: string
+  /** Null at the top tier. */
+  next: string | null
+  rows: ParkTierRow[]
+}
+
 export interface RanchBookView {
   creatureCount: number
   speciesCount: number
   ownedSpeciesCount: number
   roster: RosterRow[]
   codex: CodexRow[]
+  park: ParkTierView
 }
 
 export interface RanchBookCallbacks {
@@ -62,7 +78,7 @@ export interface RanchBookCallbacks {
   onOpenCards: () => void
 }
 
-type Tab = 'roster' | 'codex'
+type Tab = 'roster' | 'codex' | 'park'
 
 const STYLE = `
   #ranch-book .rb-modal {
@@ -104,6 +120,11 @@ const STYLE = `
   #ranch-book .rb-tag { font-size: 11px; padding: 1px 7px; border-radius: 8px; background: rgba(255,255,255,0.1); margin-left: 6px; }
   #ranch-book .rb-tag.owned { background: #2d6b4a; }
   #ranch-book .rb-hint { grid-column: 2; font-size: 12px; color: #e0b46a; }
+  #ranch-book .rb-tier { font-size: 18px; font-weight: 700; color: #cfe8ff; margin: 6px 0 10px; }
+  #ranch-book .rb-goal { display: grid; grid-template-columns: 130px 1fr 150px; gap: 10px; align-items: center; margin-bottom: 8px; font-size: 13px; }
+  #ranch-book .rb-goal i { display: block; height: 8px; background: rgba(255,255,255,0.12); border-radius: 4px; overflow: hidden; }
+  #ranch-book .rb-goal i b { display: block; height: 100%; }
+  #ranch-book .rb-goal span:last-child { text-align: right; color: #9aa; }
 `
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -150,6 +171,7 @@ export class RanchBook {
     for (const [tab, label] of [
       ['roster', 'Roster'],
       ['codex', 'Codex'],
+      ['park', 'Park'],
     ] as const) {
       const button = el('button', 'rb-tab', label)
       button.addEventListener('click', () => {
@@ -220,8 +242,14 @@ export class RanchBook {
     else this.open()
   }
 
-  public getTab(): 'roster' | 'codex' {
+  public getTab(): Tab {
     return this.tab
+  }
+
+  /** Open on a given tab (for example the Park tab after a tier-up). */
+  public openTab(tab: Tab): void {
+    this.tab = tab
+    this.open()
   }
 
   public render(view: RanchBookView): void {
@@ -234,7 +262,9 @@ export class RanchBook {
     const signature =
       this.tab === 'roster'
         ? `r|${JSON.stringify(view.roster.map((r) => [r.id, r.name, r.description, r.penId, r.lineage, r.penOptions]))}`
-        : `c|${JSON.stringify(view.codex)}`
+        : this.tab === 'codex'
+          ? `c|${JSON.stringify(view.codex)}`
+          : `p|${JSON.stringify(view.park)}`
     if (signature !== this.signature || this.body.childElementCount === 0) {
       this.signature = signature
       this.rebuild(view)
@@ -260,6 +290,10 @@ export class RanchBook {
 
   private rebuild(view: RanchBookView): void {
     this.barRefs.clear()
+    if (this.tab === 'park') {
+      this.body.replaceChildren(...this.parkRows(view.park))
+      return
+    }
     if (this.tab === 'roster') {
       if (view.roster.length === 0) {
         this.body.replaceChildren(
@@ -364,5 +398,42 @@ export class RanchBook {
       node.append(el('div', 'rb-hint', row.hint))
     }
     return node
+  }
+
+  private parkRows(park: ParkTierView): HTMLElement[] {
+    const nodes: HTMLElement[] = [el('div', 'rb-tier', `🏞 ${park.tier} park`)]
+    if (!park.next) {
+      nodes.push(el('div', 'rb-sub', 'This is the top tier.'))
+      return nodes
+    }
+    nodes.push(el('div', 'rb-sub', `To become a ${park.next} park, reach all three:`))
+    for (const row of park.rows) {
+      const share = row.need > 0 ? Math.min(1, row.have / row.need) : 1
+      const goal = el('div', 'rb-goal')
+      const track = el('i')
+      const fill = el('b')
+      fill.style.width = `${Math.round(share * 100)}%`
+      fill.style.background = share >= 1 ? '#6fd36f' : '#7db4ff'
+      track.append(fill)
+      const fmt = (n: number) => n.toLocaleString('en-US')
+      goal.append(
+        el('span', undefined, row.label),
+        track,
+        el(
+          'span',
+          undefined,
+          `${fmt(Math.min(row.have, row.need))} / ${fmt(row.need)}${share >= 1 ? ' ✓' : ''}`
+        )
+      )
+      nodes.push(goal)
+    }
+    nodes.push(
+      el(
+        'div',
+        'rb-sub',
+        'A tier, once reached, is never lost, even if you sell creatures or pull down pens.'
+      )
+    )
+    return nodes
   }
 }
