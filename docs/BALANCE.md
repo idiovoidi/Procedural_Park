@@ -226,3 +226,25 @@ Bands on the five seeds at the time of writing (median, then lowest to highest):
 
 Robustness check: every guard rail still passes with all base output values, or any single
 archetype's, moved 5% up or down (12 variations). Run the same check before tuning output.
+
+## Harder contracts by park tier
+
+Contract asks now grow with the park tier (`ECONOMY.CONTRACTS.BY_TIER`). Settler, Keeper and
+Curator boards are unchanged. At Director a contract always asks for an uncommon or better
+creature and one more trait; at Legend, rare or better and one more trait. Rewards are x1.3 and
+x1.5 there, because the bot reaches Curator within about 15 minutes and spends most of a run at
+Director or above.
+
+Without the reward lift, harder asks broke the "contracts make breeding worth it" rail: the
+breeding bot ended at 0.78 of a hands-off bot (5 guard seeds, 240 min, asks from Curator up).
+Measured settings, median breeding over hands-off on the guard seeds:
+
+| Setting | Median |
+| --- | --- |
+| No scaling | 1.22 |
+| More traits and rarity from Curator, no reward lift | 0.78 |
+| Rarity only from Curator, x1.5 | 1.12 |
+| Chosen: from Director, rewards x1.3 / x1.5 | 1.16 |
+
+Over the 12 seeds (`BALANCE_SEEDS=1`), breeding over hands-off moved from a median of about 1.21
+to 1.16, and margin over food from about 0.49 to 0.43. Every rail still passes.
