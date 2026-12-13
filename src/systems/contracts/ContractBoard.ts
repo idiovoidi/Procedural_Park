@@ -96,16 +96,28 @@ export function matchesContract(
   )
 }
 
-/** Build contract number `number` for a slot. Pure and seeded. */
+/** The value for park tier `level` from a by-tier list (the last entry repeats). */
+function byTier<T>(list: readonly T[], level: number): T {
+  const i = Math.max(0, Math.min(list.length - 1, Math.floor(level) || 0))
+  return list[i]
+}
+
+/**
+ * Build contract number `number` for a slot. Pure and seeded. `level` is the park tier index
+ * (0 = Settler): higher tiers ask for more traits and rarer creatures, and pay more.
+ */
 export function generateContract(
   baseSeed: number,
   number: number,
   slot: number,
-  now: number
+  now: number,
+  level = 0
 ): Contract {
   const seed = hashSeed(baseSeed, number, 0x636f6e)
   const rand = createSeededRandom(seed)
-  const template = generateGenome(hashSeed(seed, 1))
+  const base = generateGenome(hashSeed(seed, 1))
+  const minRarity = byTier(C.BY_TIER.MIN_RARITY, level)
+  const template = { ...base, rarity: Math.max(base.rarity, minRarity) }
 
   const candidates: Requirement[] = [
     { kind: 'archetype', value: template.archetype },
@@ -117,18 +129,28 @@ export function generateContract(
     if (has(template)) candidates.push({ kind: 'part', value: label })
   }
 
-  const wanted = C.REQUIREMENTS_BY_SLOT[Math.min(slot, C.REQUIREMENTS_BY_SLOT.length - 1)]
+  const wanted =
+    C.REQUIREMENTS_BY_SLOT[Math.min(slot, C.REQUIREMENTS_BY_SLOT.length - 1)] +
+    byTier(C.BY_TIER.EXTRA_REQUIREMENTS, level)
   // Seeded shuffle, then take the first few.
   for (let i = candidates.length - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1))
     ;[candidates[i], candidates[j]] = [candidates[j], candidates[i]]
+  }
+  // A lifted rarity is always part of the ask, so a later park is asked for rarer creatures.
+  if (minRarity > 0 && tier >= 1) {
+    const at = candidates.findIndex((r) => r.kind === 'tier')
+    candidates.unshift(...candidates.splice(at, 1))
   }
   const requirements = candidates.slice(0, Math.max(1, wanted))
 
   // Reward: what the ideal match is worth, with a bonus per requirement.
   const ideal = creatureValue({ genome: template, ageStage: 'adult' })
   const reward = Math.round(
-    ideal * C.REWARD_SCALE * (C.REWARD_BASE + C.REWARD_PER_REQUIREMENT * requirements.length)
+    ideal *
+      C.REWARD_SCALE *
+      (C.REWARD_BASE + C.REWARD_PER_REQUIREMENT * requirements.length) *
+      byTier(C.BY_TIER.REWARD_MULTIPLIER, level)
   )
   return {
     id: `k${number}`,
@@ -150,12 +172,23 @@ export class ContractBoard {
   private refillAt: number[] = Array.from({ length: C.BOARD_SLOTS }, () => 0)
   private nextNumber = 1
   private now = 0
+  /** Park tier index; new contracts are posted for it. */
+  private level = 0
   private listeners = new Set<Listener>()
 
   constructor(roster: Roster, purse: CoinPurse, baseSeed: number) {
     this.roster = roster
     this.purse = purse
     this.baseSeed = baseSeed
+  }
+
+  /** The park tier index (0 = Settler) that new contracts are posted for. */
+  public setLevel(level: number): void {
+    this.level = Number.isFinite(level) ? Math.max(0, Math.floor(level)) : 0
+  }
+
+  public getLevel(): number {
+    return this.level
   }
 
   public getContracts(): Contract[] {
@@ -210,7 +243,13 @@ export class ContractBoard {
         this.refillAt[slot] = tick + C.REPLACE_DELAY_TICKS
         changed = true
       } else if (!contract && tick >= this.refillAt[slot]) {
-        this.slots[slot] = generateContract(this.baseSeed, this.nextNumber++, slot, tick)
+        this.slots[slot] = generateContract(
+          this.baseSeed,
+          this.nextNumber++,
+          slot,
+          tick,
+          this.level
+        )
         changed = true
       }
     }

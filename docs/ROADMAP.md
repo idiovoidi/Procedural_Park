@@ -70,7 +70,7 @@ Mitchell approved park tiers, building materials and a breeders' assistant. Item
   Needs: Building materials 1.
   Verify: unit test for the cost label; in game, hold a roof with no fibre and read the reason.
 
-- [ ] **Breeders' assistant 1: the rules.** A hireable assistant for the Breeding Den (GDD 8,
+- [x] **Breeders' assistant 1: the rules.** (#30) A hireable assistant for the Breeding Den (GDD 8,
   tier 5): the player sets a target (a trait, or a contract's ask), and each cycle the assistant
   picks the best pair in the roster toward it using the existing pairing preview and starts a
   breed when the den is free. Paid a wage like keepers, stops when unpaid, saves and restores.
@@ -150,12 +150,17 @@ Mitchell approved park tiers, building materials and a breeders' assistant. Item
   `updateMiniMapPlayerPosition`. Add it to the UI manager and draw the player on the minimap.
   Verify: unit test for the position mapping; in game, walk and watch the dot.
 
-- [ ] **Refresh `docs/outstanding_issues.md`.** It describes problems that are already fixed
+- [x] **Refresh `docs/outstanding_issues.md`.** (#33) It describes problems that are already fixed
   (for example `Game.ts` size and the managers that now exist). Check each point against the
   code, delete what is done, and keep what is still true with a file and line.
   Verify: every remaining point names a file that exists.
 
-- [ ] **Faster browser tests.** The E2E job takes about 20 minutes, 19 of them in
+- [ ] **Small code tidy-ups.** Points 1 to 3 of `docs/outstanding_issues.md`: use
+  `FEED_CREATURE_RANGE_M` in `FoodManager`, move the frame-time cap into `GAME_CONFIG`, and make
+  the shader manager's torn-down fields optional instead of casting `undefined`.
+  Verify: lint, typecheck and unit tests pass; the shader fallback still shows when shaders fail.
+
+- [x] **Faster browser tests.** (#23) The E2E job takes about 20 minutes, 19 of them in
   `npm run test:e2e`, because the tests run two WebGL pages against the Vite dev server, which
   compiles every module on first load. Run them against the built site (`vite preview` of
   `dist/`, which the job already builds) and keep the dev server for local runs.
@@ -183,7 +188,7 @@ Mitchell approved park tiers, building materials and a breeders' assistant. Item
   rarely used screens (gallery, creature card export, debug panels) into dynamic imports.
   Verify: `npm run build` shows a smaller main chunk and no new warnings; the game still starts.
 
-- [ ] **Harder contracts later on.** Contract asks stay the same as the park grows. Scale the
+- [x] **Harder contracts later on.** (#34) Contract asks stay the same as the park grows. Scale the
   rarity, count or trait asked for with the number of maps unlocked or the park's net worth,
   with values in `game-config.ts`.
   Verify: unit tests for the scaling; balance tests pass.
