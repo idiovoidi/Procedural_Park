@@ -11,7 +11,7 @@ import { GAME_CONFIG } from '@core/constants'
 import { CaptureSystem, findPenFor, type WildCreature } from '@systems/capture'
 import type { Genome } from '@systems/creatures/genome'
 import { CURRENCY_REWARDS } from '@systems/currency/currency-rewards'
-import { dietEfficiency, getFoodPerCycle, RESOURCE_BY_ARCHETYPE } from '@systems/economy'
+import { dietEfficiency, getFoodPerCycle, RESOURCE_BY_ARCHETYPE, rankFoods } from '@systems/economy'
 import { STORE_ITEMS } from '@systems/food/store-data'
 import { creatureValue } from '@systems/market'
 import { type Cell, cellToWorld, type Edge, scorePen } from '@systems/park'
@@ -184,6 +184,51 @@ export class Bot {
     return best
   }
 
+  /**
+   * Servings of each food a pen's residents will eat per cycle, choosing which foods to offer.
+   * In a shared trough a creature eats its favourite of whatever is there (CareSystem.eat), so
+   * food bought for one is often eaten by another, and a creature may pass over its own cheap
+   * pick for someone else's dearer one. Start from each resident's cheapest adequate food, then
+   * drop any food whose absence makes the pen cheaper to feed with everyone still eating an
+   * adequate food. Plan by what each will actually eat from what is left.
+   */
+  public plannedMeals(genomes: Genome[]): Map<string, number> {
+    const picks = genomes.map((g) => this.foodFor(g)?.foodId).filter((f): f is string => !!f)
+    const plan = (offered: ReadonlySet<string>) => {
+      const perCycle = new Map<string, number>()
+      let cost = 0
+      let adequate = true
+      for (const g of genomes) {
+        const meal = rankFoods(g).find((f) => offered.has(f.foodId) && f.efficiency > 0)
+        if (!meal) {
+          adequate = false
+          continue
+        }
+        if (meal.efficiency < 0.25 && this.foodFor(g)?.foodId !== meal.foodId) adequate = false
+        const servings = getFoodPerCycle(g, meal.efficiency)
+        perCycle.set(meal.foodId, (perCycle.get(meal.foodId) ?? 0) + servings)
+        cost += servings * (PRICE[meal.foodId] ?? 0)
+      }
+      return { perCycle, cost, adequate }
+    }
+    let offered = new Set(picks)
+    let best = plan(offered)
+    for (let improved = true; improved; ) {
+      improved = false
+      for (const food of offered) {
+        const fewer = new Set([...offered].filter((f) => f !== food))
+        const tried = plan(fewer)
+        if (tried.adequate && tried.cost < best.cost - 1e-9) {
+          offered = fewer
+          best = tried
+          improved = true
+          break
+        }
+      }
+    }
+    return best.perCycle
+  }
+
   /** The food that feeds one creature at the lowest cost per cycle (falling back to its best match). */
   private foodFor(genome: Genome): { foodId: string; servingsPerCycle: number } | null {
     const options = STORE_ITEMS.map((item) => {
@@ -203,12 +248,8 @@ export class Bot {
       const residents = roster.getByPen(pen.id)
       if (residents.length === 0 || pen.props.trough === 0) continue
 
-      // How many servings of each food the residents eat per cycle.
-      const perCycle = new Map<string, number>()
-      for (const c of residents) {
-        const f = this.foodFor(c.genome)
-        if (f) perCycle.set(f.foodId, (perCycle.get(f.foodId) ?? 0) + f.servingsPerCycle)
-      }
+      // How many servings of each food the residents will eat per cycle.
+      const perCycle = this.plannedMeals(residents.map((c) => c.genome))
       const total = [...perCycle.values()].reduce((a, b) => a + b, 0)
 
       // A trough holds 20 servings: add more when the residents need more than half a trough a cycle.
