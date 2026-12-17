@@ -9,17 +9,17 @@ import { getHeadRadii } from './head'
 import { neckBox, neckField, neckFor, withNeck } from './neck'
 import { type CreaturePalette, createCreatureMaterial } from './palette'
 import {
+  type Box,
   blendIntoGrid,
   blobField,
   boundsOf,
-  type Box,
   type Ellipsoid,
   gridFor,
   growGrid,
   meshGrid,
+  type SdfMesh,
   sampleGrid,
   sampleGrownGrid,
-  type SdfMesh,
   surfaceBox,
 } from './sdf'
 import { type BodyBounds, boundsFromBox, getHeadPosition, shapeForTorso } from './sockets'

@@ -10,8 +10,8 @@
 import {
   type Box,
   type Ellipsoid,
-  sdEllipsoid,
   type Sdf,
+  sdEllipsoid,
   sdTaperedCapsule,
   smoothUnion,
 } from './sdf'

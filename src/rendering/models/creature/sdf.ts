@@ -210,12 +210,7 @@ export function sampleGrownGrid(
       for (let i = 0; i < nx; i++) {
         const ii = i - offset[0]
         field[at++] =
-          ii >= 0 &&
-          ij >= 0 &&
-          ik >= 0 &&
-          ii < inner.n[0] &&
-          ij < inner.n[1] &&
-          ik < inner.n[2]
+          ii >= 0 && ij >= 0 && ik >= 0 && ii < inner.n[0] && ij < inner.n[1] && ik < inner.n[2]
             ? innerField[ii + inner.n[0] * (ij + inner.n[1] * ik)]
             : sdf(origin[0] + i * step, origin[1] + j * step, origin[2] + k * step)
       }
