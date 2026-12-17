@@ -59,6 +59,8 @@ export class UIManager {
   /** The park map (Tab), built on first open: see ensureWorldMap. */
   private worldMap: WorldMap | null = null
   private worldMapLoading: Promise<WorldMap | null> | null = null
+  /** True while the map's code loads after a press asked for it. */
+  private worldMapWanted = false
   private worldMapSource: WorldMapSource | null = null
   private worldMapToggleCallback: ((open: boolean) => void) | null = null
   private saveLoadMenu: SaveLoadMenu
@@ -435,8 +437,16 @@ export class UIManager {
   }
 
   public toggleWorldMap() {
-    if (this.worldMap) this.worldMap.toggle()
-    else void this.ensureWorldMap().then((map) => map?.setOpen(true))
+    if (this.worldMap) {
+      this.worldMap.toggle()
+      return
+    }
+    // A second press while the map's code is still loading cancels the first
+    this.worldMapWanted = !this.worldMapWanted
+    void this.ensureWorldMap().then((map) => {
+      if (this.worldMapWanted) map?.setOpen(true)
+      this.worldMapWanted = false
+    })
   }
 
   public isWorldMapOpen(): boolean {

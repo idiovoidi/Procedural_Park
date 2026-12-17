@@ -8,6 +8,7 @@ import {
   sdEllipsoid,
   sdTaperedCapsule,
   smoothUnion,
+  trimHidden,
 } from './sdf'
 import { sculptedBodyParts } from './torso'
 
@@ -84,6 +85,47 @@ describe('signed distance fields', () => {
       const d = field(mesh.positions[i], mesh.positions[i + 1], mesh.positions[i + 2])
       expect(Math.abs(d)).toBeLessThan(0.03)
     }
+  })
+
+  it('trims skin another part hides, leaving its open edge wholly under that part', () => {
+    const field = blobField(PEANUT, 0.2)
+    const mesh = meshSdf(field, boundsOf(PEANUT, 0.2), 24)
+    const hidden = (_x: number, _y: number, z: number) => z > 0.4
+    const trimmed = trimHidden(mesh, hidden)
+    expect(trimmed.indices.length).toBeLessThan(mesh.indices.length)
+    expect(trimmed.positions.length).toBeLessThan(mesh.positions.length)
+    const count = trimmed.positions.length / 3
+    expect(trimmed.normals.length).toBe(count * 3)
+    expect(trimmed.uvs.length).toBe(count * 2)
+    const used = new Uint8Array(count)
+    for (const v of trimmed.indices) {
+      expect(v).toBeLessThan(count)
+      used[v] = 1
+    }
+    expect(used.every((u) => u === 1)).toBe(true)
+    // An edge used by one triangle only is the cut: both its ends are hidden. Edges are keyed
+    // by position, since the UV seam's copies share a position with their originals.
+    const p = trimmed.positions
+    const at = (v: number) => `${p[v * 3]},${p[v * 3 + 1]},${p[v * 3 + 2]}`
+    const edges = new Map<string, { uses: number; z: [number, number] }>()
+    for (let t = 0; t < trimmed.indices.length; t += 3) {
+      for (let e = 0; e < 3; e++) {
+        const a = trimmed.indices[t + e]
+        const b = trimmed.indices[t + ((e + 1) % 3)]
+        const key = at(a) < at(b) ? `${at(a)}|${at(b)}` : `${at(b)}|${at(a)}`
+        const edge = edges.get(key) ?? { uses: 0, z: [p[a * 3 + 2], p[b * 3 + 2]] }
+        edge.uses++
+        edges.set(key, edge)
+      }
+    }
+    let open = 0
+    for (const [key, { uses, z }] of edges) {
+      if (uses % 2 === 0) continue
+      open++
+      expect(z[0] > 0.4 && z[1] > 0.4, `open edge ${key}`).toBe(true)
+    }
+    expect(open).toBeGreaterThan(0)
+    expect(trimHidden(mesh, () => false)).toBe(mesh)
   })
 
   it('gives every vertex a unit normal and wraps UVs once around the body', () => {

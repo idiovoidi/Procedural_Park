@@ -19,6 +19,8 @@ import type * as THREE from 'three'
 
 export class MultiplayerManager {
   private multiplayer: WebRTCMultiplayer | null = null
+  /** True while the online play code loads after a press asked for its dialog. */
+  private uiWanted = false
   private loading: Promise<WebRTCMultiplayer | null> | null = null
   private scene: THREE.Scene
   private socialReceiver: ((text: string) => void) | null = null
@@ -73,8 +75,16 @@ export class MultiplayerManager {
 
   /** Open or close the online play dialog, loading it first if needed. */
   public toggleUI(): void {
-    if (this.multiplayer) this.multiplayer.toggleUI()
-    else void this.ensure().then((multiplayer) => multiplayer?.showUI())
+    if (this.multiplayer) {
+      this.multiplayer.toggleUI()
+      return
+    }
+    // A second press while the code is still loading cancels the first
+    this.uiWanted = !this.uiWanted
+    void this.ensure().then((multiplayer) => {
+      if (this.uiWanted) multiplayer?.showUI()
+      this.uiWanted = false
+    })
   }
 
   /**

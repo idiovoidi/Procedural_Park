@@ -446,3 +446,49 @@ function finishMesh(
     indices: new Uint32Array(indices),
   }
 }
+
+/**
+ * Drop the triangles whose three corners all satisfy `hidden` (skin another part covers, such
+ * as the neck's end inside the skull), and the vertices only they used. The open edge this
+ * leaves is wholly inside the covering part, so nothing shows; the GPU just draws less.
+ */
+export function trimHidden(
+  mesh: SdfMesh,
+  hidden: (x: number, y: number, z: number) => boolean
+): SdfMesh {
+  const { positions, normals, uvs, indices } = mesh
+  const count = positions.length / 3
+  const isHidden = new Uint8Array(count)
+  for (let i = 0; i < count; i++) {
+    if (hidden(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2])) isHidden[i] = 1
+  }
+  const kept: number[] = []
+  for (let t = 0; t < indices.length; t += 3) {
+    const a = indices[t]
+    const b = indices[t + 1]
+    const c = indices[t + 2]
+    if (isHidden[a] && isHidden[b] && isHidden[c]) continue
+    kept.push(a, b, c)
+  }
+  if (kept.length === indices.length) return mesh
+
+  // Renumber the vertices still in use, in their old order
+  const remap = new Int32Array(count).fill(-1)
+  for (const v of kept) remap[v] = 0
+  let next = 0
+  for (let i = 0; i < count; i++) if (remap[i] === 0) remap[i] = next++
+  const out = {
+    positions: new Float32Array(next * 3),
+    normals: new Float32Array(next * 3),
+    uvs: new Float32Array(next * 2),
+    indices: Uint32Array.from(kept, (v) => remap[v]),
+  }
+  for (let i = 0; i < count; i++) {
+    const j = remap[i]
+    if (j < 0) continue
+    out.positions.set(positions.subarray(i * 3, i * 3 + 3), j * 3)
+    out.normals.set(normals.subarray(i * 3, i * 3 + 3), j * 3)
+    out.uvs.set(uvs.subarray(i * 2, i * 2 + 2), j * 2)
+  }
+  return out
+}

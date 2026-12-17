@@ -16,6 +16,7 @@ import {
   buildWings,
   createLimbRigs,
   createShellFur,
+  getHeadRadii,
   makePalette,
   updateLimbRigs,
   wantsShellFur,
@@ -112,12 +113,19 @@ function buildCreature(
     segments: bodySegments,
   } = buildTorso(streamFor('body'), anatomy, palette)
   group.add(torso)
-  // Trial: shell fur on furry soft bodies, built on first use when the setting is on
-  const shellFur = wantsShellFur(anatomy) ? createShellFur(torso) : null
 
   const headStream = streamFor('head')
   const head = buildHead(headStream, anatomy, palette, bounds)
   if (head) group.add(head)
+
+  // Trial: shell fur on furry soft bodies, built on first use when the setting is on. It is
+  // sized from the body and grows nowhere inside the skull.
+  const shellFur = wantsShellFur(anatomy)
+    ? createShellFur(torso, {
+        bounds,
+        skull: head ? { center: head.position.clone(), radii: getHeadRadii(anatomy) } : null,
+      })
+    : null
 
   const eyes = buildEyes(headStream, anatomy, palette, head)
   const { mouth: _mouth, lowerJaw } = buildMouth(headStream, anatomy, head, palette)
