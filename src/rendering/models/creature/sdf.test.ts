@@ -70,14 +70,24 @@ describe('signed distance fields', () => {
   })
 
   it('gives every vertex a unit normal and wraps UVs once around the body', () => {
-    const mesh = meshSdf(blobField(PEANUT, 0.2), boundsOf(PEANUT, 0.2), 24)
+    const box = boundsOf(PEANUT, 0.2)
+    const mesh = meshSdf(blobField(PEANUT, 0.2), box, 24)
     for (let i = 0; i < mesh.normals.length; i += 3) {
       expect(Math.hypot(mesh.normals[i], mesh.normals[i + 1], mesh.normals[i + 2])).toBeCloseTo(1)
     }
-    // Seam copies sit just past 1, so no triangle stretches across the whole texture
+    // Seam copies sit just past 1, so no triangle stretches across the texture. Only the
+    // triangles at the nose and rump tips, where every angle meets (like a sphere's poles), span
+    // more of it.
+    const nearAxis = (v: number) =>
+      Math.hypot(
+        mesh.positions[v * 3] - (box.min[0] + box.max[0]) / 2,
+        mesh.positions[v * 3 + 1] - (box.min[1] + box.max[1]) / 2
+      ) < 0.05
     for (let t = 0; t < mesh.indices.length; t += 3) {
-      const us = [0, 1, 2].map((e) => mesh.uvs[mesh.indices[t + e] * 2])
-      expect(Math.max(...us) - Math.min(...us)).toBeLessThan(0.5)
+      const corners = [0, 1, 2].map((e) => mesh.indices[t + e])
+      if (corners.some(nearAxis)) continue
+      const us = corners.map((v) => mesh.uvs[v * 2])
+      expect(Math.max(...us) - Math.min(...us)).toBeLessThan(0.25)
     }
   })
 })
