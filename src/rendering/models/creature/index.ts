@@ -17,7 +17,7 @@ export {
   buildScales,
 } from './decorations'
 export type { MouthParts } from './head'
-export { buildEyes, buildHead, buildMouth } from './head'
+export { buildEyes, buildHead, buildMouth, getHeadRadii } from './head'
 export { buildLimbs } from './limbs'
 // Core utilities
 export type { CreaturePalette } from './palette'
@@ -29,8 +29,12 @@ export {
 export { createLimbRigs, type LimbRig, updateLimbRigs } from './rig'
 export {
   createShellFur,
+  furCutFor,
+  furRadius,
   isShellFurEnabled,
   type ShellFur,
+  type ShellFurOptions,
+  type Skull,
   setShellFurEnabled,
   shellsForDistance,
   wantsShellFur,

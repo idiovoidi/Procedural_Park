@@ -1,6 +1,7 @@
 import { GAME_CONFIG } from '@core/constants'
 import type { Anatomy } from '@systems/creatures/types'
 import * as THREE from 'three'
+import type { BodyBounds } from './sockets'
 
 /**
  * Shell fur (trial). The body is drawn again as a stack of shells, each pushed a little further
@@ -10,6 +11,11 @@ import * as THREE from 'three'
  * All shells of one creature are a single instanced draw call that reuses the body's own
  * vertex buffers. The shells are only built the first time a furry creature comes near the
  * camera with the setting on, so with the setting off (the default) this costs nothing.
+ *
+ * Two things keep the fur where it belongs. Bodies stretched by their mesh scale (ellipsoids,
+ * capsules) push their shells out by the same length in every direction and get round strands,
+ * not long fur at the ends and oval strands. And no fur grows from skin hidden inside the skull
+ * (a sculpted neck runs up into the head), so strands never poke out through the face.
  */
 
 const FUR = GAME_CONFIG.SHELL_FUR
@@ -69,21 +75,29 @@ export function shellLayers(count: number): Float32Array {
 
 const VERTEX_HEAD = /* glsl */ `
 attribute float shellLayer;
+attribute float furCut;
 uniform float furLength;
 uniform float furDensity;
+uniform vec3 furScale;
 varying float vShellLayer;
+varying float vFurCut;
 varying vec3 vFurCell;
 `
 
+// The mesh scale stretches the body after this push. Pushing along the normal divided by the
+// scale twice (and normalized once) lands every shell the same distance out once scaled.
 const VERTEX_PUSH = /* glsl */ `
 vShellLayer = shellLayer;
-vFurCell = position * furDensity;
-transformed += normalize(objectNormal) * shellLayer * furLength;
+vFurCut = furCut;
+vFurCell = position * furScale * furDensity;
+vec3 furDir = normalize(objectNormal) / furScale;
+transformed += furDir / (furScale * length(furDir)) * shellLayer * furLength;
 `
 
 const FRAGMENT_HEAD = /* glsl */ `
 uniform float furRootShade;
 varying float vShellLayer;
+varying float vFurCut;
 varying vec3 vFurCell;
 float furHash(vec3 p) {
   p = fract(p * 0.3183099 + 0.1);
@@ -94,6 +108,7 @@ float furHash(vec3 p) {
 
 const FRAGMENT_CUT = /* glsl */ `
 {
+  if (vFurCut > 0.5) discard;
   float strandHeight = 0.3 + 0.7 * furHash(floor(vFurCell));
   if (vShellLayer > strandHeight) discard;
   float strandRadius = 0.5 * (1.0 - vShellLayer / strandHeight) + 0.08;
@@ -123,6 +138,50 @@ export function injectShellFur(shader: { vertexShader: string; fragmentShader: s
   shader.fragmentShader = fragment
 }
 
+/** The skull ellipsoid in creature space (the head's position and its radii). */
+export type Skull = {
+  center: THREE.Vector3
+  radii: { rx: number; ry: number; rz: number }
+}
+
+export type ShellFurOptions = {
+  /** The body's half extents in creature space: sets the fur's length and strand size. */
+  bounds?: BodyBounds
+  /** No fur grows from skin inside the skull. */
+  skull?: Skull | null
+}
+
+/**
+ * The body radius the fur is sized from: the geometric mean of the body's half extents, so a
+ * neck melted into a sculpted body or a stretched mesh scale doesn't make the fur longer.
+ */
+export function furRadius(bounds: BodyBounds): number {
+  return Math.cbrt(Math.max(1e-6, bounds.hx * bounds.hy * bounds.hz))
+}
+
+/**
+ * 1 for each vertex of the body whose skin lies inside the skull (its fur would poke out through
+ * the head), else 0. `toCreature` takes the body's own vertices into creature space.
+ */
+export function furCutFor(
+  positions: THREE.BufferAttribute | THREE.InterleavedBufferAttribute,
+  toCreature: THREE.Matrix4,
+  skull: Skull | null | undefined
+): Float32Array {
+  const cut = new Float32Array(positions.count)
+  if (!skull) return cut
+  const { center, radii } = skull
+  const v = new THREE.Vector3()
+  for (let i = 0; i < positions.count; i++) {
+    v.fromBufferAttribute(positions, i).applyMatrix4(toCreature)
+    const x = (v.x - center.x) / radii.rx
+    const y = (v.y - center.y) / radii.ry
+    const z = (v.z - center.z) / radii.rz
+    if (x * x + y * y + z * z < 1) cut[i] = 1
+  }
+  return cut
+}
+
 /** A body's shell fur: call `update` each frame with the creature's distance from the camera. */
 export interface ShellFur {
   update(distance: number): void
@@ -138,7 +197,10 @@ function findBodyMesh(torso: THREE.Object3D): THREE.Mesh | null {
 }
 
 /** Shell fur for a creature's torso, or null if the torso has no single mesh to grow it on. */
-export function createShellFur(torso: THREE.Object3D): ShellFur | null {
+export function createShellFur(
+  torso: THREE.Object3D,
+  options: ShellFurOptions = {}
+): ShellFur | null {
   const body = findBodyMesh(torso)
   if (!body || Array.isArray(body.material)) return null
   const bodyMesh = body
@@ -147,8 +209,9 @@ export function createShellFur(torso: THREE.Object3D): ShellFur | null {
   const build = (): THREE.Mesh<THREE.InstancedBufferGeometry> => {
     const source = bodyMesh.geometry
     if (!source.boundingSphere) source.computeBoundingSphere()
-    const radius = source.boundingSphere?.radius ?? 1
+    const radius = options.bounds ? furRadius(options.bounds) : (source.boundingSphere?.radius ?? 1)
     const length = FUR.LENGTH * radius
+    const scale = bodyMesh.scale
 
     // Reuse the body's buffers: the shells only add one number per shell.
     const geometry = new THREE.InstancedBufferGeometry()
@@ -161,11 +224,20 @@ export function createShellFur(torso: THREE.Object3D): ShellFur | null {
       'shellLayer',
       new THREE.InstancedBufferAttribute(shellLayers(FUR.SHELLS), 1)
     )
+    torso.updateMatrix()
+    bodyMesh.updateMatrix()
+    const toCreature = new THREE.Matrix4().multiplyMatrices(torso.matrix, bodyMesh.matrix)
+    const position = source.getAttribute('position')
+    geometry.setAttribute(
+      'furCut',
+      new THREE.BufferAttribute(furCutFor(position, toCreature, options.skull), 1)
+    )
     geometry.instanceCount = FUR.SHELLS
-    // The fur reaches past the body, so widen the culling sphere by its length.
+    // The fur reaches past the body, so widen the culling sphere by its length (in the mesh's
+    // own units, which the smallest scale stretches least).
     if (source.boundingSphere) {
       geometry.boundingSphere = source.boundingSphere.clone()
-      geometry.boundingSphere.radius += length
+      geometry.boundingSphere.radius += length / Math.max(1e-6, Math.min(scale.x, scale.y, scale.z))
     }
 
     const skin = bodyMesh.material as THREE.MeshStandardMaterial
@@ -180,13 +252,14 @@ export function createShellFur(torso: THREE.Object3D): ShellFur | null {
     const uniforms = {
       furLength: { value: length },
       furDensity: { value: FUR.DENSITY / radius },
+      furScale: { value: scale.clone() },
       furRootShade: { value: FUR.ROOT_SHADE },
     }
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms)
       injectShellFur(shader)
     }
-    material.customProgramCacheKey = () => 'shell-fur-1'
+    material.customProgramCacheKey = () => 'shell-fur-2'
     material.userData.shellFur = uniforms
 
     const shells = new THREE.Mesh(geometry, material)

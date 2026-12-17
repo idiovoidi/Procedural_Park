@@ -6,7 +6,9 @@ import type { Anatomy } from '@systems/creatures/types'
 import type * as THREE from 'three'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { stubCanvasDocument } from '../../../test-utils/stub-canvas'
+import { getHeadRadii } from './head'
 import { makePalette } from './palette'
+import { getHeadPosition } from './sockets'
 import { buildTorso } from './torso'
 
 beforeAll(stubCanvasDocument)
@@ -54,5 +56,48 @@ describe('sculpted torso', () => {
     const genome = genomes[0]
     const anatomy = deriveAnatomy(genome)
     expect(torsoOf(genome, anatomy).positions).toEqual(torsoOf(genome, anatomy).positions)
+  })
+
+  it('cuts the neck skin the skull hides, and only skin the skull covers', () => {
+    for (const genome of genomes) {
+      const anatomy = deriveAnatomy(genome)
+      const { shell, mesh } = torsoOf(genome, anatomy)
+      const head = getHeadPosition(anatomy, shell.bounds)
+      const r = getHeadRadii(anatomy)
+      const p = mesh.geometry.getAttribute('position')
+      const index = mesh.geometry.getIndex()?.array ?? []
+      const inSkull = (v: number) => {
+        const x = (p.getX(v) + mesh.position.x - head.x) / r.rx
+        const y = (p.getY(v) + mesh.position.y - head.y) / r.ry
+        const z = (p.getZ(v) + mesh.position.z - head.z) / r.rz
+        return x * x + y * y + z * z
+      }
+      // Edges keyed by position (UV seam copies share one), counted over every triangle
+      const at = (v: number) => `${p.getX(v)},${p.getY(v)},${p.getZ(v)}`
+      const edges = new Map<string, { uses: number; ends: [number, number] }>()
+      for (let t = 0; t < index.length; t += 3) {
+        // No triangle left wholly deep inside the skull
+        expect(
+          Math.max(inSkull(index[t]), inSkull(index[t + 1]), inSkull(index[t + 2]))
+        ).toBeGreaterThan(0.8)
+        for (let e = 0; e < 3; e++) {
+          const a = index[t + e]
+          const b = index[t + ((e + 1) % 3)]
+          const key = at(a) < at(b) ? `${at(a)}|${at(b)}` : `${at(b)}|${at(a)}`
+          const edge = edges.get(key) ?? { uses: 0, ends: [a, b] }
+          edge.uses++
+          edges.set(key, edge)
+        }
+      }
+      let open = 0
+      for (const { uses, ends } of edges.values()) {
+        if (uses % 2 === 0) continue
+        open++
+        // The cut's edge is under the skull, so no hole shows
+        expect(inSkull(ends[0]), `seed ${genome.seed}`).toBeLessThan(1)
+        expect(inSkull(ends[1]), `seed ${genome.seed}`).toBeLessThan(1)
+      }
+      expect(open, `seed ${genome.seed}`).toBeGreaterThan(0)
+    }
   })
 })
