@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "size": "node scripts/check-size.mjs",
     "preview": "vite preview",
     "type-check": "tsc --noEmit",
     "lint": "biome lint src",
@@ -19,6 +20,10 @@
     "test:e2e": "playwright test",
     "balance": "BALANCE_REPORT=1 vitest run src/systems/balance/report.test.ts --reporter=verbose",
     "variety": "VARIETY_REPORT=1 vitest run src/systems/creatures/genome/variety.test.ts --silent=false"
+  },
+  "sizeBudget": {
+    "mainScriptBytes": 500000,
+    "firstLoadGzipBytes": 290000
   },
   "devDependencies": {
     "@biomejs/biome": "2.4.13",

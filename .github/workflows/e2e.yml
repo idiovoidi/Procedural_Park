@@ -45,6 +45,10 @@ jobs:
       - name: Build
         run: npm run build
 
+      # What a player downloads before the game starts must stay within the budget in package.json.
+      - name: First download size
+        run: npm run size
+
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
 
