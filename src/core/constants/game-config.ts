@@ -69,6 +69,28 @@ export const GAME_CONFIG = {
     ],
   },
 
+  /**
+   * Shell fur trial (Settings > "Shell fur (trial)", off by default). Furry creatures with a soft
+   * body draw their body again as stacked shells, pushed out along the normals, with strands cut
+   * from a noise pattern. All the shells are one instanced draw call per creature.
+   * Lengths are fractions of the body's own radius; strand cells are per unit of that radius.
+   */
+  SHELL_FUR: {
+    /** Shells within NEAR_M of the camera. */
+    SHELLS: 8,
+    /** Shells between NEAR_M and FAR_M (spread over the full fur length, so it just thins out). */
+    FAR_SHELLS: 4,
+    NEAR_M: 12,
+    /** No shells past this distance. */
+    FAR_M: 22,
+    /** Fur length as a share of the body's radius. */
+    LENGTH: 0.1,
+    /** Strand cells across one body radius (higher = finer fur). */
+    DENSITY: 24,
+    /** How dark the fur is at its roots (1 = no darkening). */
+    ROOT_SHADE: 0.6,
+  },
+
   // Distance and detection
   MAX_CREATURE_DISTANCE: 25,
   CREATURE_INFO_DISTANCE: 25,

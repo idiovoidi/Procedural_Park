@@ -15,8 +15,10 @@ import {
   buildTorso,
   buildWings,
   createLimbRigs,
+  createShellFur,
   makePalette,
   updateLimbRigs,
+  wantsShellFur,
 } from '@rendering/models/creature'
 import { getSizeMultiplier } from '@rendering/models/creature/body-types'
 import * as THREE from 'three'
@@ -110,6 +112,8 @@ function buildCreature(
     segments: bodySegments,
   } = buildTorso(streamFor('body'), anatomy, palette)
   group.add(torso)
+  // Trial: shell fur on furry soft bodies, built on first use when the setting is on
+  const shellFur = wantsShellFur(anatomy) ? createShellFur(torso) : null
 
   const headStream = streamFor('head')
   const head = buildHead(headStream, anatomy, palette, bounds)
@@ -358,9 +362,13 @@ function buildCreature(
       }
     }
 
+    const distanceToCamera = camera
+      ? group.position.distanceTo(camera.position)
+      : Number.POSITIVE_INFINITY
+    shellFur?.update(distanceToCamera)
+
     // Eye tracking - pupils follow camera when nearby
     if (camera) {
-      const distanceToCamera = group.position.distanceTo(camera.position)
       const trackingDistance = 15 // Start tracking within 15 units
 
       if (distanceToCamera < trackingDistance) {

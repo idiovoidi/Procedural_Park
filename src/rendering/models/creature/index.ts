@@ -27,6 +27,14 @@ export {
   makePalette,
 } from './palette'
 export { createLimbRigs, type LimbRig, updateLimbRigs } from './rig'
+export {
+  createShellFur,
+  isShellFurEnabled,
+  type ShellFur,
+  setShellFurEnabled,
+  shellsForDistance,
+  wantsShellFur,
+} from './shell-fur'
 // Body part builders
 export type { BodyBounds } from './sockets'
 export { buildSpines, buildTails } from './tails'
