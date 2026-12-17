@@ -86,7 +86,7 @@ together as #42.
 - [ ] **Sculpted neck join.** Blend the neck and the head base into the sculpted field so the head
   grows out of the body; the head stays its own object for looking around.
 
-- [x] **Shell fur trial.** (#PRNUM) Furry creatures with a soft body (sculpted, sphere,
+- [x] **Shell fur trial.** (#57) Furry creatures with a soft body (sculpted, sphere,
   ellipsoid, capsule) draw 8 instanced shells within 12 m and 4 out to 22 m, behind the
   Settings checkbox "Shell fur (trial)", off by default. Details in `docs/design/creatures.md`.
   Verify: off builds nothing; on, one instanced mesh reuses the body's buffers and thins with
