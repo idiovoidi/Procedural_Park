@@ -4,6 +4,7 @@ import {
   saveDisplaySettings,
   type TouchSetting,
 } from '@core/settings'
+import { setShellFurEnabled } from '@rendering/models/creature'
 import {
   levelForSetting,
   QUALITY_PRESETS,
@@ -20,8 +21,8 @@ const CALM_SHADER = { filmGrainIntensity: 0, grittiness: 0.05 }
 /**
  * DisplaySettingsManager
  * Owns the player's display and accessibility settings: applies them (graphics quality with an
- * automatic governor, interface size, high contrast, reduced motion, touch controls), saves them,
- * and binds the controls in the Settings panel.
+ * automatic governor, interface size, high contrast, reduced motion, touch controls, the shell fur
+ * trial), saves them, and binds the controls in the Settings panel.
  */
 export class DisplaySettingsManager {
   private readonly systems: GameSystems
@@ -80,6 +81,7 @@ export class DisplaySettingsManager {
     this.applyInterface()
     this.applyMotion()
     this.applyTouch()
+    setShellFurEnabled(this.settings.shellFur)
     this.syncControls()
   }
 
@@ -149,6 +151,9 @@ export class DisplaySettingsManager {
     select('touchSelect')?.addEventListener('change', (e) =>
       this.update_({ touch: (e.target as HTMLSelectElement).value as TouchSetting })
     )
+    check('shellFur')?.addEventListener('change', (e) =>
+      this.update_({ shellFur: (e.target as HTMLInputElement).checked })
+    )
   }
 
   private syncControls(): void {
@@ -161,5 +166,6 @@ export class DisplaySettingsManager {
     set('highContrast', (el) => (el.checked = this.settings.highContrast))
     set('reducedMotion', (el) => (el.checked = this.settings.reducedMotion))
     set('touchSelect', (el) => (el.value = this.settings.touch))
+    set('shellFur', (el) => (el.checked = this.settings.shellFur))
   }
 }

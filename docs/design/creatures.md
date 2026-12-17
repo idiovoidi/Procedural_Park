@@ -125,16 +125,34 @@ other torsos (patterns wrap around the length of the body, with the seam under t
   a few numbers. Raymarching the field in a shader every frame (the demo-scene way) is far too
   costly for a park of dozens of creatures and doesn't cast shadows or take the pattern textures,
   so the field is meshed once on the CPU instead (surface nets on a 26-cell grid).
-- **Shell fur (not built).** Draw the body 8 to 16 more times, each copy pushed out a little along
-  its normals, with a noise texture that cuts away more of each layer, so the stack reads as fur
-  or moss. It looks good up close but multiplies draw calls and overdraw by the shell count per
-  furry creature, needs alpha testing that the ghostly and crystal materials don't mix well with,
-  and can't be judged without seeing it on a real GPU.
+- **Shell fur (trial, off by default).** Draw the body several more times, each copy pushed out
+  a little along its normals, with a noise pattern that cuts away more of each layer, so the
+  stack reads as fur or moss. It looks good up close but adds overdraw and triangles per furry
+  creature, and the cut-out layers don't mix with see-through (ghostly, crystal) bodies.
 
 **Recommended path:** next, melt the neck and the head base into the sculpted field (the head
-must stay its own object for looking at the player, so only the join would blend); then try shell
-fur on sculpted bodies only, for creatures with fur, with 8 shells near the camera and none far
-away, and check the frame time on a mid-range laptop before turning it on.
+must stay its own object for looking at the player, so only the join would blend); keep shell fur
+behind its setting until the frame time is checked on a mid-range laptop.
+
+### Shell fur trial
+
+Settings has a **Shell fur (trial)** checkbox, off by default and saved with the other display
+settings (`pp.display-settings`, `shellFur`). It takes effect on the next frame; nothing is
+respawned. The code is `src/rendering/models/creature/shell-fur.ts`, tuning in
+`GAME_CONFIG.SHELL_FUR`.
+
+| | |
+|---|---|
+| Who grows it | Creatures with fur tufts and a soft, opaque body: sculpted, sphere, ellipsoid or capsule torso, not ethereal or crystalline. Fur only rolls on terrestrial creatures, so this is about 3.4% of wild creatures (about 2 of the park's 60). |
+| Shells | 8 within 12 m of the camera, 4 from 12 to 22 m (spread over the whole length, so the fur thins rather than shortens), none past 22 m |
+| Look | Fur length 10% of the body's radius, 24 strand cells per radius, roots darkened to 60%; colour and pattern come from the body's own texture |
+| Draw cost | One extra draw call per furry creature in range: all shells are one instanced mesh reusing the body's vertex buffers. Triangles: shells x body (about 1,500 for a sphere or ellipsoid, 550 for a capsule, up to 3,000 for a sculpted body), so 4,000 to 24,000 per creature up close. No shadows from the shells. |
+| CPU cost | Nothing while off. When first needed, one small geometry and material per creature (no meshing); after that, one distance check per creature per frame. |
+| Not yet measured | Frame time and fill rate on a real graphics card: the cloud workspace has no GPU, so the trial is off until it has been looked at. |
+
+Built on first use: a furry creature only gets its shell mesh the first time it comes within
+22 m with the setting on, so turning the setting off again just hides the shells.
+Hand-test steps: `docs/playtest/shell-fur.md`.
 
 ## Species
 
