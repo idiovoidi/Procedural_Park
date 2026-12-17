@@ -336,6 +336,17 @@ export class BuildController {
     return COSTS[tool as keyof typeof COSTS]
   }
 
+  /**
+   * Materials a tool's next piece costs, for the build bar and the market's warning: the
+   * Ground tool's depend on the ground type in hand. Undefined for coin-only tools, and when
+   * build mode has no material stock (then nothing costs materials).
+   */
+  public toolMaterials(tool: BuildTool): Materials | undefined {
+    if (tool === 'remove' || tool === 'land') return undefined
+    const materials = tool === 'ground' ? groundMaterialsFor(this.groundType) : materialsFor(tool)
+    return this.priced(materials)
+  }
+
   /** Describe what the current tool would do at a world position. Changes nothing. */
   public preview(x: number, z: number): BuildTarget | null {
     if (!Number.isFinite(x) || !Number.isFinite(z)) return null

@@ -11,12 +11,15 @@ export type {
   BuildTarget,
   BuildTool,
   GroundType,
+  Materials,
   Wallet,
 } from './BuildController'
 export {
   BUILD_TOOLS,
   BuildController,
+  describeMaterials,
   GROUND_LABELS,
   nearestEdge,
   TOOL_LABELS,
 } from './BuildController'
+export { costLabel, shortAfterSale } from './cost-label'
