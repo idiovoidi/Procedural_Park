@@ -234,7 +234,7 @@ Mitchell approved park tiers, building materials and a breeders' assistant. Item
   now load on first use; the main script went from 660 kB to 535 kB (191 to 157 kB gzipped).
   The debug panel, arena and video recorder turned out to be small (under 15 kB together).
 
-- [x] **Smaller first download 2.** (#PR) Get the main script under 500 kB. What is left is mostly
+- [x] **Smaller first download 2.** (#58) Get the main script under 500 kB. What is left is mostly
   start-up UI: the online play panel (`ConnectionUI`, about 14 kB), the world map (12 kB) and the
   Ranch Book (9 kB) could load when first opened. Measure with a source-map build first.
   Verify: the main chunk in `npm run build` is under 500 kB; each moved screen still opens.
