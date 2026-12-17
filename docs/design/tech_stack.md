@@ -57,6 +57,16 @@
 #### **Bundle Optimizations**
 - **Tree Shaking** - Dead code elimination
 - **Code Splitting** - Separate chunks for Three.js and post-processing
+- **Load on first use** - Online play (connection dialog, state sync, the friend's avatar), the
+  park map (`Tab`), the Ranch Book, market, trade, arena and breeding den panels, and the shader
+  panel are not in the first download. Each loads when first opened, and all of them load in
+  the background 2 seconds after the game starts (`LATE_LOAD_DELAY_MS`), so they still open at
+  once. The panels use the stand-in in `src/ui/lazy-panel.ts`, which remembers callbacks, the
+  latest view and whether the panel should be open until the real panel exists.
+- **Size budget** - `npm run size` (after `npm run build`, and in CI) lists what `index.html`
+  fetches before the game starts and fails if the main script passes 500 kB or the whole first
+  load passes 290 kB gzipped. The budgets are in `package.json` (`sizeBudget`). Today: main
+  script 487 kB, first load 280 kB gzipped, of which Three.js is 126 kB.
 - **Minification** - Terser compression with console removal
 - **Source Maps** - Development debugging support
 

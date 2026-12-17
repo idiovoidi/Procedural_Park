@@ -5,8 +5,12 @@ import type { ShaderDebugUI } from '@rendering/shaders/ShaderDebugUI'
 import type { FoodItem } from '@systems/food'
 import { type ParkTierDef, parkTierHint } from '@systems/progression'
 import type * as THREE from 'three'
-import { ArenaPanel } from '../components/arena-panel'
-import { BreedingPanel } from '../components/breeding-panel'
+import type { ArenaPanel, ArenaPanelCallbacks, ArenaPanelView } from '../components/arena-panel'
+import type {
+  BreedingPanel,
+  BreedingPanelCallbacks,
+  BreedingView,
+} from '../components/breeding-panel'
 import { BuildHud } from '../components/build-hud'
 import { ContractBoardPanel } from '../components/contract-board'
 import { CreatureCollection } from '../components/creature-collection'
@@ -15,10 +19,10 @@ import { FoodInventory } from '../components/food-inventory'
 import { FoodStore } from '../components/food-store'
 import { Gallery } from '../components/gallery'
 import { MapPanel } from '../components/map-panel'
-import { MarketPanel } from '../components/market-panel'
+import type { MarketPanel, MarketPanelCallbacks, MarketView } from '../components/market-panel'
 import { MiniMap } from '../components/mini-map'
 import { type InventoryItem, PlayerStats } from '../components/player-stats'
-import { RanchBook } from '../components/ranch-book'
+import type { RanchBook, RanchBookCallbacks, RanchBookView } from '../components/ranch-book'
 import { SaveLoadMenu } from '../components/save-load-menu'
 import { Settings } from '../components/settings'
 import { Shortcuts } from '../components/shortcuts'
@@ -26,8 +30,25 @@ import { StaffPanel } from '../components/staff-panel'
 import { Toast } from '../components/toast'
 import { ToolBelt } from '../components/tool-belt'
 import { TouchControls } from '../components/touch-controls'
-import { TradePanel } from '../components/trade-panel'
-import { WorldMap, type WorldMapSource } from '../components/world-map'
+import type { TradePanel, TradePanelCallbacks, TradePanelView } from '../components/trade-panel'
+import type { WorldMap, WorldMapSource } from '../components/world-map'
+import { LazyBalancePanel, LazyPanel, LazyTabbedPanel } from '../lazy-panel'
+
+type RanchBookTab = Parameters<RanchBook['openTab']>[0]
+export type LazyRanchBook = LazyTabbedPanel<
+  RanchBookView,
+  RanchBookCallbacks,
+  RanchBookTab,
+  RanchBook
+>
+export type LazyMarketPanel = LazyPanel<MarketView, MarketPanelCallbacks, MarketPanel>
+export type LazyTradePanel = LazyPanel<TradePanelView, TradePanelCallbacks, TradePanel>
+export type LazyArenaPanel = LazyPanel<ArenaPanelView, ArenaPanelCallbacks, ArenaPanel>
+export type LazyBreedingPanel = LazyBalancePanel<
+  BreedingView,
+  BreedingPanelCallbacks,
+  BreedingPanel
+>
 
 export class UIManager {
   private gallery: Gallery
@@ -35,22 +56,26 @@ export class UIManager {
   private toast: Toast
   private shortcuts: Shortcuts
   private miniMap: MiniMap
-  private worldMap: WorldMap
+  /** The park map (Tab), built on first open: see ensureWorldMap. */
+  private worldMap: WorldMap | null = null
+  private worldMapLoading: Promise<WorldMap | null> | null = null
+  private worldMapSource: WorldMapSource | null = null
+  private worldMapToggleCallback: ((open: boolean) => void) | null = null
   private saveLoadMenu: SaveLoadMenu
   private playerStats: PlayerStats
   private creatureCollection: CreatureCollection
   private foodInventory: FoodInventory
   private currencyDisplay: CurrencyDisplay
   private foodStore: FoodStore
-  private marketPanel: MarketPanel
+  private marketPanel: LazyMarketPanel
   private buildHud: BuildHud
-  private breedingPanel: BreedingPanel
-  private ranchBook: RanchBook
+  private breedingPanel: LazyBreedingPanel
+  private ranchBook: LazyRanchBook
   private toolBelt: ToolBelt
   private contractBoard: ContractBoardPanel
   private mapPanel: MapPanel
-  private tradePanel: TradePanel
-  private arenaPanel: ArenaPanel
+  private tradePanel: LazyTradePanel
+  private arenaPanel: LazyArenaPanel
   private staffPanel: StaffPanel
   private touchControls: TouchControls
   private toggleBreedingBtn: HTMLButtonElement
@@ -77,22 +102,41 @@ export class UIManager {
     this.toast = new Toast()
     this.shortcuts = new Shortcuts()
     this.miniMap = new MiniMap()
-    this.worldMap = new WorldMap()
     this.saveLoadMenu = new SaveLoadMenu()
     this.playerStats = new PlayerStats()
     this.creatureCollection = new CreatureCollection()
     this.foodInventory = new FoodInventory()
     this.currencyDisplay = new CurrencyDisplay()
     this.foodStore = new FoodStore()
-    this.marketPanel = new MarketPanel()
+    // The bigger dialogs load on first open (or once the game is idle): see preloadPanels.
+    const failed = (what: string) => (error: unknown) => {
+      console.error(`Could not load the ${what}:`, error)
+      this.toast.show(`⚠️ Could not load the ${what}. Reloading the page should fix it.`)
+    }
+    this.marketPanel = new LazyPanel(
+      () => import('../components/market-panel').then((m) => new m.MarketPanel()),
+      failed('market')
+    )
     this.buildHud = new BuildHud()
-    this.breedingPanel = new BreedingPanel()
-    this.ranchBook = new RanchBook()
+    this.breedingPanel = new LazyBalancePanel(
+      () => import('../components/breeding-panel').then((m) => new m.BreedingPanel()),
+      failed('breeding den')
+    )
+    this.ranchBook = new LazyTabbedPanel(
+      () => import('../components/ranch-book').then((m) => new m.RanchBook()),
+      failed('Ranch Book')
+    )
     this.toolBelt = new ToolBelt()
     this.contractBoard = new ContractBoardPanel()
     this.mapPanel = new MapPanel()
-    this.tradePanel = new TradePanel()
-    this.arenaPanel = new ArenaPanel()
+    this.tradePanel = new LazyPanel(
+      () => import('../components/trade-panel').then((m) => new m.TradePanel()),
+      failed('trade panel')
+    )
+    this.arenaPanel = new LazyPanel(
+      () => import('../components/arena-panel').then((m) => new m.ArenaPanel()),
+      failed('arena')
+    )
     this.staffPanel = new StaffPanel()
     this.touchControls = new TouchControls()
 
@@ -148,6 +192,8 @@ export class UIManager {
       this.audioCallbacks.onClick?.()
       this.onToggleBuild?.()
     })
+
+    document.getElementById('toggleMap')?.addEventListener('click', () => this.toggleWorldMap())
 
     this.toggleMarketBtn?.addEventListener('click', () => {
       this.audioCallbacks.onClick?.()
@@ -384,20 +430,56 @@ export class UIManager {
 
   // World map methods
   public setWorldMapSource(source: WorldMapSource) {
-    this.worldMap.setSource(source)
+    this.worldMapSource = source
+    this.worldMap?.setSource(source)
   }
 
   public toggleWorldMap() {
-    this.worldMap.toggle()
+    if (this.worldMap) this.worldMap.toggle()
+    else void this.ensureWorldMap().then((map) => map?.setOpen(true))
   }
 
   public isWorldMapOpen(): boolean {
-    return this.worldMap.isOpen()
+    return this.worldMap?.isOpen() ?? false
   }
 
   /** Called with true when the map opens and false when it closes. */
   public onWorldMapToggle(callback: (open: boolean) => void) {
-    this.worldMap.onToggle(callback)
+    this.worldMapToggleCallback = callback
+    this.worldMap?.onToggle(callback)
+  }
+
+  /** Fetch and build the park map once; resolves to null if its code could not be loaded. */
+  private ensureWorldMap(): Promise<WorldMap | null> {
+    this.worldMapLoading ??= import('../components/world-map').then(
+      ({ WorldMap }) => {
+        const map = new WorldMap()
+        if (this.worldMapSource) map.setSource(this.worldMapSource)
+        if (this.worldMapToggleCallback) map.onToggle(this.worldMapToggleCallback)
+        this.worldMap = map
+        return map
+      },
+      (error: unknown) => {
+        this.worldMapLoading = null
+        console.error('Could not load the park map:', error)
+        this.toast.show('⚠️ Could not load the park map. Reloading the page should fix it.')
+        return null
+      }
+    )
+    return this.worldMapLoading
+  }
+
+  /**
+   * Load the panels that are not part of the first download, so they open at once later.
+   * Called once the game is running; each panel also loads on its own when first opened.
+   */
+  public preloadPanels(): void {
+    void this.ensureWorldMap()
+    void this.marketPanel.ensure()
+    void this.breedingPanel.ensure()
+    void this.ranchBook.ensure()
+    void this.tradePanel.ensure()
+    void this.arenaPanel.ensure()
   }
 
   // Mini-map methods
@@ -725,7 +807,7 @@ export class UIManager {
   /**
    * Get the market panel (selling resources and creatures)
    */
-  public getMarketPanel(): MarketPanel {
+  public getMarketPanel(): LazyMarketPanel {
     return this.marketPanel
   }
 
@@ -739,14 +821,14 @@ export class UIManager {
   /**
    * Get the breeding den panel
    */
-  public getBreedingPanel(): BreedingPanel {
+  public getBreedingPanel(): LazyBreedingPanel {
     return this.breedingPanel
   }
 
   /**
    * Get the Ranch Book (roster and codex)
    */
-  public getRanchBook(): RanchBook {
+  public getRanchBook(): LazyRanchBook {
     return this.ranchBook
   }
 
@@ -761,11 +843,11 @@ export class UIManager {
     return this.staffPanel
   }
 
-  public getArenaPanel(): ArenaPanel {
+  public getArenaPanel(): LazyArenaPanel {
     return this.arenaPanel
   }
 
-  public getTradePanel(): TradePanel {
+  public getTradePanel(): LazyTradePanel {
     return this.tradePanel
   }
 
