@@ -24,6 +24,7 @@ import type { FoodManager } from '@systems/food'
 import type { MapManager, MapSnapshot } from '@systems/maps'
 import type { AutoSeller, AutoSellSnapshot, MarketSnapshot, MarketSystem } from '@systems/market'
 import type { PenGrid, PenGridSnapshot } from '@systems/park'
+import type { PhotoPay, PhotoPaySnapshot } from '@systems/photo'
 import type {
   ProductionSnapshot,
   ProductionSystem,
@@ -64,6 +65,7 @@ export interface ParkTargets {
   staff?: StaffSystem
   assistant?: BreedersAssistant
   tier?: ParkTierTracker
+  photoPay?: PhotoPay
   currency: CurrencyManager
   food: FoodManager
 }
@@ -99,6 +101,8 @@ export interface ParkSave {
   assistant?: AssistantSnapshot
   /** Highest park tier reached. Absent in older saves, where it is worked out from the park. */
   tier?: ParkTierSnapshot
+  /** What each wild creature's photos have paid today. Absent in older saves. */
+  photoPay?: PhotoPaySnapshot
   /** Genome seeds of wild creatures that have been crated, so they don't respawn. */
   capturedSeeds: number[]
 }
@@ -121,6 +125,7 @@ export type ParkSection =
   | 'staff'
   | 'assistant'
   | 'tier'
+  | 'photoPay'
   | 'clock'
   | 'captured'
 
@@ -164,6 +169,7 @@ export function capturePark(
     staff: t.staff?.serialize(),
     assistant: t.assistant?.serialize(),
     tier: t.tier?.serialize(),
+    photoPay: t.photoPay?.serialize(),
     capturedSeeds: [...capturedSeeds],
   }
 }
@@ -260,6 +266,11 @@ export function restorePark(
   if (data.contracts !== undefined && t.contracts) {
     const board = t.contracts
     section('contracts', () => board.restore(data.contracts))
+  }
+  if (t.photoPay) {
+    const pay = t.photoPay
+    if (data.photoPay !== undefined) section('photoPay', () => pay.restore(data.photoPay))
+    else pay.restore({ version: 1, day: 0, paid: [] })
   }
 
   section('captured', () => {

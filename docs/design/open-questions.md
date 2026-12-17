@@ -13,11 +13,9 @@ code: they are choices nobody has made yet. Anything marked **Idea:** is a sugge
    park clock: a 24-minute day with 8 minutes of night (20:00 to 04:00), when the rarest founders
    come out. `N` tells the time instead of switching it. See
    [expeditions and capture](expeditions-and-capture.md).
-3. **Every photo pays.** Each press of `T` pays at least 5 coins, with no cooldown and no check
-   for a new subject, so pressing `T` at an empty field is an income. It also undercuts the
-   careful-photographer play the codex wants.
-   **Idea:** pay only for the first good photo of each creature per day, or only above a score
-   floor. See [photos and codex](photos-and-codex.md).
+3. ~~**Every photo pays.**~~ **Fixed.** A photo with no creature in it pays nothing, and each
+   wild creature pays once per park day. A better shot of it the same day pays the difference.
+   See [photos and codex](photos-and-codex.md).
 
 ## Next in line
 

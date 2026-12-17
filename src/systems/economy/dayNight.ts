@@ -62,3 +62,10 @@ export function describeTimeOfDay(tick: number, secondsPerTick = 1): string {
     ? `🌙 ${formatClock(t)}, night: elusive founders are out. Dawn in about ${span}.`
     : `☀️ ${formatClock(t)}, day. Night falls in about ${span}, when elusive founders come out.`
 }
+
+/** Which park day a tick falls on: 0 for the first, and a new day starts at midnight. */
+export function dayNumber(tick: number): number {
+  const t = Number.isFinite(tick) && tick > 0 ? Math.floor(tick) : 0
+  const minutesPerTick = (24 * 60) / DN.DAY_TICKS
+  return Math.floor((DN.START_HOUR * 60 + t * minutesPerTick) / (24 * 60))
+}

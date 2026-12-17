@@ -1,6 +1,8 @@
 import { GAME_CONFIG } from '@core/constants'
 import { log } from '@core/utils'
 import type { CreatureInstance } from '@systems/creatures'
+import { calculatePhotoReward } from '@systems/currency/currency-rewards'
+import { dayNumber } from '@systems/economy'
 import type { SerializedPhoto } from '@systems/state'
 import type { GameSystems } from '../SystemsCoordinator'
 
@@ -65,12 +67,18 @@ export class PhotoManager {
       timestamp: Date.now(),
     })
 
-    // Calculate and award currency
-    import('@systems/currency/currency-rewards').then(({ calculatePhotoReward }) => {
-      const reward = calculatePhotoReward(result.score)
-      currency.addMoney(reward, `Photo of ${result.creatureName} (${result.score} pts)`)
-      ui.showToast(`+${reward} 🪙`)
-    })
+    // Pay for the photo: once per creature per park day, and a better shot pays the difference
+    const subject = result.creature?.genome.seed ?? null
+    const day = dayNumber(this.systems.simClock.getTick())
+    const pay = this.systems.photoPay.claim(subject, calculatePhotoReward(result.score), day)
+    if (pay > 0) {
+      currency.addMoney(pay, `Photo of ${result.creatureName} (${result.score} pts)`)
+      ui.showToast(`+${pay} 🪙`)
+    } else if (subject === null) {
+      ui.showToast('📷 No creature in frame, so no pay')
+    } else {
+      ui.showToast('📷 Already paid for this one today. A better shot pays the difference.', 2500)
+    }
 
     // Show score feedback
     ui.showScoreToast(result.score)

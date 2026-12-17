@@ -47,6 +47,9 @@ export class PhotoSystem {
     let best: { c: CreatureInstance; score: number } | null = null
 
     for (const c of creatures) {
+      // A hidden creature (an elusive founder by day) can't be photographed
+      if (!c.group.visible) continue
+
       // Quick visibility test
       const clipPos = c.group.position.clone().project(camera)
       if (Math.abs(clipPos.x) > 1 || Math.abs(clipPos.y) > 1 || clipPos.z > 1 || clipPos.z < -1) {

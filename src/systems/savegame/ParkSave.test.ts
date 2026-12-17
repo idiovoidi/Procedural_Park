@@ -12,6 +12,7 @@ import { FoodManager } from '../food'
 import { MapManager } from '../maps'
 import { MarketSystem } from '../market'
 import { PenGrid } from '../park'
+import { PhotoPay } from '../photo/PhotoPay'
 import { ProductionSystem, ResourceInventory } from '../production'
 import { ParkTierTracker } from '../progression'
 import { Roster } from '../roster'
@@ -405,5 +406,40 @@ describe('park tier in a save', () => {
     expect(result.failed).toEqual(['tier'])
     expect(result.restored).toContain('roster')
     expect(b.tier.getTier().id).toBe('settler')
+  })
+})
+
+describe('photo pay in a save', () => {
+  it("keeps today's photo payments, so a reload doesn't pay the same shot again", () => {
+    const a = { ...busyWorld(), photoPay: new PhotoPay() }
+    expect(a.photoPay.claim(42, 30, 2)).toBe(30)
+    const save = JSON.parse(JSON.stringify(capturePark(a, [], 0)))
+    expect(save.photoPay).toEqual({ version: 1, day: 2, paid: [[42, 30]] })
+
+    const b = { ...newWorld(), photoPay: new PhotoPay() }
+    const result = restorePark(b, save, 0)
+    expect(result.restored).toContain('photoPay')
+    expect(b.photoPay.claim(42, 30, 2)).toBe(0)
+    expect(b.photoPay.claim(42, 50, 2)).toBe(20)
+  })
+
+  it('an older save with none starts with nothing paid', () => {
+    const a = busyWorld()
+    const save = JSON.parse(JSON.stringify(capturePark(a, [], 0)))
+    const b = { ...newWorld(), photoPay: new PhotoPay() }
+    b.photoPay.claim(42, 30, 0) // left over from another park: must not stick
+    const result = restorePark(b, save, 0)
+    expect(result.failed).toEqual([])
+    expect(b.photoPay.claim(42, 30, 0)).toBe(30)
+  })
+
+  it('a corrupt photo pay record loses only itself', () => {
+    const a = { ...busyWorld(), photoPay: new PhotoPay() }
+    const save = JSON.parse(JSON.stringify(capturePark(a, [], 0)))
+    save.photoPay = { version: 1, day: 'tuesday' }
+    const b = { ...newWorld(), photoPay: new PhotoPay() }
+    const result = restorePark(b, save, 0)
+    expect(result.failed).toEqual(['photoPay'])
+    expect(result.restored).toContain('roster')
   })
 })
