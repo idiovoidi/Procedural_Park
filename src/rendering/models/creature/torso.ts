@@ -5,9 +5,24 @@ import { stretch } from '@systems/creatures/genome/stretch'
 import type { Anatomy } from '@systems/creatures/types'
 import * as THREE from 'three'
 import { getBodyTypeScale, getSizeMultiplier } from './body-types'
+import { getHeadRadii } from './head'
+import { neckBox, neckField, neckFor, withNeck } from './neck'
 import { type CreaturePalette, createCreatureMaterial } from './palette'
-import { blobField, boundsOf, type Ellipsoid, meshSdf } from './sdf'
-import { type BodyBounds, boundsFromBox, shapeForTorso } from './sockets'
+import {
+  type Box,
+  blendIntoGrid,
+  blobField,
+  boundsOf,
+  type Ellipsoid,
+  gridFor,
+  growGrid,
+  meshGrid,
+  type SdfMesh,
+  sampleGrid,
+  sampleGrownGrid,
+  surfaceBox,
+} from './sdf'
+import { type BodyBounds, boundsFromBox, getHeadPosition, shapeForTorso } from './sockets'
 
 export type BodyShell = {
   object: THREE.Object3D
@@ -40,6 +55,8 @@ export function buildTorso(rand: Random, anatomy: Anatomy, palette: CreaturePale
   const material = createCreatureMaterial(anatomy, palette, rand)
   const segments: THREE.Object3D[] = []
   let object: THREE.Object3D
+  // The body's own box, when the mesh has parts (a neck) that sockets should ignore
+  let bodyBox: THREE.Box3 | undefined
 
   switch (anatomy.torsoShape) {
     case 'sphere': {
@@ -86,7 +103,9 @@ export function buildTorso(rand: Random, anatomy: Anatomy, palette: CreaturePale
       break
     }
     case 'sculpted': {
-      object = new THREE.Mesh(buildSculptedGeometry(rand, sizeMultiplier, p), material)
+      const sculpted = buildSculptedGeometry(rand, anatomy, sizeMultiplier, p)
+      object = new THREE.Mesh(sculpted.geometry, material)
+      bodyBox = toBox3(sculpted.bodyBox)
       break
     }
     case 'cloud': {
@@ -99,11 +118,12 @@ export function buildTorso(rand: Random, anatomy: Anatomy, palette: CreaturePale
     }
   }
 
-  // Wrap and recenter so every shape sits on the creature origin.
+  // Wrap and recenter so every shape sits on the creature origin. A sculpted body is measured
+  // without its neck, so limbs, head and the rest sit where they would on a neckless body.
   const shell = new THREE.Group()
   shell.add(object)
   shell.updateMatrixWorld(true)
-  const box = new THREE.Box3().setFromObject(shell)
+  const box = bodyBox ?? new THREE.Box3().setFromObject(shell)
   const center = box.getCenter(new THREE.Vector3())
   object.position.sub(center)
   shell.updateMatrixWorld(true)
@@ -189,6 +209,9 @@ function buildSegmentedBody(
 /** Grid cells along the longest side when meshing a sculpted body (about 2,000 triangles). */
 const SCULPT_CELLS = 26
 
+/** The neck's tube stays at least this many grid cells thick, so it never meshes with holes. */
+const NECK_MIN_CELLS = 1.6
+
 /**
  * The ellipsoids of a sculpted body: chest, hips, belly and sometimes a hump, sized from the
  * creature's proportions and a few rolls of its body stream. How heavy the chest is against
@@ -226,19 +249,65 @@ export function sculptedBodyParts(
   return { parts, blend: 0.45 * Math.min(w, h) }
 }
 
-/** One seamless skin from a smooth union of the sculpted body's ellipsoids (see sdf.ts). */
+/**
+ * One seamless skin from a smooth union of the sculpted body's ellipsoids (see sdf.ts), with
+ * the neck melted in when the creature has a head (see neck.ts). The body is sampled and
+ * measured on its own grid first, exactly as a neckless body, so its box (and with it every
+ * socket and the head's place) doesn't move; the grid then grows by whole cells to take the
+ * neck, reusing every sample it already has.
+ */
 function buildSculptedGeometry(
   rand: Random,
+  anatomy: Anatomy,
   sizeMultiplier: number,
   p: { width: number; height: number; length: number }
-): THREE.BufferGeometry {
+): { geometry: THREE.BufferGeometry; bodyBox: Box } {
   const { parts, blend } = sculptedBodyParts(rand, sizeMultiplier, p)
-  const mesh = meshSdf(blobField(parts, blend), boundsOf(parts, blend), SCULPT_CELLS)
+  const body = blobField(parts, blend)
+  const uvBox = boundsOf(parts, blend)
+  const grid = gridFor(uvBox, SCULPT_CELLS)
+  const bodySamples = sampleGrid(body, grid)
+  const bodyBox = surfaceBox(bodySamples, grid)
+
+  let mesh: SdfMesh
+  if (anatomy.hasHead) {
+    const thickness = 0.8 + rand() * 0.4
+    const neck = neckFor(
+      parts[0],
+      headCenterIn(anatomy, bodyBox),
+      getHeadRadii(anatomy),
+      thickness,
+      NECK_MIN_CELLS * grid.step
+    )
+    const box = neckBox(neck)
+    const grown = growGrid(grid, box)
+    const samples = sampleGrownGrid(body, grown, grid, bodySamples)
+    blendIntoGrid(samples, grown, box, neckField(neck), neck.blend)
+    mesh = meshGrid(withNeck(body, neck), samples, grown, uvBox)
+  } else {
+    mesh = meshGrid(body, bodySamples, grid, uvBox)
+  }
+
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.BufferAttribute(mesh.positions, 3))
   geometry.setAttribute('normal', new THREE.BufferAttribute(mesh.normals, 3))
   geometry.setAttribute('uv', new THREE.BufferAttribute(mesh.uvs, 2))
   geometry.setIndex(new THREE.BufferAttribute(mesh.indices, 1))
   geometry.computeBoundingSphere()
-  return geometry
+  return { geometry, bodyBox }
+}
+
+/**
+ * Where the head will sit, in the sculpted field's own frame: the socket the head builder uses
+ * (which is relative to the recentered body) moved back by the body's center.
+ */
+function headCenterIn(anatomy: Anatomy, bodyBox: Box): [number, number, number] {
+  const box = toBox3(bodyBox)
+  const head = getHeadPosition(anatomy, boundsFromBox(box, shapeForTorso('sculpted')))
+  head.add(box.getCenter(new THREE.Vector3()))
+  return [head.x, head.y, head.z]
+}
+
+function toBox3(box: Box): THREE.Box3 {
+  return new THREE.Box3(new THREE.Vector3(...box.min), new THREE.Vector3(...box.max))
 }

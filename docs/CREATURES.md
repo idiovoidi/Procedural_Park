@@ -125,3 +125,12 @@ of wild creatures get it, and each sculpted creature rolls its own chest, hips, 
 The report now lists torso shares, and a rail keeps all eight outlines in play with none above
 30%. Some wild creatures on existing maps now have a sculpted body, which makes them a different
 species; owned creatures keep their saved genomes and look the same.
+
+## Sculpted necks (2026-12-17)
+
+Sculpted creatures with a head now grow a neck as part of the same skin: a tapered tube from the
+chest into the skull and a throat that flares into the underside of the head (`neck.ts`). The
+skull stays its own object and covers the end. The body is measured without the neck, so every
+part sits exactly where it did, and owned sculpted creatures keep their body and gain only the
+neck. About 5 ms once at spawn, about the same as a neckless body before, because the mesher also
+got faster.

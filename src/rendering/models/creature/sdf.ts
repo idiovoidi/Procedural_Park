@@ -107,43 +107,165 @@ const CELL_EDGES: ReadonlyArray<readonly [number, number]> = [
   [3, 7],
 ]
 
+/** Distance to a capsule from `a` to `b` whose radius runs from `ra` at `a` to `rb` at `b`. */
+export function sdTaperedCapsule(
+  x: number,
+  y: number,
+  z: number,
+  a: readonly [number, number, number],
+  b: readonly [number, number, number],
+  ra: number,
+  rb: number
+): number {
+  const bx = b[0] - a[0]
+  const by = b[1] - a[1]
+  const bz = b[2] - a[2]
+  const px = x - a[0]
+  const py = y - a[1]
+  const pz = z - a[2]
+  const lengthSq = bx * bx + by * by + bz * bz
+  const t = lengthSq > 0 ? Math.max(0, Math.min(1, (px * bx + py * by + pz * bz) / lengthSq)) : 0
+  const dx = px - bx * t
+  const dy = py - by * t
+  const dz = pz - bz * t
+  return Math.sqrt(dx * dx + dy * dy + dz * dz) - (ra + (rb - ra) * t)
+}
+
+/** A regular sampling grid: `n` points per axis, `step` apart, starting at `origin`. */
+export type Grid = {
+  origin: [number, number, number]
+  step: number
+  n: [number, number, number]
+}
+
 /**
- * Mesh the zero surface of `sdf` inside `box` with surface nets. `cells` is the number of grid
- * cells along the longest side. UVs wrap around the body's length axis (z) with the seam along
- * the belly, so pattern textures run the way they do on the primitive torsos.
+ * The grid for meshing `box` with `cells` cells along its longest side, plus one cell of
+ * margin all round so the surface never touches the border.
  */
-export function meshSdf(sdf: Sdf, box: Box, cells: number): SdfMesh {
+export function gridFor(box: Box, cells: number): Grid {
   const size = [box.max[0] - box.min[0], box.max[1] - box.min[1], box.max[2] - box.min[2]]
   const step = Math.max(size[0], size[1], size[2]) / cells
-  // Grid points per axis; one extra cell of margin so the surface never touches the border
-  const n = size.map((s) => Math.ceil(s / step) + 3) as [number, number, number]
-  const origin = box.min.map((m) => m - step) as [number, number, number]
-  const [nx, ny, nz] = n
-  const index = (i: number, j: number, k: number) => i + nx * (j + ny * k)
+  return {
+    origin: box.min.map((m) => m - step) as [number, number, number],
+    step,
+    n: size.map((s) => Math.ceil(s / step) + 3) as [number, number, number],
+  }
+}
 
+/**
+ * `grid` grown by whole cells until it also covers `box` with a cell of margin. The old points
+ * keep their places, so a field sampled on the old grid can be reused on the new one.
+ */
+export function growGrid(grid: Grid, box: Box): Grid {
+  const { origin, step, n } = grid
+  const below = [0, 0, 0] as [number, number, number]
+  const above = [0, 0, 0] as [number, number, number]
+  for (let a = 0; a < 3; a++) {
+    below[a] = Math.max(0, Math.ceil((origin[a] - (box.min[a] - step)) / step - 1e-9))
+    const far = origin[a] + (n[a] - 1) * step
+    above[a] = Math.max(0, Math.ceil((box.max[a] + step - far) / step - 1e-9))
+  }
+  return {
+    origin: origin.map((o, a) => o - below[a] * step) as [number, number, number],
+    step,
+    n: n.map((count, a) => count + below[a] + above[a]) as [number, number, number],
+  }
+}
+
+/** The field's value at every grid point, x fastest. */
+export function sampleGrid(sdf: Sdf, grid: Grid): Float32Array {
+  const { origin, step, n } = grid
+  const [nx, ny, nz] = n
   const field = new Float32Array(nx * ny * nz)
+  let at = 0
   for (let k = 0; k < nz; k++) {
     for (let j = 0; j < ny; j++) {
       for (let i = 0; i < nx; i++) {
-        field[index(i, j, k)] = sdf(
-          origin[0] + i * step,
-          origin[1] + j * step,
-          origin[2] + k * step
-        )
+        field[at++] = sdf(origin[0] + i * step, origin[1] + j * step, origin[2] + k * step)
       }
     }
   }
+  return field
+}
 
-  // One vertex per cell that the surface crosses, at the mean of its edge crossings
+/**
+ * Like `sampleGrid` on `grid`, reading points that `inner` also has from `innerField` instead of
+ * calling `sdf` again. `grid` must be `inner` grown with `growGrid`.
+ */
+export function sampleGrownGrid(
+  sdf: Sdf,
+  grid: Grid,
+  inner: Grid,
+  innerField: Float32Array
+): Float32Array {
+  const { origin, step, n } = grid
+  const [nx, ny, nz] = n
+  const offset = inner.origin.map((o, a) => Math.round((o - origin[a]) / step))
+  const field = new Float32Array(nx * ny * nz)
+  let at = 0
+  for (let k = 0; k < nz; k++) {
+    const ik = k - offset[2]
+    for (let j = 0; j < ny; j++) {
+      const ij = j - offset[1]
+      for (let i = 0; i < nx; i++) {
+        const ii = i - offset[0]
+        field[at++] =
+          ii >= 0 && ij >= 0 && ik >= 0 && ii < inner.n[0] && ij < inner.n[1] && ik < inner.n[2]
+            ? innerField[ii + inner.n[0] * (ij + inner.n[1] * ik)]
+            : sdf(origin[0] + i * step, origin[1] + j * step, origin[2] + k * step)
+      }
+    }
+  }
+  return field
+}
+
+/**
+ * Melt `part` into an already sampled field with a smooth union of blend distance `blend`, at
+ * the grid points inside `box` only. Keep `box` at least two blend distances clear of the part,
+ * so the points left out are ones the union wouldn't change.
+ */
+export function blendIntoGrid(
+  field: Float32Array,
+  grid: Grid,
+  box: Box,
+  part: Sdf,
+  blend: number
+): void {
+  const { origin, step, n } = grid
+  const [nx, ny] = n
+  const from = box.min.map((m, a) => Math.max(0, Math.floor((m - origin[a]) / step)))
+  const to = box.max.map((m, a) => Math.min(n[a] - 1, Math.ceil((m - origin[a]) / step)))
+  for (let k = from[2]; k <= to[2]; k++) {
+    for (let j = from[1]; j <= to[1]; j++) {
+      for (let i = from[0]; i <= to[0]; i++) {
+        const at = i + nx * (j + ny * k)
+        const value = part(origin[0] + i * step, origin[1] + j * step, origin[2] + k * step)
+        field[at] = smoothUnion(field[at], value, blend)
+      }
+    }
+  }
+}
+
+/** Surface nets vertices: one per cell the surface crosses, at the mean of its edge crossings. */
+function surfaceVertices(
+  field: Float32Array,
+  grid: Grid
+): { positions: number[]; cellVertex: Int32Array } {
+  const { origin, step, n } = grid
+  const [nx, ny, nz] = n
   const cellVertex = new Int32Array(nx * ny * nz).fill(-1)
   const positions: number[] = []
   const corner = new Float64Array(8)
+  // Index offsets of a cell's 8 corners from its lowest corner
+  const cornerOffset = [0, 1, nx, nx + 1, nx * ny, nx * ny + 1, nx * ny + nx, nx * ny + nx + 1]
   for (let k = 0; k < nz - 1; k++) {
     for (let j = 0; j < ny - 1; j++) {
+      const row = nx * (j + ny * k)
       for (let i = 0; i < nx - 1; i++) {
+        const base = row + i
         let inside = 0
         for (let c = 0; c < 8; c++) {
-          const v = field[index(i + (c & 1), j + ((c >> 1) & 1), k + ((c >> 2) & 1))]
+          const v = field[base + cornerOffset[c]]
           corner[c] = v
           if (v < 0) inside++
         }
@@ -162,7 +284,7 @@ export function meshSdf(sdf: Sdf, box: Box, cells: number): SdfMesh {
           sz += ((a >> 2) & 1) + (((b >> 2) & 1) - ((a >> 2) & 1)) * t
           crossings++
         }
-        cellVertex[index(i, j, k)] = positions.length / 3
+        cellVertex[base] = positions.length / 3
         positions.push(
           origin[0] + (i + sx / crossings) * step,
           origin[1] + (j + sy / crossings) * step,
@@ -171,6 +293,45 @@ export function meshSdf(sdf: Sdf, box: Box, cells: number): SdfMesh {
       }
     }
   }
+  return { positions, cellVertex }
+}
+
+/**
+ * The box around the surface that meshing this grid would give, read off the same vertices
+ * (rounded to the mesh's float precision), without building the mesh.
+ */
+export function surfaceBox(field: Float32Array, grid: Grid): Box {
+  const { positions } = surfaceVertices(field, grid)
+  const min: [number, number, number] = [Infinity, Infinity, Infinity]
+  const max: [number, number, number] = [-Infinity, -Infinity, -Infinity]
+  for (let v = 0; v < positions.length; v += 3) {
+    for (let a = 0; a < 3; a++) {
+      const value = Math.fround(positions[v + a])
+      if (value < min[a]) min[a] = value
+      if (value > max[a]) max[a] = value
+    }
+  }
+  return { min, max }
+}
+
+/**
+ * Mesh the zero surface of `sdf` inside `box` with surface nets. `cells` is the number of grid
+ * cells along the longest side. UVs wrap around the body's length axis (z) with the seam along
+ * the belly, so pattern textures run the way they do on the primitive torsos.
+ */
+export function meshSdf(sdf: Sdf, box: Box, cells: number): SdfMesh {
+  const grid = gridFor(box, cells)
+  return meshGrid(sdf, sampleGrid(sdf, grid), grid, box)
+}
+
+/**
+ * Mesh an already sampled grid of `sdf`. `uvBox` sets the axis the UVs wrap around and the
+ * length they run over, so a body keeps its pattern when parts are added to its field.
+ */
+export function meshGrid(sdf: Sdf, field: Float32Array, grid: Grid, uvBox: Box): SdfMesh {
+  const [nx, ny, nz] = grid.n
+  const index = (i: number, j: number, k: number) => i + nx * (j + ny * k)
+  const { positions, cellVertex } = surfaceVertices(field, grid)
 
   // A quad across every grid edge the surface crosses, joining the four cells around that edge
   const quads: number[] = []
@@ -184,17 +345,23 @@ export function meshSdf(sdf: Sdf, box: Box, cells: number): SdfMesh {
     // The two other axes, in an order that keeps winding consistent
     const u = axes[(axis + 1) % 3]
     const v = axes[(axis + 2) % 3]
+    const along = index(dx, dy, dz)
+    const du = index(u[0], u[1], u[2])
+    const dv = index(v[0], v[1], v[2])
     for (let k = 1; k < nz - 1; k++) {
+      if (k + dz >= nz) continue
       for (let j = 1; j < ny - 1; j++) {
+        if (j + dy >= ny) continue
         for (let i = 1; i < nx - 1; i++) {
-          if (i + dx >= nx || j + dy >= ny || k + dz >= nz) continue
-          const a = field[index(i, j, k)]
-          const b = field[index(i + dx, j + dy, k + dz)]
+          if (i + dx >= nx) continue
+          const at = index(i, j, k)
+          const a = field[at]
+          const b = field[at + along]
           if (a < 0 === b < 0) continue
-          const c0 = cellVertex[index(i - u[0] - v[0], j - u[1] - v[1], k - u[2] - v[2])]
-          const c1 = cellVertex[index(i - v[0], j - v[1], k - v[2])]
-          const c2 = cellVertex[index(i, j, k)]
-          const c3 = cellVertex[index(i - u[0], j - u[1], k - u[2])]
+          const c0 = cellVertex[at - du - dv]
+          const c1 = cellVertex[at - dv]
+          const c2 = cellVertex[at]
+          const c3 = cellVertex[at - du]
           if (c0 < 0 || c1 < 0 || c2 < 0 || c3 < 0) continue
           // Face outward: from inside (negative) toward outside
           if (a < 0) quads.push(c0, c1, c2, c3)
@@ -204,7 +371,7 @@ export function meshSdf(sdf: Sdf, box: Box, cells: number): SdfMesh {
     }
   }
 
-  return finishMesh(sdf, positions, quads, step, box)
+  return finishMesh(sdf, positions, quads, grid.step, uvBox)
 }
 
 /** Normals from the field's gradient, wrapped UVs, and seam vertices split so UVs don't smear. */
@@ -242,22 +409,28 @@ function finishMesh(
   const seamCopy = new Map<number, number>()
   const indices: number[] = []
   const pushTriangle = (a: number, b: number, c: number) => {
+    const ua = out.uv[a * 2]
+    const ub = out.uv[b * 2]
+    const uc = out.uv[c * 2]
+    if (Math.max(ua, ub, uc) - Math.min(ua, ub, uc) <= 0.5) {
+      indices.push(a, b, c)
+      return
+    }
+    // The triangle straddles the seam: point its low-u corners at copies shifted by one
     const tri = [a, b, c]
-    const us = tri.map((t) => out.uv[t * 2])
-    if (Math.max(...us) - Math.min(...us) > 0.5) {
-      for (let t = 0; t < 3; t++) {
-        if (us[t] >= 0.5) continue
-        const original = tri[t]
-        let copy = seamCopy.get(original)
-        if (copy === undefined) {
-          copy = out.p.length / 3
-          out.p.push(out.p[original * 3], out.p[original * 3 + 1], out.p[original * 3 + 2])
-          out.n.push(out.n[original * 3], out.n[original * 3 + 1], out.n[original * 3 + 2])
-          out.uv.push(out.uv[original * 2] + 1, out.uv[original * 2 + 1])
-          seamCopy.set(original, copy)
-        }
-        tri[t] = copy
+    const us = [ua, ub, uc]
+    for (let t = 0; t < 3; t++) {
+      if (us[t] >= 0.5) continue
+      const original = tri[t]
+      let copy = seamCopy.get(original)
+      if (copy === undefined) {
+        copy = out.p.length / 3
+        out.p.push(out.p[original * 3], out.p[original * 3 + 1], out.p[original * 3 + 2])
+        out.n.push(out.n[original * 3], out.n[original * 3 + 1], out.n[original * 3 + 2])
+        out.uv.push(out.uv[original * 2] + 1, out.uv[original * 2 + 1])
+        seamCopy.set(original, copy)
       }
+      tri[t] = copy
     }
     indices.push(tri[0], tri[1], tri[2])
   }
