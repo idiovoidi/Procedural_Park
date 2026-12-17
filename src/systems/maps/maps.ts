@@ -23,7 +23,8 @@ export interface MapDef {
   wildCount: number
   archetypeLean: Readonly<Record<CreatureArchetype, number>>
   rarityBonus: number
-  unlock: { coins: number; ownedSpecies: number }
+  /** `tier` is the park tier id (`GAME_CONFIG.PARK_TIERS`) the map opens at. */
+  unlock: { coins: number; ownedSpecies: number; tier: string }
 }
 
 export const EXPEDITION_MAPS: readonly MapDef[] = GAME_CONFIG.MAPS.EXPEDITIONS as readonly MapDef[]

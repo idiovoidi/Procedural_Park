@@ -6,12 +6,9 @@ code: they are choices nobody has made yet. Anything marked **Idea:** is a sugge
 
 ## The big three
 
-1. **Park tiers unlock nothing.** The five tiers (Hobby Farm to Legend) only make contracts
-   harder. Nothing new opens as the park grows, so the middle of the game has no milestones.
-   The roadmap has "Park tiers 3: unlock by tier" waiting.
-   **Idea:** gate the second and third maps, the breeders' assistant, the arena ladder and the
-   bigger pen pieces behind tiers, so each tier is a visible reward. See
-   [progression](progression.md).
+1. ~~**Park tiers unlock nothing.**~~ Fixed: each tier now opens something (Saltmarsh and keepers
+   at Keeper, Glimmer Caves, silos and valves at Curator, assistants at Director, a fifth contract
+   at Legend). See [progression](progression.md).
 2. **Night is a key press, not a time of day.** The rarest founders (rarity 0.8 and up) only
    come out at night, but night is the `N` toggle, with no clock or cost. The "come back at night"
    challenge is free.

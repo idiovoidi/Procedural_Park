@@ -164,12 +164,20 @@ export function generateContract(
 
 type Listener = () => void
 
+/** The park tier index from which the board posts one more contract (GDD 15.1, Legend). */
+const EXTRA_SLOT_LEVEL = Math.max(
+  0,
+  GAME_CONFIG.PARK_TIERS.findIndex((t) => t.id === GAME_CONFIG.TIER_UNLOCKS.contractSlot.tier)
+)
+/** Slots the board can hold: the usual ones plus the one a Legend park opens. */
+const MAX_SLOTS = C.BOARD_SLOTS + 1
+
 export class ContractBoard {
   private readonly roster: Roster
   private readonly purse: CoinPurse
   private readonly baseSeed: number
-  private slots: Array<Contract | null> = Array.from({ length: C.BOARD_SLOTS }, () => null)
-  private refillAt: number[] = Array.from({ length: C.BOARD_SLOTS }, () => 0)
+  private slots: Array<Contract | null> = Array.from({ length: MAX_SLOTS }, () => null)
+  private refillAt: number[] = Array.from({ length: MAX_SLOTS }, () => 0)
   private nextNumber = 1
   private now = 0
   /** Park tier index; new contracts are posted for it. */
@@ -189,6 +197,11 @@ export class ContractBoard {
 
   public getLevel(): number {
     return this.level
+  }
+
+  /** How many contracts the board posts at its level: one more once the park is a Legend. */
+  public activeSlots(): number {
+    return this.level >= EXTRA_SLOT_LEVEL ? MAX_SLOTS : C.BOARD_SLOTS
   }
 
   public getContracts(): Contract[] {
@@ -242,7 +255,7 @@ export class ContractBoard {
         this.slots[slot] = null
         this.refillAt[slot] = tick + C.REPLACE_DELAY_TICKS
         changed = true
-      } else if (!contract && tick >= this.refillAt[slot]) {
+      } else if (!contract && slot < this.activeSlots() && tick >= this.refillAt[slot]) {
         this.slots[slot] = generateContract(
           this.baseSeed,
           this.nextNumber++,
@@ -283,8 +296,8 @@ export class ContractBoard {
     const num = (v: unknown, fallback: number) =>
       typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : fallback
 
-    const slots: Array<Contract | null> = Array.from({ length: C.BOARD_SLOTS }, () => null)
-    s.slots.slice(0, C.BOARD_SLOTS).forEach((raw, i) => {
+    const slots: Array<Contract | null> = Array.from({ length: MAX_SLOTS }, () => null)
+    s.slots.slice(0, MAX_SLOTS).forEach((raw, i) => {
       const c = raw as Partial<Contract> | null
       if (!c || typeof c.id !== 'string' || !Array.isArray(c.requirements)) return
       const reqs = c.requirements.filter(isRequirement)
@@ -299,7 +312,7 @@ export class ContractBoard {
       }
     })
     this.slots = slots
-    this.refillAt = Array.from({ length: C.BOARD_SLOTS }, (_, i) =>
+    this.refillAt = Array.from({ length: MAX_SLOTS }, (_, i) =>
       num((s.refillAt as number[] | undefined)?.[i], 0)
     )
     this.nextNumber = Math.max(1, Math.floor(num(s.nextNumber, 1)))

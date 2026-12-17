@@ -185,3 +185,25 @@ describe('building materials', () => {
     expect(result.target?.materials).toBeUndefined()
   })
 })
+
+describe('tier lock', () => {
+  it('refuses a locked piece with the reason, charges nothing, and keeps one already built', () => {
+    const { build, wallet, place, pen, grid } = setup()
+    pen()
+    expect(place('silo', { x: 0, z: 0 }).ok).toBe(true) // built before the lock
+    build.setLock((tool) => (tool === 'silo' ? 'Opens at the Curator park tier' : null))
+    expect(build.toolLock('silo')).toBe('Opens at the Curator park tier')
+    expect(build.toolLock('trough')).toBeNull()
+
+    const before = wallet.getBalance()
+    const result = place('silo', { x: 1, z: 1 })
+    expect(result).toMatchObject({ ok: false, message: 'Opens at the Curator park tier' })
+    expect(wallet.getBalance()).toBe(before)
+    expect(grid.getProps({ x: 1, z: 1 })).toEqual([])
+    expect(grid.getProps({ x: 0, z: 0 })).toEqual(['silo'])
+    expect(place('trough', { x: 1, z: 1 }).ok).toBe(true)
+
+    build.setLock(null)
+    expect(place('silo', { x: 2, z: 2 }).ok).toBe(true)
+  })
+})

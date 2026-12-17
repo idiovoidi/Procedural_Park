@@ -61,6 +61,8 @@ export interface ParkTierView {
   /** Null at the top tier. */
   next: string | null
   rows: ParkTierRow[]
+  /** What the next tier opens, in plain words (empty at the top). */
+  opens: string[]
 }
 
 export interface RanchBookView {
@@ -405,6 +407,9 @@ export class RanchBook {
     if (!park.next) {
       nodes.push(el('div', 'rb-sub', 'This is the top tier.'))
       return nodes
+    }
+    if (park.opens.length > 0) {
+      nodes.push(el('div', 'rb-sub', `A ${park.next} park opens: ${park.opens.join(', ')}.`))
     }
     nodes.push(el('div', 'rb-sub', `To become a ${park.next} park, reach all three:`))
     for (const row of park.rows) {

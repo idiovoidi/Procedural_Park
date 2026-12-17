@@ -30,7 +30,7 @@ export const GAME_CONFIG = {
           crystalline: 0.05,
         },
         rarityBonus: 0.05,
-        unlock: { coins: 0, ownedSpecies: 0 },
+        unlock: { coins: 0, ownedSpecies: 0, tier: 'settler' },
       },
       {
         id: 'saltmarsh',
@@ -47,7 +47,7 @@ export const GAME_CONFIG = {
           crystalline: 0.05,
         },
         rarityBonus: 0.12,
-        unlock: { coins: 600, ownedSpecies: 4 },
+        unlock: { coins: 600, ownedSpecies: 4, tier: 'keeper' },
       },
       {
         id: 'glimmer-caves',
@@ -64,7 +64,7 @@ export const GAME_CONFIG = {
           crystalline: 1,
         },
         rarityBonus: 0.22,
-        unlock: { coins: 2500, ownedSpecies: 8 },
+        unlock: { coins: 2500, ownedSpecies: 8, tier: 'curator' },
       },
     ],
   },
@@ -580,4 +580,17 @@ export const GAME_CONFIG = {
     { id: 'director', name: 'Director', netWorth: 50000, species: 35, pens: 6 },
     { id: 'legend', name: 'Legend', netWorth: 110000, species: 60, pens: 9 },
   ],
+
+  /**
+   * What each park tier opens (GDD 15.1), beside the maps (each map's `unlock.tier`). Only new
+   * purchases are gated: keepers already hired, pieces already built and maps already unlocked
+   * stay, whatever the save's tier. The balance bot uses none of these, so its pace is unchanged.
+   */
+  TIER_UNLOCKS: {
+    keepers: { tier: 'keeper', label: 'Keepers for your pens' },
+    silo: { tier: 'curator', label: 'Resource silos' },
+    valve: { tier: 'curator', label: 'Auto-sell valves' },
+    assistant: { tier: 'director', label: "Breeders' assistants" },
+    contractSlot: { tier: 'legend', label: 'A fifth contract on the board' },
+  },
 } as const

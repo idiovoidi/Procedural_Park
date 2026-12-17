@@ -84,7 +84,7 @@ the game won't do.
 
 ## Breeders' assistant
 
-Hired in the den panel for one den pen: **400 coins**, then **5 coins a minute**. The player sets
+Hired in the den panel for one den pen once the park is a Director park: **400 coins**, then **5 coins a minute**. The player sets
 a target, either one trait (an archetype, a size, a minimum rarity tier, a part) or an open
 contract's whole ask. Every feeding cycle, if a den is free, the assistant breeds the pair of
 residents whose 24 sample children come closest to the target. Unpaid, it waits.

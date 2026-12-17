@@ -34,7 +34,13 @@ import { AutoSeller, MarketSystem } from '@systems/market'
 import { PenGrid } from '@systems/park'
 import { PhotoSystem } from '@systems/photo'
 import { inventoryCapacity, ProductionSystem, ResourceInventory } from '@systems/production'
-import { ParkTierTracker, readParkStats } from '@systems/progression'
+import {
+  PARK_TIERS,
+  ParkTierTracker,
+  readParkStats,
+  tierLockReason,
+  unlocksBetween,
+} from '@systems/progression'
 import { Roster } from '@systems/roster'
 import { BreedersAssistant, StaffSystem } from '@systems/staff'
 import { createStateSyncHelpers, type GameStateType, IntegratedStateManager } from '@systems/state'
@@ -246,6 +252,9 @@ export class SystemsCoordinator {
     const autoSell = new AutoSeller(market, resources, park)
     simClock.onTick((tick) => autoSell.tick(tick))
 
+    // The park tier; it opens maps, keepers, silos, valves and assistants as it rises
+    const tier = new ParkTierTracker()
+
     // The Contract Board posts and expires requests on the same clock
     const maps = new MapManager()
     const arena = new ArenaSystem(roster, currencyManager)
@@ -258,16 +267,21 @@ export class SystemsCoordinator {
       wallet: currencyManager,
       bag: foodManager,
       prices: (id) => getStoreItem(id)?.price,
+      lock: () => tierLockReason('keepers', tier.getIndex()),
     })
     simClock.onTick((tick) => staff.tick(tick))
     // Ticks after breeding, so dens that hatched this tick are free for the assistant
-    const assistant = new BreedersAssistant({ roster, den: breeding, wallet: currencyManager })
+    const assistant = new BreedersAssistant({
+      roster,
+      den: breeding,
+      wallet: currencyManager,
+      lock: () => tierLockReason('assistant', tier.getIndex()),
+    })
     simClock.onTick((tick) => assistant.tick(tick))
     const contracts = new ContractBoard(roster, currencyManager, GAME_CONFIG.WORLD_SEED)
     simClock.onTick((tick) => contracts.tick(tick))
 
     // The park tier is checked once a feeding cycle, after everything else has run
-    const tier = new ParkTierTracker()
     simClock.onTick((tick) => {
       if (tick % GAME_CONFIG.ECONOMY.FEED_CYCLE_TICKS !== 0) return
       tier.update(readParkStats({ currency: currencyManager, roster, codex, grid: park }))
@@ -286,6 +300,12 @@ export class SystemsCoordinator {
       heightAt: (x, z) => sceneManager.terrainSystem.getFloorHeightAt(x, z),
       layout: sceneManager.layout,
     })
+    // Silos and auto-sell valves open with the Curator tier; pieces already built keep working
+    build
+      .getController()
+      .setLock((tool) =>
+        tool === 'silo' || tool === 'valve' ? tierLockReason(tool, tier.getIndex()) : null
+      )
 
     // Capture: trust from feeding and bait, then a crate into the roster and a pen
     const capture = new CaptureManager({
@@ -361,14 +381,16 @@ export class SystemsCoordinator {
 
     // Park tier: shown beside the coins, with a toast when it rises
     ui.updateParkTier(tier.getTier(), tier.getNext())
-    tier.onChange((reached) => {
+    tier.onChange((reached, previous) => {
       ui.updateParkTier(reached, tier.getNext())
       const next = tier.getNext()
+      const opened = unlocksBetween(PARK_TIERS.indexOf(previous), tier.getIndex())
+      const openedText = opened.length > 0 ? ` Opened: ${opened.join(', ')}.` : ''
       ui.showToast(
         next
-          ? `🏞 Your park is now a ${reached.name} park! Next: ${next.name} (Ranch Book, K, Park tab)`
-          : `🏞 Your park is now a ${reached.name} park, the top tier!`,
-        5000
+          ? `🏞 Your park is now a ${reached.name} park!${openedText} Next: ${next.name} (Ranch Book, K, Park tab)`
+          : `🏞 Your park is now a ${reached.name} park, the top tier!${openedText}`,
+        7000
       )
     })
 

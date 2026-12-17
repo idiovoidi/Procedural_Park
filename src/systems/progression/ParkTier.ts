@@ -5,7 +5,7 @@
  * `GAME_CONFIG.PARK_TIERS`), and a tier once reached is never lost, so selling creatures to fund
  * a big build never knocks a player back down.
  *
- * This slice only tracks and shows the tier; nothing is gated by it yet.
+ * What each tier opens is in `unlocks.ts`.
  */
 
 import { GAME_CONFIG } from '@core/constants'

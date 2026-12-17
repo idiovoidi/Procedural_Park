@@ -25,12 +25,23 @@ reached, is never lost, so selling creatures to fund a big build never knocks a 
 The bot plays far faster than a person; expect a player to take several times longer. The tier
 shows on the coin pill and in the Ranch Book (`K`, Park tab) with progress toward the next.
 
-What a tier does today: it raises contract difficulty and rewards from Director
-([economy.md](economy.md#contracts)). **Nothing is unlocked by tier yet.**
+What a tier does: it opens new things, and from Director it raises contract difficulty and
+rewards ([economy.md](economy.md#contracts)). Numbers: `GAME_CONFIG.TIER_UNLOCKS` and each map's
+`unlock.tier`; code: `src/systems/progression/unlocks.ts`.
 
-**Idea (roadmap, "Park tiers 3"):** gate what GDD 15.1 lists: the second map and contracts at
-Keeper, silos and auto-sell at Curator, keepers and the breeders' assistant at Director, endless
-contracts at Legend. A save keeps whatever it already owns.
+| Tier | Opens |
+|---|---|
+| Settler | Greenwood, pens, troughs, hoppers, bins, farms, dens, the arena |
+| Keeper | the Saltmarsh map; hiring keepers |
+| Curator | the Glimmer Caves map; resource silos and auto-sell valves |
+| Director | hiring breeders' assistants; harder, richer contracts |
+| Legend | a fifth contract on the board; the hardest, richest contracts |
+
+- Only new purchases are gated. A keeper or assistant already hired, a silo or valve already
+  built, or a map already unlocked stays usable whatever a save's tier, so old saves lose nothing.
+- The tier-up toast lists what just opened, and the Ranch Book's Park tab says what the next tier
+  opens. A locked build piece shows a 🔒 on the build bar and says which tier opens it.
+- The balance bot uses none of the gated things, so its pace through the tiers is unchanged.
 
 ## Maps
 
@@ -38,8 +49,8 @@ contracts at Legend. A save keeps whatever it already owns.
 |---|---|---|---|
 | Hub | always open | an even mix, 60 wild creatures | none |
 | Greenwood | free | terrestrial, aerial | +0.05 |
-| Saltmarsh | 600 coins and 4 species | aquatic, ethereal | +0.12 |
-| Glimmer Caves | 2,500 coins and 8 species | crystalline, ethereal | +0.22 |
+| Saltmarsh | Keeper tier, 600 coins and 4 species | aquatic, ethereal | +0.12 |
+| Glimmer Caves | Curator tier, 2,500 coins and 8 species | crystalline, ethereal | +0.22 |
 
 Unlocking is a one-off payment; after that, travel is free. Maps matter because contracts ask
 for archetypes, and aquatic founders really only come from Saltmarsh. See
@@ -60,9 +71,8 @@ species count toward tiers. See [photos-and-codex.md](photos-and-codex.md).
 
 ## Open questions
 
-- Tiers unlock nothing yet, so there is no "new toy" moment when one is reached. "Park tiers 3"
-  on the roadmap fixes that; the question is whether gating silos, valves and staff makes the
-  middle game too slow for a person (the bot needs to reach each tier as a check).
+- Glimmer Caves now waits for Curator (15 species), so a contract asking for a crystalline creature
+  before then has to be met from hub founders or breeding. Watch whether that stalls players.
 - Nothing comes after Legend. Endless contracts are the GDD's answer; a prestige, a second park,
   or seasonal goals are other options.
 - The 60-species goal relies on breeding new species, since the four maps hold 180 wild

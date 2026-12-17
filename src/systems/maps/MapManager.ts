@@ -2,8 +2,9 @@
  * Map manager (GDD 10.1)
  * Which map the player is on, which expeditions are unlocked, and what it takes to unlock one.
  * The hub is always open. Unlocking is a one-off purchase that also needs enough species in
- * the codex; travelling only needs the map to be unlocked. This class is the rules: swapping
- * the terrain and wild creatures on screen is done by whoever listens to `onTravel`.
+ * the codex and the map's park tier; travelling only needs the map to be unlocked. This class is
+ * the rules: swapping the terrain and wild creatures on screen is done by whoever listens to
+ * `onTravel`.
  */
 
 import { GAME_CONFIG } from '@core/constants'
@@ -12,6 +13,17 @@ import { EXPEDITION_MAPS, getMapDef, HUB_ID, type MapDef } from './maps'
 export interface UnlockContext {
   /** Species the player owns (the codex's owned count). */
   ownedSpecies: number
+  /**
+   * The park tier index reached (0 = Settler). Each map opens at the tier in its `unlock.tier`.
+   * Left out, the tier gate is not checked (tests and tools that don't model tiers).
+   */
+  tier?: number
+}
+
+/** The tier index a map opens at, and the tier's name. */
+function mapTier(def: MapDef): { index: number; name: string } {
+  const index = GAME_CONFIG.PARK_TIERS.findIndex((t) => t.id === def.unlock.tier)
+  return index < 0 ? { index: 0, name: '' } : { index, name: GAME_CONFIG.PARK_TIERS[index].name }
 }
 
 export interface MapWallet {
@@ -78,6 +90,10 @@ export class MapManager {
     const def = getMapDef(id)
     if (!def) return { ok: false, reason: 'Unknown map' }
     if (this.isUnlocked(id)) return { ok: false, reason: 'Already unlocked' }
+    const tier = mapTier(def)
+    if (ctx.tier !== undefined && ctx.tier < tier.index) {
+      return { ok: false, reason: `Opens at the ${tier.name} park tier` }
+    }
     if (ctx.ownedSpecies < def.unlock.ownedSpecies) {
       return {
         ok: false,
