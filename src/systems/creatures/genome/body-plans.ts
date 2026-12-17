@@ -47,8 +47,9 @@ export const BODY_PLANS: Record<BodyPlanId, BodyPlan> = {
     locomotion: 'walk',
     archetypes: { terrestrial: 6, crystalline: 1, ethereal: 0.5 },
     torso: [
-      ['capsule', 4],
-      ['ellipsoid', 2],
+      ['capsule', 3],
+      ['sculpted', 4],
+      ['ellipsoid', 1],
       ['box', 2],
       ['sphere', 1],
     ],
@@ -82,8 +83,9 @@ export const BODY_PLANS: Record<BodyPlanId, BodyPlan> = {
     locomotion: 'walk',
     archetypes: { terrestrial: 3, aerial: 1.5, ethereal: 1, crystalline: 1 },
     torso: [
-      ['sphere', 3],
-      ['capsule', 3],
+      ['sphere', 2],
+      ['capsule', 2],
+      ['sculpted', 3],
       ['ellipsoid', 1],
     ],
     bodyTypes: [
@@ -118,7 +120,8 @@ export const BODY_PLANS: Record<BodyPlanId, BodyPlan> = {
     locomotion: 'walk',
     archetypes: { terrestrial: 2, crystalline: 1.5 },
     torso: [
-      ['ellipsoid', 4],
+      ['ellipsoid', 3],
+      ['sculpted', 2],
       ['capsule', 2],
       ['box', 1],
     ],
@@ -180,8 +183,9 @@ export const BODY_PLANS: Record<BodyPlanId, BodyPlan> = {
     locomotion: 'fly',
     archetypes: { aerial: 6, ethereal: 1, crystalline: 0.5 },
     torso: [
-      ['ellipsoid', 4],
-      ['sphere', 3],
+      ['ellipsoid', 3],
+      ['sphere', 2],
+      ['sculpted', 2],
       ['capsule', 2],
     ],
     bodyTypes: [

@@ -16,7 +16,16 @@ export type Anatomy = {
   genes: Genes
   /** Seed for the body pattern texture. */
   patternSeed: number
-  torsoShape: 'sphere' | 'ellipsoid' | 'capsule' | 'box' | 'crystal' | 'cloud' | 'segmented'
+  torsoShape:
+    | 'sphere'
+    | 'ellipsoid'
+    | 'capsule'
+    | 'box'
+    | 'crystal'
+    | 'cloud'
+    | 'segmented'
+    /** One seamless skin from blended ellipsoids (signed distance field, see sdf.ts). */
+    | 'sculpted'
   bodyType: BodyType
   hasHead: boolean
   headSize: number

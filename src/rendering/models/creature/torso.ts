@@ -6,6 +6,7 @@ import type { Anatomy } from '@systems/creatures/types'
 import * as THREE from 'three'
 import { getBodyTypeScale, getSizeMultiplier } from './body-types'
 import { type CreaturePalette, createCreatureMaterial } from './palette'
+import { blobField, boundsOf, type Ellipsoid, meshSdf } from './sdf'
 import { type BodyBounds, boundsFromBox, shapeForTorso } from './sockets'
 
 export type BodyShell = {
@@ -82,6 +83,10 @@ export function buildTorso(rand: Random, anatomy: Anatomy, palette: CreaturePale
         material
       )
       object.scale.set(0.85 * p.width, 1.15 * p.height, 0.85 * p.length)
+      break
+    }
+    case 'sculpted': {
+      object = new THREE.Mesh(buildSculptedGeometry(rand, sizeMultiplier, p), material)
       break
     }
     case 'cloud': {
@@ -179,4 +184,61 @@ function buildSegmentedBody(
     z -= radius * 1.15 * p.length
   }
   return body
+}
+
+/** Grid cells along the longest side when meshing a sculpted body (about 2,000 triangles). */
+const SCULPT_CELLS = 26
+
+/**
+ * The ellipsoids of a sculpted body: chest, hips, belly and sometimes a hump, sized from the
+ * creature's proportions and a few rolls of its body stream. How heavy the chest is against
+ * the hips, how much the belly sags and whether there is a hump give outlines the primitive
+ * torsos can't: barrel-chested, pear-shaped, pot-bellied, hunched. Exported for tests.
+ */
+export function sculptedBodyParts(
+  rand: Random,
+  sizeMultiplier: number,
+  p: { width: number; height: number; length: number }
+): { parts: Ellipsoid[]; blend: number } {
+  const w = 0.36 * sizeMultiplier * p.width
+  const h = 0.3 * sizeMultiplier * p.height
+  const l = 0.62 * sizeMultiplier * p.length
+  const chest = 0.78 + rand() * 0.47
+  const hips = 0.78 + rand() * 0.47
+  const sag = rand()
+  const hump = rand() < 0.35 ? 0.55 + rand() * 0.45 : 0
+  const humpAt = rand() * 2 - 1
+
+  const parts: Ellipsoid[] = [
+    { center: [0, 0.08 * h, 0.42 * l], radius: [w * chest, h * chest, 0.5 * l] },
+    { center: [0, -0.04 * h, -0.42 * l], radius: [0.92 * w * hips, 0.95 * h * hips, 0.48 * l] },
+    {
+      center: [0, -0.28 * h * sag, 0],
+      radius: [w * (0.82 + 0.25 * sag), h * (0.8 + 0.2 * sag), 0.55 * l],
+    },
+  ]
+  if (hump > 0) {
+    parts.push({
+      center: [0, 0.62 * h, 0.3 * l * humpAt],
+      radius: [0.5 * w * hump, 0.55 * h * hump, 0.38 * l],
+    })
+  }
+  return { parts, blend: 0.45 * Math.min(w, h) }
+}
+
+/** One seamless skin from a smooth union of the sculpted body's ellipsoids (see sdf.ts). */
+function buildSculptedGeometry(
+  rand: Random,
+  sizeMultiplier: number,
+  p: { width: number; height: number; length: number }
+): THREE.BufferGeometry {
+  const { parts, blend } = sculptedBodyParts(rand, sizeMultiplier, p)
+  const mesh = meshSdf(blobField(parts, blend), boundsOf(parts, blend), SCULPT_CELLS)
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.BufferAttribute(mesh.positions, 3))
+  geometry.setAttribute('normal', new THREE.BufferAttribute(mesh.normals, 3))
+  geometry.setAttribute('uv', new THREE.BufferAttribute(mesh.uvs, 2))
+  geometry.setIndex(new THREE.BufferAttribute(mesh.indices, 1))
+  geometry.computeBoundingSphere()
+  return geometry
 }
