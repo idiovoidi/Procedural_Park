@@ -33,6 +33,7 @@ describe('display settings', () => {
       highContrast: true,
       reducedMotion: true,
       touch: 'on',
+      shellFur: true,
     } as const
     saveDisplaySettings(settings, storage)
     expect(loadDisplaySettings(storage)).toEqual(settings)
@@ -49,6 +50,12 @@ describe('display settings', () => {
     for (const junk of [null, 5, 'text', [1, 2], undefined]) {
       expect(sanitizeDisplaySettings(junk)).toEqual(DEFAULT_DISPLAY_SETTINGS)
     }
+  })
+
+  it('keep shell fur off unless the player turned it on', () => {
+    expect(DEFAULT_DISPLAY_SETTINGS.shellFur).toBe(false)
+    expect(sanitizeDisplaySettings({ shellFur: true }).shellFur).toBe(true)
+    expect(sanitizeDisplaySettings({ shellFur: 'yes' }).shellFur).toBe(false)
   })
 
   it('never throw: bad JSON, missing or failing storage', () => {

@@ -88,8 +88,15 @@ together as #42.
   Verify: the necked skin is closed and faces outward, reaches into the skull and leaves the rump
   unchanged (`neck.test.ts`); the neck doesn't move the body's bounds (`torso.test.ts`).
 
-- [ ] **Shell fur trial.** 8 shells on sculpted bodies with fur, near the camera only, behind a
-  setting until the frame time is checked on a real GPU.
+- [x] **Shell fur trial.** (#57) Furry creatures with a soft body (sculpted, sphere,
+  ellipsoid, capsule) draw 8 instanced shells within 12 m and 4 out to 22 m, behind the
+  Settings checkbox "Shell fur (trial)", off by default. Details in `docs/design/creatures.md`.
+  Verify: off builds nothing; on, one instanced mesh reuses the body's buffers and thins with
+  distance; the shader patch fits three.js's standard shader (`shell-fur.test.ts`).
+
+- [ ] **Shell fur on by default?** Needs a look on a real graphics card (`docs/playtest/shell-fur.md`):
+  if the frame time holds with a few furry creatures close by, tie it to Graphics: High or turn
+  it on for everyone; if not, drop it.
 
 ## Approved big features (Mitchell, 2026-12-13)
 

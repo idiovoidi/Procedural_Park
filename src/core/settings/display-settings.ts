@@ -1,7 +1,8 @@
 /**
  * Display and accessibility settings (M7)
- * Graphics quality, interface size, high contrast, reduced motion and touch controls. Stored in
- * the browser so they survive reloads, and tolerant of anything odd found there.
+ * Graphics quality, interface size, high contrast, reduced motion, touch controls and the shell
+ * fur trial. Stored in the browser so they survive reloads, and tolerant of anything odd found
+ * there.
  */
 
 import type { QualitySetting } from '@systems/performance'
@@ -16,6 +17,8 @@ export interface DisplaySettings {
   /** Fewer animations, no film grain or flicker. */
   reducedMotion: boolean
   touch: TouchSetting
+  /** Trial: furry creatures grow shell fur (heavier on the graphics card, so off by default). */
+  shellFur: boolean
 }
 
 export const UI_SCALES = [0.85, 1, 1.15, 1.3, 1.5] as const
@@ -27,6 +30,7 @@ export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
   highContrast: false,
   reducedMotion: false,
   touch: 'auto',
+  shellFur: false,
 }
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>
@@ -56,6 +60,7 @@ export function sanitizeDisplaySettings(
     highContrast: typeof r.highContrast === 'boolean' ? r.highContrast : base.highContrast,
     reducedMotion: typeof r.reducedMotion === 'boolean' ? r.reducedMotion : base.reducedMotion,
     touch: TOUCH.includes(r.touch as TouchSetting) ? (r.touch as TouchSetting) : base.touch,
+    shellFur: typeof r.shellFur === 'boolean' ? r.shellFur : base.shellFur,
   }
 }
 
