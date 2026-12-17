@@ -128,7 +128,7 @@ Mitchell approved park tiers, building materials and a breeders' assistant. Item
   Needs: Breeders' assistant 1.
   Verify: unit test for the target list; in game, hire one and watch a breed start on its own.
 
-- [x] **Park tiers 3: unlock by tier.** (#PR) Done as: Saltmarsh and keepers at Keeper, Glimmer
+- [x] **Park tiers 3: unlock by tier.** (#53) Done as: Saltmarsh and keepers at Keeper, Glimmer
   Caves, silos and valves at Curator, breeders' assistants at Director, a fifth contract slot at
   Legend. Contracts stay open from the start (the balance bot needs them early).
   Original note: Gate what GDD 15.1 lists: the second map and contracts
