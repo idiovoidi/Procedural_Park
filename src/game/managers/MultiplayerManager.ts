@@ -1,12 +1,16 @@
 import { log } from '@core/utils'
 /**
  * MultiplayerManager
- * Manages multiplayer connections and state synchronization
+ * Manages multiplayer connections and state synchronization.
+ *
+ * The online play code (connection dialog, state sync, the friend's avatar) is not part of the
+ * first download: it loads when the player first opens online play, or once the game is idle
+ * (see preload). Until then nobody can be connected, so sends do nothing.
  */
 
 import { GAME_CONFIG } from '@core/constants'
 import { DEFAULT_CONFIG, type GameEvent, type GameState } from '@multiplayer/types'
-import { WebRTCMultiplayer } from '@multiplayer/WebRTCMultiplayer'
+import type { WebRTCMultiplayer } from '@multiplayer/WebRTCMultiplayer'
 import type { AudioManager } from '@systems/audio'
 import type { CameraController } from '@systems/camera'
 import type { createStateSyncHelpers, IntegratedStateManager } from '@systems/state'
@@ -14,7 +18,10 @@ import type { UIManager } from '@ui/managers'
 import type * as THREE from 'three'
 
 export class MultiplayerManager {
-  private multiplayer: WebRTCMultiplayer
+  private multiplayer: WebRTCMultiplayer | null = null
+  private loading: Promise<WebRTCMultiplayer | null> | null = null
+  private scene: THREE.Scene
+  private socialReceiver: ((text: string) => void) | null = null
   private stateManager: IntegratedStateManager
   private syncHelpers: ReturnType<typeof createStateSyncHelpers>
   private uiManager: UIManager
@@ -36,17 +43,45 @@ export class MultiplayerManager {
     this.uiManager = uiManager
     this.audioManager = audioManager
     this.camera = camera
+    this.scene = scene
+  }
 
-    // Initialize multiplayer system
-    this.multiplayer = new WebRTCMultiplayer(scene, DEFAULT_CONFIG)
-    this.setupCallbacks()
+  /** Fetch and build the online play system once; resolves to null if it could not load. */
+  private ensure(): Promise<WebRTCMultiplayer | null> {
+    this.loading ??= import('@multiplayer/WebRTCMultiplayer').then(
+      ({ WebRTCMultiplayer }) => {
+        const multiplayer = new WebRTCMultiplayer(this.scene, DEFAULT_CONFIG)
+        this.setupCallbacks(multiplayer)
+        if (this.socialReceiver) multiplayer.onSocial = this.socialReceiver
+        this.multiplayer = multiplayer
+        return multiplayer
+      },
+      (error: unknown) => {
+        this.loading = null
+        console.error('Could not load online play:', error)
+        this.uiManager.showToast('⚠️ Could not load online play. Reloading the page should fix it.')
+        return null
+      }
+    )
+    return this.loading
+  }
+
+  /** Load online play ahead of time (the game is running and idle), so it opens at once. */
+  public preload(): void {
+    void this.ensure()
+  }
+
+  /** Open or close the online play dialog, loading it first if needed. */
+  public toggleUI(): void {
+    if (this.multiplayer) this.multiplayer.toggleUI()
+    else void this.ensure().then((multiplayer) => multiplayer?.showUI())
   }
 
   /**
    * Setup multiplayer callbacks
    */
-  private setupCallbacks(): void {
-    this.multiplayer.onConnected = () => {
+  private setupCallbacks(multiplayer: WebRTCMultiplayer): void {
+    multiplayer.onConnected = () => {
       log.debug('Connected to peer!')
       this.uiManager.showToast('🌐 Connected to friend!')
       this.onConnectionChanged(true)
@@ -59,7 +94,7 @@ export class MultiplayerManager {
       })
     }
 
-    this.multiplayer.onDisconnected = () => {
+    multiplayer.onDisconnected = () => {
       log.debug('Disconnected from peer')
       this.uiManager.showToast('🌐 Disconnected from friend')
       this.onConnectionChanged(false)
@@ -75,7 +110,7 @@ export class MultiplayerManager {
       })
     }
 
-    this.multiplayer.onPeerStateUpdate = (state: GameState) => {
+    multiplayer.onPeerStateUpdate = (state: GameState) => {
       // Update peer position in state
       this.stateManager.updateMultiplayerState({
         peerPosition: state.position,
@@ -84,14 +119,14 @@ export class MultiplayerManager {
       })
     }
 
-    this.multiplayer.onGameEvent = (event: GameEvent) => {
+    multiplayer.onGameEvent = (event: GameEvent) => {
       if (event.type === 'photo') {
         this.uiManager.showToast('📸 Friend took a photo!')
         this.audioManager.playSoundEffect('camera_shutter', GAME_CONFIG.AUDIO_PHOTO_SCORE)
       }
     }
 
-    this.multiplayer.onError = (error: Error) => {
+    multiplayer.onError = (error: Error) => {
       console.error('Multiplayer error:', error)
       this.uiManager.showToast(`❌ Multiplayer error: ${error.message}`)
 
@@ -106,7 +141,7 @@ export class MultiplayerManager {
    * Update multiplayer system
    */
   public update(dt: number): void {
-    if (this.multiplayer.isConnected()) {
+    if (this.multiplayer?.isConnected()) {
       this.multiplayer.update(dt)
       this.syncStateToMultiplayer()
     }
@@ -134,24 +169,25 @@ export class MultiplayerManager {
       timestamp: packet.timestamp,
     }
 
-    this.multiplayer.sendGameState(state)
+    this.multiplayer?.sendGameState(state)
   }
 
   /** Send a social-channel text frame to the friend. */
   public sendSocial(text: string): boolean {
-    return this.multiplayer.sendSocial(text)
+    return this.multiplayer?.sendSocial(text) ?? false
   }
 
   /** Receive the friend's social-channel text frames. */
   public setSocialReceiver(receiver: (text: string) => void): void {
-    this.multiplayer.onSocial = receiver
+    this.socialReceiver = receiver
+    if (this.multiplayer) this.multiplayer.onSocial = receiver
   }
 
   /**
    * Send photo event to peer
    */
   public sendPhotoEvent(): void {
-    if (this.multiplayer.isConnected()) {
+    if (this.multiplayer?.isConnected()) {
       this.multiplayer.sendEvent({
         type: 'photo',
         timestamp: performance.now(),
@@ -163,13 +199,11 @@ export class MultiplayerManager {
    * Check if connected
    */
   public isConnected(): boolean {
-    return this.multiplayer.isConnected()
+    return this.multiplayer?.isConnected() ?? false
   }
 
-  /**
-   * Get multiplayer instance
-   */
-  public getMultiplayer(): WebRTCMultiplayer {
+  /** The online play system, or null until it has loaded. */
+  public getMultiplayer(): WebRTCMultiplayer | null {
     return this.multiplayer
   }
 }

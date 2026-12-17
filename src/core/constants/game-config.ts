@@ -117,6 +117,8 @@ export const GAME_CONFIG = {
   // Timing
   MAX_FRAME_TIME_MS: 50,
   LOADING_SCREEN_DELAY_MS: 1000,
+  /** Wait after start-up before fetching the panels left out of the first download. */
+  LATE_LOAD_DELAY_MS: 2000,
   AUTO_SAVE_INTERVAL_MS: 120_000,
 
   // Photo scoring thresholds
