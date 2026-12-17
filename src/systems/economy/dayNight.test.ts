@@ -1,6 +1,6 @@
 import { GAME_CONFIG } from '@core/constants'
 import { describe, expect, it } from 'vitest'
-import { describeTimeOfDay, formatClock, isNightHour, timeOfDay } from './dayNight'
+import { dayNumber, describeTimeOfDay, formatClock, isNightHour, timeOfDay } from './dayNight'
 
 const DN = GAME_CONFIG.ECONOMY.DAY_NIGHT
 const PER_HOUR = DN.DAY_TICKS / 24
@@ -61,5 +61,16 @@ describe('day and night', () => {
     const night = describeTimeOfDay((DN.NIGHT_START_HOUR - DN.START_HOUR) * PER_HOUR)
     expect(night).toContain('20:00')
     expect(night).toContain('Dawn in about 8 min')
+  })
+})
+
+describe('park days', () => {
+  it('counts days from the first, turning over at midnight', () => {
+    expect(dayNumber(0)).toBe(0)
+    const midnight = (24 - DN.START_HOUR) * PER_HOUR
+    expect(dayNumber(midnight - 1)).toBe(0)
+    expect(dayNumber(midnight)).toBe(1)
+    expect(dayNumber(midnight + DN.DAY_TICKS)).toBe(2)
+    expect(dayNumber(Number.NaN)).toBe(0)
   })
 })

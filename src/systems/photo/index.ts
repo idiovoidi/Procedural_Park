@@ -1,4 +1,5 @@
 export { CreatureCardExporter, type CreatureCardMetadata } from './CreatureCardExporter'
+export { PhotoPay, type PhotoPaySnapshot } from './PhotoPay'
 export { PhotoSystem } from './PhotoSystem'
 export {
   generateCreatureName,

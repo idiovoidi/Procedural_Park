@@ -144,6 +144,7 @@ export class SaveLoadManager {
       staff: s.staff,
       assistant: s.assistant,
       tier: s.tier,
+      photoPay: s.photoPay,
       currency: s.currency,
       food: s.food,
     }

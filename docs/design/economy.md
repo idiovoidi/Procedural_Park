@@ -82,7 +82,7 @@ Contracts are what make breeding pay: the balance bot that breeds toward contrac
 
 | Source | Pays | Notes |
 |---|---|---|
-| Photo (`T`) | 5, 15, 30 or 50 by score | every photo pays; see [photos-and-codex.md](photos-and-codex.md) |
+| Photo (`T`) | 5, 15, 30 or 50 by score | once per wild creature per park day; see [photos-and-codex.md](photos-and-codex.md) |
 | Feeding a wild creature | 5, or 15 if it loved the food | per feeding, 5 s cooldown per creature |
 | Arena ladder | 40 to 215 for a first win on a rung, 4 a repeat win | about 1,020 coins for all 8 rungs |
 

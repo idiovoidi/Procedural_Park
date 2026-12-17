@@ -32,7 +32,7 @@ import { InputManager } from '@systems/input'
 import { MapManager } from '@systems/maps'
 import { AutoSeller, MarketSystem } from '@systems/market'
 import { PenGrid } from '@systems/park'
-import { PhotoSystem } from '@systems/photo'
+import { PhotoPay, PhotoSystem } from '@systems/photo'
 import { inventoryCapacity, ProductionSystem, ResourceInventory } from '@systems/production'
 import {
   PARK_TIERS,
@@ -56,6 +56,8 @@ export interface GameSystems {
   camera: CameraController
   ui: UIManager
   photo: PhotoSystem
+  /** What photos pay: once per creature per park day. */
+  photoPay: PhotoPay
   audio: AudioManager
   video: VideoRecorder
   debug: DebugPanel
@@ -335,6 +337,7 @@ export class SystemsCoordinator {
       camera: cameraController,
       ui: uiManager,
       photo: photoSystem,
+      photoPay: new PhotoPay(),
       audio: audioManager,
       video: videoRecorder,
       debug: debugPanel,
