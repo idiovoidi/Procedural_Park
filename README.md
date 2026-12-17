@@ -9,7 +9,7 @@
 
 Procedural Park is a first-person creature-ranching and zoo-management game that runs in the browser. Think *Zoo Tycoon* seen from the ground, with the hands-on feed-collect-automate loop of *Slime Rancher*. Every creature is procedurally generated from a genome, so the roster is never the same twice and the breeding game never runs out of new shapes.
 
-> ⚠️ **Early, but playable.** The whole loop from the design document is in (catch, pen, earn, breed, automate, trade), but the art is placeholder and numbers still move. See the [Game Design Document](docs/GDD.md) for the vision and [docs/ROADMAP.md](docs/ROADMAP.md) for what is being worked on next.
+> ⚠️ **Early, but playable.** The whole loop from the design document is in (catch, pen, earn, breed, automate, trade), but the art is placeholder and numbers still move. See the [Game Design Document](docs/GDD.md) for the vision, [docs/design/](docs/design/README.md) for how each system works today, and [docs/ROADMAP.md](docs/ROADMAP.md) for what is being worked on next.
 
 **Play it in the browser:** https://idiovoidi.github.io/Procedural_Park/ (needs WebGL 2).
 
@@ -164,6 +164,7 @@ Procedural_Park/
 ### Docs worth knowing
 
 - [docs/GDD.md](docs/GDD.md) - the game design document
+- [docs/design/](docs/design/README.md) - how the game works today, one page per system, and its open design questions
 - [docs/ROADMAP.md](docs/ROADMAP.md) - the ordered backlog, one pull request per item
 - [docs/AUTODEV.md](docs/AUTODEV.md) - how unattended sessions pick and ship roadmap items
 - [docs/TASKS.md](docs/TASKS.md) - milestones M1 to M7 (done)
