@@ -270,6 +270,8 @@ export class BuildController {
   private readonly stock: MaterialStock | null
   private tool: BuildTool = 'fence'
   private groundType: GroundType = GROUND_TYPES[0]
+  /** Why a tool can't be placed yet (the park tier hasn't opened it), or null. */
+  private lock: ((tool: BuildTool) => string | null) | null = null
 
   /**
    * Without a `stock`, every piece costs coins only (used by tests and tools that don't model
@@ -289,6 +291,19 @@ export class BuildController {
 
   public getTool(): BuildTool {
     return this.tool
+  }
+
+  /**
+   * Gate tools behind the park tier. The callback says why a tool can't be placed yet, or
+   * returns null. Only placing is gated: pieces already built keep working and can be removed.
+   */
+  public setLock(lock: ((tool: BuildTool) => string | null) | null): void {
+    this.lock = lock
+  }
+
+  /** Why a tool can't be placed yet, or null when it is open (always null without a lock). */
+  public toolLock(tool: BuildTool): string | null {
+    return this.lock?.(tool) ?? null
   }
 
   public setTool(tool: BuildTool): void {
@@ -409,6 +424,8 @@ export class BuildController {
       label: TOOL_LABELS[this.tool].toLowerCase(),
       materials: this.priced(materialsFor(this.tool)),
     }
+    const locked = this.toolLock(this.tool)
+    if (locked) return { ...base, valid: false, reason: locked }
     if (!this.grid.inBounds(cell))
       return { ...base, valid: false, reason: 'Outside the build zone' }
     const blocked = this.site?.blockReason(cellShape(cell))

@@ -30,6 +30,11 @@ export interface AssistantDeps {
   roster: Roster
   den: AssistantDen
   wallet: StaffWallet
+  /**
+   * Why hiring is closed (the park tier hasn't opened assistants), or null when it is open. Left
+   * out, hiring is always open. Assistants already hired keep working either way.
+   */
+  lock?: () => string | null
 }
 
 export interface PairScore {
@@ -118,6 +123,8 @@ export class BreedersAssistant {
       return { ok: false, reason: 'This pen has no breeding den' }
     }
     if (this.targets.has(penId)) return { ok: false, reason: 'This pen already has an assistant' }
+    const locked = this.d.lock?.()
+    if (locked) return { ok: false, reason: locked }
     if (!this.d.wallet.removeMoney(A.HIRE_COST, "Hired breeders' assistant")) {
       return { ok: false, reason: `Hiring costs ${A.HIRE_COST} coins` }
     }

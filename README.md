@@ -49,7 +49,7 @@ Newer work is tracked in [docs/ROADMAP.md](docs/ROADMAP.md).
 | Market | Sell resources and creatures |
 | Capture | Trust from feeding, bait, transport crates; some founders only roam at night |
 | Breeding | Breeding Den, pedigree, a codex of species, and a breeders' assistant who breeds toward a target |
-| Park tiers | Settler, Keeper, Curator, Director, Legend, reached by net worth, species and pens; harder contracts at the top tiers |
+| Park tiers | Settler, Keeper, Curator, Director, Legend, reached by net worth, species and pens; each opens something (maps, keepers, silos and valves, assistants, a fifth contract) and the top tiers post harder contracts |
 | Automation | Feeder hoppers, auto-collectors, silos, auto-sell, food farms |
 | Contracts | Contract Board with orders for particular creatures |
 | Expeditions | Extra maps with their own founders and crate capacity |

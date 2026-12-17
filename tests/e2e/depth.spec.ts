@@ -25,6 +25,8 @@ test('inbreeding is flagged, and a keeper looks after a pen', async ({ page }) =
   const setup = await page.evaluate(() => {
     const s = sys()
     s.currency.addMoney(1500, 'test')
+    // Keepers open with the Keeper park tier.
+    s.tier.restore({ version: 1, reached: 1 })
     const c = s.build.getController()
     for (let i = 0; i < 3; i++) {
       const mid = (i + 0.5) * 2

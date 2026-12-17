@@ -36,6 +36,8 @@ test('a stocked pen runs hands-off and sells by itself', async ({ page }) => {
   const result = await page.evaluate(async (best: string) => {
     const s = sys()
     s.currency.addMoney(3000, 'test')
+    // Silos and auto-sell valves open with the Curator park tier.
+    s.tier.restore({ version: 1, reached: 2 })
     const c = s.build.getController()
     const place = (tool: string, x: number, z: number) => {
       c.setTool(tool)

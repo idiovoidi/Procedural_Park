@@ -105,6 +105,32 @@ describe('map manager', () => {
     expect(m.unlock('nowhere', w, { ownedSpecies: 99 }).ok).toBe(false)
   })
 
+  it('opens each map only at its park tier, and keeps a map an old save already unlocked', () => {
+    const tierOf = (id: string) => GAME_CONFIG.PARK_TIERS.findIndex((t) => t.id === id)
+    const keeper = tierOf('keeper')
+    const saltmarsh = getMapDef('saltmarsh')
+    const caves = getMapDef('glimmer-caves')
+    expect(free.unlock.tier).toBe('settler')
+    expect(saltmarsh?.unlock.tier).toBe('keeper')
+    expect(caves?.unlock.tier).toBe('curator')
+
+    const m = new MapManager()
+    const w = wallet(10_000)
+    expect(m.unlock(free.id, w, { ownedSpecies: 0, tier: 0 }).ok).toBe(true)
+    expect(m.unlock('saltmarsh', w, { ownedSpecies: 99, tier: keeper - 1 })).toEqual({
+      ok: false,
+      reason: 'Opens at the Keeper park tier',
+    })
+    expect(w.balance()).toBe(10_000)
+    expect(m.unlock('saltmarsh', w, { ownedSpecies: 99, tier: keeper }).ok).toBe(true)
+    expect(m.unlock('glimmer-caves', w, { ownedSpecies: 99, tier: keeper }).ok).toBe(false)
+
+    // A save that unlocked the caves before tiers gated them can still travel there.
+    const old = new MapManager()
+    expect(old.restore({ version: 1, unlocked: ['glimmer-caves'] })).toBe(true)
+    expect(old.travel('glimmer-caves')).toBe(true)
+  })
+
   it('travels out and back, telling listeners', () => {
     const m = new MapManager()
     m.unlock(free.id, wallet(0), { ownedSpecies: 0 })

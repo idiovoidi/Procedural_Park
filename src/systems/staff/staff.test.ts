@@ -12,7 +12,7 @@ import { StaffSystem } from './StaffSystem'
 const S = GAME_CONFIG.ECONOMY.STAFF
 const CYCLE = GAME_CONFIG.ECONOMY.FEED_CYCLE_TICKS
 
-function setup(coins = 1000) {
+function setup(coins = 1000, lock?: () => string | null) {
   const grid = new PenGrid({ minX: 0, minZ: 0, maxX: 9, maxZ: 9 })
   for (let x = 1; x <= 3; x++) {
     grid.addFence({ x, z: 1, axis: 'h' })
@@ -40,6 +40,7 @@ function setup(coins = 1000) {
     production,
     wallet,
     prices: (id) => prices[id],
+    lock,
     bag: {
       getInventory: () => [...bag].map(([id, quantity]) => ({ id, quantity })),
       removeFood: (id, q) => {
@@ -92,6 +93,28 @@ describe('hiring', () => {
     const poor = setup(S.HIRE_COST - 1)
     expect(poor.staff.hire(poor.penId).ok).toBe(false)
     expect(poor.wallet.getBalance()).toBe(S.HIRE_COST - 1)
+  })
+
+  it('refuses while the park tier has not opened keepers, and charges nothing', () => {
+    let reason: string | null = 'Opens at the Keeper park tier'
+    const { staff, penId, wallet } = setup(1000, () => reason)
+    expect(staff.hire(penId)).toEqual({ ok: false, reason: 'Opens at the Keeper park tier' })
+    expect(wallet.getBalance()).toBe(1000)
+    reason = null
+    expect(staff.hire(penId).ok).toBe(true)
+  })
+
+  it('keeps a keeper hired before the gate at work (an old save keeps what it owns)', () => {
+    const open = setup(1000)
+    open.staff.hire(open.penId)
+    const locked = setup(1000, () => 'Opens at the Keeper park tier')
+    expect(locked.staff.restore(open.staff.serialize())).toBe(true)
+    expect(locked.staff.hasKeeper(locked.penId)).toBe(true)
+    const before = locked.wallet.getBalance()
+    locked.run(1)
+    // Paid and working like any other keeper.
+    expect(locked.wallet.getBalance()).toBeLessThan(before)
+    expect(locked.staff.isUnpaid(locked.penId)).toBe(false)
   })
 
   it('dismissing stops the work and the wage', () => {

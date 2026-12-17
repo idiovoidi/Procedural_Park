@@ -69,7 +69,7 @@ money. One farm about feeds one small creature and pays for itself in about 10 m
 
 ## Keepers
 
-A keeper is hired for one pen: 250 coins, then 3 coins a cycle. Each cycle, if paid, they top up
+A keeper is hired for one pen once the park is a Keeper park: 250 coins, then 3 coins a cycle. Each cycle, if paid, they top up
 the troughs (from your bag first, else they buy at the store), empty the bin into your
 inventory, and add 2 happiness to each resident. If the wage can't be paid they skip the cycle;
 nothing else happens.

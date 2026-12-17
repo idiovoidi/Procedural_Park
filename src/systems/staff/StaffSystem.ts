@@ -29,6 +29,11 @@ export interface StaffDeps {
   bag: FoodBag
   /** Store prices, so a keeper can buy what the bag lacks. */
   prices: (foodId: string) => number | undefined
+  /**
+   * Why hiring is closed (the park tier hasn't opened keepers), or null when it is open. Left
+   * out, hiring is always open. Keepers already hired keep working either way.
+   */
+  lock?: () => string | null
 }
 
 export interface StaffSnapshot {
@@ -66,6 +71,8 @@ export class StaffSystem {
   public hire(penId: string): HireResult {
     if (!this.d.grid.getPen(penId)) return { ok: false, reason: 'That pen is not closed' }
     if (this.keepers.has(penId)) return { ok: false, reason: 'This pen already has a keeper' }
+    const locked = this.d.lock?.()
+    if (locked) return { ok: false, reason: locked }
     if (!this.d.wallet.removeMoney(S.HIRE_COST, 'Hired keeper')) {
       return { ok: false, reason: `Hiring costs ${S.HIRE_COST} coins` }
     }

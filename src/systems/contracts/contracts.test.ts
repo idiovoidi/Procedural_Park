@@ -110,10 +110,16 @@ describe('harder contracts as the park grows', () => {
     board.setLevel(4)
     expect(board.getLevel()).toBe(4)
     board.tick(1)
-    expect(board.getContracts().map((c) => c.id)).toEqual(before)
+    // The posted ones stay (a Legend board also opens a fifth slot beside them).
+    expect(
+      board
+        .getContracts()
+        .slice(0, C.BOARD_SLOTS)
+        .map((c) => c.id)
+    ).toEqual(before)
     board.tick(C.DURATION_TICKS)
     board.tick(C.DURATION_TICKS + C.REPLACE_DELAY_TICKS)
-    const fresh = board.getContracts()
+    const fresh = board.getContracts().slice(0, C.BOARD_SLOTS)
     expect(fresh).toHaveLength(C.BOARD_SLOTS)
     for (const c of fresh) {
       expect(before).not.toContain(c.id)
@@ -129,6 +135,26 @@ describe('contract board', () => {
     const { board } = setup()
     expect(board.getContracts()).toHaveLength(C.BOARD_SLOTS)
     expect(new Set(board.getContracts().map((c) => c.id)).size).toBe(C.BOARD_SLOTS)
+  })
+
+  it('posts a fifth contract once the park is a Legend, and keeps it through a save', () => {
+    const legend = GAME_CONFIG.PARK_TIERS.findIndex((t) => t.id === 'legend')
+    const { board, roster, paid } = setup()
+    board.setLevel(legend - 1)
+    board.tick(2)
+    expect(board.activeSlots()).toBe(C.BOARD_SLOTS)
+    expect(board.getContracts()).toHaveLength(C.BOARD_SLOTS)
+    board.setLevel(legend)
+    expect(board.activeSlots()).toBe(C.BOARD_SLOTS + 1)
+    board.tick(3)
+    expect(board.getContracts()).toHaveLength(C.BOARD_SLOTS + 1)
+    const extra = board.getContracts()[C.BOARD_SLOTS]
+    expect(extra.slot).toBe(C.BOARD_SLOTS)
+
+    const other = new ContractBoard(roster, { addMoney: () => {} }, 42)
+    expect(other.restore(JSON.parse(JSON.stringify(board.serialize())))).toBe(true)
+    expect(other.get(extra.id)).toBeDefined()
+    expect(paid).toEqual([])
   })
 
   it('replaces a contract when it expires', () => {

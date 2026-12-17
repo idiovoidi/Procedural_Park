@@ -59,7 +59,7 @@ Creature prices don't move with demand.
 
 ## Contracts
 
-The Contract Board (tool belt, Board) has **4 slots**. Each contract asks for a creature with 1 to
+The Contract Board (tool belt, Board) has **4 slots** (5 once the park is a Legend). Each contract asks for a creature with 1 to
 3 traits (slots ask for 1, 2, 2 and 3): an archetype, a size, a minimum rarity tier, or an
 optional part. Every contract is built from a real seeded creature, so it can always be met.
 
@@ -97,8 +97,8 @@ These matter in the first minutes and fade after.
 | Land | 150 x 1.3^n per strip, the long-term sink |
 | Breeding fees | 40 to 120 |
 | Crates | 25 each |
-| Map unlocks | 600 and 2,500 |
-| Staff | keeper 250 + 3 a cycle; breeders' assistant 400 + 5 a cycle |
+| Map unlocks | 600 (Keeper tier) and 2,500 (Curator tier) |
+| Staff | keeper 250 + 3 a cycle (from Keeper); breeders' assistant 400 + 5 a cycle (from Director) |
 
 ## Guard rails
 

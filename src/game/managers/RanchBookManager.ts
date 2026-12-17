@@ -4,7 +4,7 @@ import type { Genome } from '@systems/creatures/genome'
 import { getCreatureEconomyProfile, getRarityTier } from '@systems/economy'
 import { creatureValue } from '@systems/market'
 import { canAddOccupant } from '@systems/park'
-import { readParkStats, tierProgress } from '@systems/progression'
+import { readParkStats, tierProgress, unlocksAt } from '@systems/progression'
 import type { CodexRow, PenOption, RanchBookView, RosterRow } from '@ui/components/ranch-book'
 import type { GameSystems } from '../SystemsCoordinator'
 
@@ -213,7 +213,12 @@ export class RanchBookManager {
           readParkStats({ currency, roster, codex, grid: park }),
           tier.getIndex()
         )
-        return { tier: p.tier.name, next: p.next?.name ?? null, rows: p.rows }
+        return {
+          tier: p.tier.name,
+          next: p.next?.name ?? null,
+          rows: p.rows,
+          opens: p.next ? unlocksAt(tier.getIndex() + 1) : [],
+        }
       })(),
     }
   }

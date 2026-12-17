@@ -63,8 +63,8 @@ with.
 | Food farm | 150 | | grows 1.5 servings of berry or fish a cycle |
 | Collector bin | 25 | | holds 100 units of output |
 | Auto-collector | 80 | | empties the pen's bins into your inventory each cycle |
-| Resource silo | 120 | | +500 storage of every resource, park-wide |
-| Auto-sell valve | 150 | | sells output each cycle above a price floor |
+| Resource silo | 120 | | +500 storage of every resource, park-wide (from Curator) |
+| Auto-sell valve | 150 | | sells output each cycle above a price floor (from Curator) |
 | Breeding den | 60 | | one egg at a time |
 | Toy | 15 | 2 down | enrichment; playful creatures want one |
 | Shelter | 20 | 3 fibre | enrichment; shy creatures want one |

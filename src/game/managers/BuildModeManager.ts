@@ -121,7 +121,7 @@ export class BuildModeManager {
         label:
           tool === 'ground'
             ? `Ground: ${GROUND_LABELS[this.controller.getGroundType()]}`
-            : TOOL_LABELS[tool],
+            : `${TOOL_LABELS[tool]}${this.controller.toolLock(tool) ? ' 🔒' : ''}`,
         cost: this.controller.toolCost(tool),
       }))
     )
@@ -187,6 +187,8 @@ export class BuildModeManager {
     const { camera, ui } = this.deps
     // Building is a first-person activity: leave the automatic ride.
     if (camera.getMode() === 'ride') camera.setMode('freeroam')
+    // The park tier may have opened tools since the bar was last drawn.
+    this.refreshHudTools()
     ui.getBuildHud().show()
     this.zoneLine.visible = true
     ui.showToast('🔨 Build mode: click to build, right-click to remove')

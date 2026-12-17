@@ -29,7 +29,7 @@ const genome = (seed: number, wings: number): Genome => {
 }
 
 /** A 5x5 pen with `dens` dens and a second pen with none. */
-function setup(options: { dens?: number; coins?: number } = {}) {
+function setup(options: { dens?: number; coins?: number; lock?: () => string | null } = {}) {
   const grid = new PenGrid({ minX: 0, minZ: 0, maxX: 19, maxZ: 9 })
   const fence = (x0: number, z0: number, n: number) => {
     for (let x = x0; x < x0 + n; x++) {
@@ -50,7 +50,7 @@ function setup(options: { dens?: number; coins?: number } = {}) {
   const roster = new Roster()
   const wallet = new CurrencyManager(options.coins ?? 2000)
   const breeding = new BreedingSystem(roster, grid, wallet, 1337)
-  const assistant = new BreedersAssistant({ roster, den: breeding, wallet })
+  const assistant = new BreedersAssistant({ roster, den: breeding, wallet, lock: options.lock })
   const add = (g: Genome) => roster.add(g, { penId, stats: GOOD })
   /** Run whole feeding cycles, ticking breeding every tick as the game does. */
   let t = 0
@@ -89,6 +89,20 @@ describe("breeders' assistant", () => {
       ok: false,
       reason: `Hiring costs ${A.HIRE_COST} coins`,
     })
+  })
+
+  it('refuses while the park tier has not opened assistants, and charges nothing', () => {
+    const locked = setup({ lock: () => 'Opens at the Director park tier' })
+    expect(locked.assistant.hire(locked.penId, WINGS)).toEqual({
+      ok: false,
+      reason: 'Opens at the Director park tier',
+    })
+    expect(locked.wallet.getBalance()).toBe(2000)
+    // An assistant from an older save is kept.
+    const open = setup()
+    open.assistant.hire(open.penId, WINGS)
+    expect(locked.assistant.restore(open.assistant.serialize())).toBe(true)
+    expect(locked.assistant.hasAssistant(locked.penId)).toBe(true)
   })
 
   it('picks the pair closest to the target and starts the breed on its own', () => {

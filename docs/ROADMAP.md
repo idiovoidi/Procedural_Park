@@ -8,7 +8,7 @@ When an item lands, tick it (`- [x]`) in the same PR and add the PR number, e.g.
 If an item turns out bigger than one PR, split it here into smaller items instead of building it
 all at once. If you find new work, add it as a new item in the right place with a "Verify" line.
 
-**What is left, in order:** Building materials 2, Park tiers 3, Photograph residents, Smaller
+**What is left, in order:** Building materials 2, Photograph residents, Smaller
 first download 2. Fussy eaters and Bot stocks are parked (see their notes); everything under
 "Owner's call" waits for Mitchell.
 
@@ -128,7 +128,10 @@ Mitchell approved park tiers, building materials and a breeders' assistant. Item
   Needs: Breeders' assistant 1.
   Verify: unit test for the target list; in game, hire one and watch a breed start on its own.
 
-- [ ] **Park tiers 3: unlock by tier.** Gate what GDD 15.1 lists: the second map and contracts
+- [x] **Park tiers 3: unlock by tier.** (#PR) Done as: Saltmarsh and keepers at Keeper, Glimmer
+  Caves, silos and valves at Curator, breeders' assistants at Director, a fifth contract slot at
+  Legend. Contracts stay open from the start (the balance bot needs them early).
+  Original note: Gate what GDD 15.1 lists: the second map and contracts
   at Keeper, silos and auto-sell at Curator, keepers and the breeders' assistant at Director,
   endless contracts at Legend. Things a save already owns stay usable whatever its tier.
   Needs: Park tiers 2, Breeders' assistant 2.

@@ -15,12 +15,15 @@ export class MapUIManager {
   }
 
   public initialize(): void {
-    const { ui, maps, currency, codex } = this.systems
+    const { ui, maps, currency, codex, tier } = this.systems
     const panel = ui.getMapPanel()
 
     panel.setCallbacks({
       onUnlock: (id) => {
-        const result = maps.unlock(id, currency, { ownedSpecies: codex.ownedCount() })
+        const result = maps.unlock(id, currency, {
+          ownedSpecies: codex.ownedCount(),
+          tier: tier.getIndex(),
+        })
         ui.showToast(result.ok ? '🧭 Map unlocked' : `⚠️ ${result.reason}`)
       },
       onTravel: (id) => {
@@ -32,6 +35,7 @@ export class MapUIManager {
     maps.onChange(refresh)
     currency.onBalanceChange(refresh)
     codex.onChange(refresh)
+    tier.onChange(refresh)
     refresh()
   }
 
@@ -41,11 +45,11 @@ export class MapUIManager {
   }
 
   private refresh(): void {
-    const { ui, maps, currency, codex } = this.systems
+    const { ui, maps, currency, codex, tier } = this.systems
     const panel = ui.getMapPanel()
     if (!panel.isOpen()) return
 
-    const ctx = { ownedSpecies: codex.ownedCount() }
+    const ctx = { ownedSpecies: codex.ownedCount(), tier: tier.getIndex() }
     const view: MapPanelView = {
       maps: [
         {
