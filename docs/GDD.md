@@ -8,6 +8,7 @@
 | **Platform** | Web (WebGL 2): desktop keyboard + mouse, gamepad, mobile touch |
 | **Tone** | Retro, moody, calm — long, low-pressure sessions |
 | **Reading guide** | ✅ = exists in the codebase today · 🔨 = in the code but needs rework · 🆕 = new, proposed here |
+| **As built** | This is the original plan. For how each system works in the game today, with numbers from the code, see [design/](design/README.md) |
 
 ---
 
