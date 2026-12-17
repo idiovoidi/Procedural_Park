@@ -129,7 +129,10 @@ Mitchell approved park tiers, building materials and a breeders' assistant. Item
   Verify: unit tests for refusing, spending and refunding materials; the opening still works with
   no resources; balance tests pass (update the balance bot to keep the materials it needs).
 
-- [ ] **Building materials 2: show the cost.** The build bar and the placement ghost show the
+- [x] **Building materials 2: show the cost.** The build bar and the aim line under the ghost
+  show the material cost next to the coins. The "queued build" is the piece in hand in build
+  mode: a market sale that would leave too little for it warns first, and a second click sells.
+  Original note: The build bar and the placement ghost show the
   material cost next to the coin cost, and the market warns before selling stock that a queued
   build needs.
   Needs: Building materials 1.

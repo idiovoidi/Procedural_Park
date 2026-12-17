@@ -1,4 +1,5 @@
 import { GAME_CONFIG } from '@core/constants'
+import { GROUND_LABELS, shortAfterSale, TOOL_LABELS } from '@systems/build'
 import { getRarityTier, RESOURCE_BY_ARCHETYPE } from '@systems/economy'
 import { creatureValue } from '@systems/market'
 import { RESOURCE_TYPES } from '@systems/production'
@@ -13,6 +14,8 @@ const RESOURCE_DISPLAY: Record<string, { label: string; icon: string }> = {
   shards: { label: 'Shards', icon: '💠' },
 }
 
+const { WARN_MS } = GAME_CONFIG.ECONOMY.BUILD.MATERIAL_SALE
+
 /**
  * MarketUIManager
  * Connects the market panel to the market, resources, roster and currency: builds the view
@@ -20,6 +23,8 @@ const RESOURCE_DISPLAY: Record<string, { label: string; icon: string }> = {
  */
 export class MarketUIManager {
   private systems: GameSystems
+  /** The last stock warning: a second sale of that resource soon after goes ahead. */
+  private warned: { type: string; at: number } | null = null
 
   constructor(systems: GameSystems) {
     this.systems = systems
@@ -31,10 +36,13 @@ export class MarketUIManager {
 
     panel.setCallbacks({
       onSellResource: (type, units) => {
-        const quote = market.sellResource(type as (typeof RESOURCE_TYPES)[number], units)
+        const resource = type as (typeof RESOURCE_TYPES)[number]
+        if (this.warnBeforeSale([resource], (r) => (r === resource ? units : 0))) return
+        const quote = market.sellResource(resource, units)
         if (quote) ui.showToast(`🪙 +${quote.coins} for ${quote.units} ${type}`)
       },
       onSellAllResources: () => {
+        if (this.warnBeforeSale(RESOURCE_TYPES, (r) => resources.get(r))) return
         const sold = market.sellAllResources()
         const coins = sold.reduce((sum, q) => sum + q.coins, 0)
         if (sold.length > 0) ui.showToast(`🪙 +${coins} from selling everything`)
@@ -59,6 +67,38 @@ export class MarketUIManager {
     roster.onChange(refresh)
     currency.onBalanceChange(refresh)
     refresh()
+  }
+
+  /**
+   * Building materials 2: if a sale would leave too little of a resource for the piece in
+   * hand in build mode (a roof needs fibre), the first click only warns, and a second click
+   * on a sale of that resource within WARN_MS goes ahead. Returns true when it warned
+   * instead of selling.
+   */
+  private warnBeforeSale(
+    types: readonly (typeof RESOURCE_TYPES)[number][],
+    unitsOf: (type: (typeof RESOURCE_TYPES)[number]) => number
+  ): boolean {
+    const controller = this.systems.build.getController()
+    const tool = controller.getTool()
+    const materials = controller.toolMaterials(tool)
+    const short = types.find(
+      (t) => shortAfterSale(materials, t, this.systems.resources.get(t), unitsOf(t)) > 0
+    )
+    if (!short) return false
+    const now = Date.now()
+    if (this.warned?.type === short && now - this.warned.at < WARN_MS) {
+      this.warned = null
+      return false
+    }
+    this.warned = { type: short, at: now }
+    const need = materials?.[short] ?? 0
+    const piece =
+      tool === 'ground'
+        ? `${GROUND_LABELS[controller.getGroundType()].toLowerCase()} ground`
+        : TOOL_LABELS[tool].toLowerCase()
+    this.systems.ui.showToast(`⚠️ Your ${piece} needs ${need} ${short}. Sell again to sell anyway.`)
+    return true
   }
 
   public toggle(): void {
