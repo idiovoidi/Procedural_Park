@@ -31,7 +31,7 @@ export type Random = () => number
 export interface SettingsCallbacks {
   onRideSpeedChange?: (speed: number) => void
   onClearGallery?: () => void
-  onDayNightToggle?: (mode: 'day' | 'night') => void
+  onTimeOfDay?: () => void
   onShaderConfigChange?: (config: unknown) => void
   onShaderToggle?: (enabled: boolean) => void
   onShaderPresetLoad?: (preset: unknown) => void

@@ -75,7 +75,7 @@ export class ExpeditionManager {
     const hidden = creatures.countHidden()
     ui.showToast(
       hidden > 0
-        ? `🧭 ${def.name}: ${hidden} elusive founders only roam at night (Night Mode)`
+        ? `🧭 ${def.name}: ${hidden} elusive founders only roam at night (N tells the time)`
         : `🧭 ${def.name}: find a founder to bring home`,
       4000
     )

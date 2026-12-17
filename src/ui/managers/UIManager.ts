@@ -203,7 +203,7 @@ export class UIManager {
     // Wire up settings callbacks
     this.settings.onRideSpeedChange = (speed) => this.onRideSpeedChange?.(speed)
     this.settings.onClearGallery = () => this.onClearGallery?.()
-    this.settings.onDayNightToggle = (mode) => this.onDayNightToggle?.(mode)
+    this.settings.onTimeOfDay = () => this.onTimeOfDay?.()
     this.settings.onShaderConfigChange = (config) => this.onShaderConfigChange?.(config)
     this.settings.onShaderToggle = (enabled) => this.onShaderToggle?.(enabled)
     this.settings.onShaderPresetLoad = (preset) => this.onShaderPresetLoad?.(preset)
@@ -223,7 +223,7 @@ export class UIManager {
   public onRideSpeedChange?: SettingsCallbacks['onRideSpeedChange']
   public onClearGallery?: SettingsCallbacks['onClearGallery']
   public onRestartRide?: () => void
-  public onDayNightToggle?: SettingsCallbacks['onDayNightToggle']
+  public onTimeOfDay?: SettingsCallbacks['onTimeOfDay']
   public onShaderConfigChange?: SettingsCallbacks['onShaderConfigChange']
   public onShaderToggle?: SettingsCallbacks['onShaderToggle']
   public onShaderPresetLoad?: SettingsCallbacks['onShaderPresetLoad']
@@ -254,9 +254,9 @@ export class UIManager {
     this.settings.toggle()
   }
 
-  /** Switch between day and night (N), exactly as the 🌙 button does. */
-  public toggleDayNight(): void {
-    this.settings.toggleDayNight()
+  /** Say the time of day (N), exactly as the 🕗 button does. */
+  public showTimeOfDay(): void {
+    this.settings.showTimeOfDay()
   }
 
   /** Speed the ride up or slow it down (+/-). Returns the new speed's label. */

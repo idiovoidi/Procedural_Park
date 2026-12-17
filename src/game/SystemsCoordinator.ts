@@ -411,7 +411,7 @@ export class SystemsCoordinator {
     })
 
     // UI game callbacks (these will be set by Game class)
-    // onRideSpeedChange, onClearGallery, onRestartRide, onDayNightToggle, onToggleMultiplayer
+    // onRideSpeedChange, onClearGallery, onRestartRide, onTimeOfDay, onToggleMultiplayer
 
     // UI shader callbacks
     ui.onShaderConfigChange = (config) => shaders.updateConfig(config as Partial<ShaderConfig>)
