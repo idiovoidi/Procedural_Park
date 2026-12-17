@@ -29,5 +29,7 @@ export {
   RESOURCE_BY_ARCHETYPE,
   rankFoods,
 } from './creature-economy'
+export type { TimeOfDay } from './dayNight'
+export { describeTimeOfDay, formatClock, isNightHour, timeOfDay } from './dayNight'
 export type { SimClockState, TickListener } from './SimClock'
 export { SimClock } from './SimClock'

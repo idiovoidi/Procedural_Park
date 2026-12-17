@@ -138,6 +138,19 @@ export const GAME_CONFIG = {
     MAX_STEPS_PER_FRAME: 10,
     /** Fastest allowed time scale (1 = real time, 0 = paused). */
     MAX_SPEED: 8,
+    /**
+     * Day and night (the rarest founders only come out at night). One game day runs
+     * DAY_TICKS sim ticks, so at 1 tick a second a day is 24 minutes and each tick is one game
+     * minute. A new park starts at START_HOUR; night runs from NIGHT_START_HOUR to
+     * NIGHT_END_HOUR (8 game hours, 8 real minutes). The time comes from the saved sim clock,
+     * so a reload keeps the time of day.
+     */
+    DAY_NIGHT: {
+      DAY_TICKS: 1440,
+      START_HOUR: 8,
+      NIGHT_START_HOUR: 20,
+      NIGHT_END_HOUR: 4,
+    },
     /** Longest gap simulated when loading a save (GDD 13.2, decision Q6). */
     OFFLINE_CAP_SECONDS: 8 * 60 * 60,
 

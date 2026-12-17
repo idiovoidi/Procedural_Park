@@ -48,13 +48,30 @@ The GDD asked for pressure that never harms the player:
 - **Night-only founders.** Founders of rarity 0.8 or more (epic and legendary) only come out at
   night. By day they can't be seen, fed, baited or crated. Glimmer Caves has the most of them.
 
+## Day and night
+
+Day and night follow the park clock (`src/systems/economy/dayNight.ts`), so night is something
+to wait for or plan a trip around, not a switch.
+
+| Setting | Value | Where |
+| --- | --- | --- |
+| Length of a day | 1,440 sim ticks, 24 minutes at normal speed (one tick is one game minute) | `ECONOMY.DAY_NIGHT.DAY_TICKS` |
+| A new park starts at | 08:00 | `START_HOUR` |
+| Night | 20:00 to 04:00, 8 real minutes of every 24 | `NIGHT_START_HOUR`, `NIGHT_END_HOUR` |
+
+- At dusk the light dims and the elusive founders come out, with a toast. At dawn they go to
+  ground again, and the toast says how many.
+- `N` (or the 🕗 button in the top bar) tells you the time and how long until night or dawn.
+- The clock is the saved sim tick, so the time of day carries over a reload, and time sped up or
+  caught up while away moves the day on too.
+
 Nothing on an expedition can hurt the player or the park.
 
 ## Open questions
 
-- Night is a toggle (`N`), not a clock, so "night-only" costs one key press. Either add a real
-  day/night cycle (an expedition clock?) or make night a deliberate choice with a cost (a lantern
-  to buy, a night trip that costs a crate).
+- ~~Night is a toggle (`N`), not a clock.~~ Fixed: day and night follow the park clock (see
+  above). Still open: is 8 minutes of night in 24 the right share, and should something (a
+  lantern, a night trip) let a player bring night forward for a price?
 - On the hub, wild creatures are not skittish and there is no carry limit, so the hub is the easy
   place to catch; expeditions mainly add archetype mix and rarity.
 - Founders don't come back: a map's 40 are the same 40 forever. Once a map is caught out, is

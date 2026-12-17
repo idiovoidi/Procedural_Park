@@ -14,12 +14,12 @@ export class Settings {
   private settingsPanel: HTMLDivElement
   private toggleSettingsBtn: HTMLButtonElement
   private audioCallbacks: UICallbacks = {}
-  private dayNightMode: 'day' | 'night' = 'day'
 
   // Callback functions
   public onRideSpeedChange?: (speed: number) => void
   public onClearGallery?: () => void
-  public onDayNightToggle?: (mode: 'day' | 'night') => void
+  /** The 🕗 button (and N): tell the player the time of day. */
+  public onTimeOfDay?: () => void
   public onShaderConfigChange?: (config: Partial<ShaderConfig>) => void
   public onShaderToggle?: (enabled: boolean) => void
   public onShaderPresetLoad?: (preset: ShaderConfig) => void
@@ -75,22 +75,17 @@ export class Settings {
       this.onShaderSettingsClick?.()
     })
 
-    // Day/Night toggle button
-    const dayNightToggleBtn = document.getElementById('dayNightToggle') as HTMLButtonElement
-    dayNightToggleBtn?.addEventListener('click', () => {
-      this.toggleDayNight()
+    // Time of day button (day and night follow the park clock)
+    const timeBtn = document.getElementById('dayNightToggle') as HTMLButtonElement
+    timeBtn?.addEventListener('click', () => {
+      this.showTimeOfDay()
       this.audioCallbacks.onClick?.()
     })
   }
 
-  /** Switch between day and night, as the 🌙 button does (also bound to N). */
-  public toggleDayNight(): void {
-    const button = document.getElementById('dayNightToggle') as HTMLButtonElement | null
-    this.dayNightMode = this.dayNightMode === 'day' ? 'night' : 'day'
-    if (button) {
-      button.textContent = this.dayNightMode === 'day' ? '🌙 Night Mode' : '☀️ Day Mode'
-    }
-    this.onDayNightToggle?.(this.dayNightMode)
+  /** Say what time of day it is, as the 🕗 button does (also bound to N). */
+  public showTimeOfDay(): void {
+    this.onTimeOfDay?.()
   }
 
   /**

@@ -55,7 +55,7 @@ Newer work is tracked in [docs/ROADMAP.md](docs/ROADMAP.md).
 | Expeditions | Extra maps with their own founders and crate capacity |
 | Friends | Peer-to-peer play over WebRTC: trading, shared codex, park visits, joint breeding, duels |
 | Staff and arena | Keepers who do chores, and a deterministic auto-battler arena |
-| World | Biomes, day and night, a train ride around the hub, a mini-map and a full park map, retro shaders |
+| World | Biomes, a day and night cycle, a train ride around the hub, a mini-map and a full park map, retro shaders |
 | Saving | Autosave, quick save and load, offline catch-up |
 | Platform | Gamepad, touch controls, performance scaling, accessibility settings |
 
@@ -128,7 +128,7 @@ Friends (trading and visits), Arena and Keepers. Hire the breeders' assistant in
 - **R** - Restart the ride (at the hub)
 - **+ / -** - Speed the ride up or down
 - **P** - Pause
-- **N** - Day and night (some founders only come out at night)
+- **N** - The time of day (night falls at 20:00 on the park clock, when some founders come out)
 - **V** - Retro shader on or off
 - **[ ]** and **{ }** - Shader luminance and intensity
 - **X** - New random creature in the lab (at the hub)

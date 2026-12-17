@@ -5,6 +5,7 @@ import { log } from '@core/utils'
  */
 
 import { GAME_CONFIG } from '@core/constants'
+import { describeTimeOfDay, timeOfDay } from '@systems/economy'
 import { GamepadInput } from '@systems/input'
 import type { IntegratedStateManager } from '@systems/state'
 import { showErrorScreen } from '@ui/utils/show-error-screen'
@@ -168,6 +169,7 @@ export class Game {
 
       // Bring back the ranch from the last session, if there was one
       this.saveLoad.restoreOnStartup()
+      this.applyTimeOfDay(this.systems.simClock.getTick(), false)
 
       // Hide loading screen and transition to playing state
       setTimeout(() => {
@@ -184,10 +186,27 @@ export class Game {
   }
 
   /**
+   * Light the world for the time of day and show or hide the elusive founders, when the clock has
+   * crossed dusk or dawn. `announce` says so in a toast (not on loading a save).
+   */
+  private applyTimeOfDay(tick: number, announce: boolean): void {
+    const { scene, creatures, ui } = this.systems
+    const night = timeOfDay(tick).night
+    if (night === (scene.getDayNightMode() === 'night')) return
+    scene.setDayNightMode(night ? 'night' : 'day')
+    creatures.setNight(night)
+    if (!announce) return
+    const hidden = creatures.countHidden()
+    if (night) ui.showToast('🌙 Night falls: elusive founders come out to roam', 4000)
+    else if (hidden > 0) ui.showToast(`☀️ Dawn: ${hidden} elusive founders have gone to ground`)
+    else ui.showToast('☀️ Dawn')
+  }
+
+  /**
    * Setup UI callbacks
    */
   private setupUICallbacks(): void {
-    const { ui, scene } = this.systems
+    const { ui } = this.systems
 
     ui.onRideSpeedChange = (speed) => {
       this.systems.camera.setRideSpeed(speed)
@@ -201,16 +220,13 @@ export class Game {
       this.restartRide()
     }
 
-    ui.onDayNightToggle = (mode) => {
-      scene.setDayNightMode(mode)
-      this.systems.creatures.setNight(mode === 'night')
-      const hidden = this.systems.creatures.countHidden()
-      if (mode === 'day' && hidden > 0) {
-        this.systems.ui.showToast(`☀️ ${hidden} elusive founders have gone to ground`)
-      } else if (mode === 'night') {
-        this.systems.ui.showToast('🌙 Night: elusive founders come out to roam')
-      }
+    ui.onTimeOfDay = () => {
+      const { simClock } = this.systems
+      ui.showToast(describeTimeOfDay(simClock.getTick(), simClock.getStepSeconds()), 4000)
     }
+
+    // Day and night follow the park clock: the rarest founders only come out at night.
+    this.systems.simClock.onTick((tick) => this.applyTimeOfDay(tick, true))
 
     ui.onToggleMultiplayer = () => {
       this.systems.multiplayer.getMultiplayer().toggleUI()
@@ -246,7 +262,7 @@ export class Game {
       onRideSpeed: (direction) => {
         this.systems.ui.showToast(`🚂 Ride speed: ${this.systems.ui.stepRideSpeed(direction)}`)
       },
-      onToggleDayNight: () => this.systems.ui.toggleDayNight(),
+      onTimeOfDay: () => this.systems.ui.showTimeOfDay(),
       onToggleGallery: () => this.systems.ui.toggleGallery(),
       onToggleMap: () => this.systems.ui.toggleWorldMap(),
       onToggleCollection: () => this.systems.ui.toggleCollection(),

@@ -30,7 +30,7 @@ export type InputAction =
   | 'ui.toggleShortcuts'
   | 'ui.toggleMultiplayer'
   | 'ui.togglePlayerStats'
-  | 'ui.toggleDayNight'
+  | 'ui.timeOfDay'
   | 'ui.toggleMap'
   // Shader actions
   | 'shader.toggle'

@@ -9,11 +9,10 @@ code: they are choices nobody has made yet. Anything marked **Idea:** is a sugge
 1. ~~**Park tiers unlock nothing.**~~ Fixed: each tier now opens something (Saltmarsh and keepers
    at Keeper, Glimmer Caves, silos and valves at Curator, assistants at Director, a fifth contract
    at Legend). See [progression](progression.md).
-2. **Night is a key press, not a time of day.** The rarest founders (rarity 0.8 and up) only
-   come out at night, but night is the `N` toggle, with no clock or cost. The "come back at night"
-   challenge is free.
-   **Idea:** a day and night cycle on the sim clock (for example 20 minutes of day, 10 of night),
-   with `N` kept as a debug key. See [expeditions and capture](expeditions-and-capture.md).
+2. ~~**Night is a key press, not a time of day.**~~ **Fixed.** Day and night now follow the
+   park clock: a 24-minute day with 8 minutes of night (20:00 to 04:00), when the rarest founders
+   come out. `N` tells the time instead of switching it. See
+   [expeditions and capture](expeditions-and-capture.md).
 3. **Every photo pays.** Each press of `T` pays at least 5 coins, with no cooldown and no check
    for a new subject, so pressing `T` at an empty field is an income. It also undercuts the
    careful-photographer play the codex wants.
