@@ -77,6 +77,18 @@ together as #42.
   Verify: no creature with a head has zero optional parts (genome test); no archetype has more
   than 25% bare creatures (variety rail).
 
+- [x] **Sculpted bodies.** (#56) A torso made from a signed distance field: chest, hips, belly
+  and hump ellipsoids blended into one skin, with per-creature rolls. Findings on SDF and shell
+  fur, and the next steps, are in `docs/design/creatures.md`.
+  Verify: the skin is closed and faces outward for every roll and size (`sdf.test.ts`); all
+  eight torso shapes turn up and none is above 30% (variety rail); builder tests pass.
+
+- [ ] **Sculpted neck join.** Blend the neck and the head base into the sculpted field so the head
+  grows out of the body; the head stays its own object for looking around.
+
+- [ ] **Shell fur trial.** 8 shells on sculpted bodies with fur, near the camera only, behind a
+  setting until the frame time is checked on a real GPU.
+
 ## Approved big features (Mitchell, 2026-12-13)
 
 Mitchell approved park tiers, building materials and a breeders' assistant. Items with a

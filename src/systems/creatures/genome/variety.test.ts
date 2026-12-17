@@ -20,6 +20,12 @@ describe('creature variety', () => {
     for (const s of Object.values(wild.plans)) expect(s).toBeGreaterThan(0.03)
   })
 
+  it('every torso outline turns up, and no one outline takes over', () => {
+    expect(Object.keys(wild.torsos)).toHaveLength(8)
+    for (const s of Object.values(wild.torsos)) expect(s).toBeGreaterThan(0.03)
+    for (const s of Object.values(wild.torsos)) expect(s).toBeLessThan(0.3)
+  })
+
   it('most wild creatures are their own species', () => {
     expect(wild.species / wild.count).toBeGreaterThan(0.7)
   })

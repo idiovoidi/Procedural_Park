@@ -28,6 +28,8 @@ export interface WildVariety {
   /** Share of creatures per archetype, body plan, pattern and size. */
   archetypes: Record<string, number>
   plans: Record<string, number>
+  /** Share of creatures per torso shape (the body's outline). */
+  torsos: Record<string, number>
   patterns: Record<string, number>
   sizes: Record<string, number>
   /** Distinct species among the creatures. */
@@ -147,6 +149,7 @@ export function measureWildVariety(count = 2000, seed = 42): WildVariety {
     count,
     archetypes: share(genomes.map((g) => g.archetype)),
     plans: share(genomes.map((g) => g.bodyPlan)),
+    torsos: share(genomes.map((g) => g.torsoShape)),
     patterns: share(genomes.map((g) => g.pattern)),
     sizes: share(genomes.map((g) => g.size)),
     species: namesBySpecies.size,
@@ -212,6 +215,7 @@ export function formatVarietyReport(wild: WildVariety, drift: BreedingDrift[]): 
     `Wild creatures (${wild.count})`,
     `  archetypes: ${shares(wild.archetypes)}`,
     `  body plans: ${shares(wild.plans)}`,
+    `  torsos:     ${shares(wild.torsos)}`,
     `  patterns:   ${shares(wild.patterns)}`,
     `  sizes:      ${shares(wild.sizes)}`,
     `  species: ${wild.species}, sharing a name with another species: ${pct(wild.nameClashes)}`,

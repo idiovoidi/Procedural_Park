@@ -90,6 +90,52 @@ Rarity also:
 Rarity is the deliberate tension of the design: rarer creatures are worth far more but are
 harder to feed and to catch.
 
+## Body outlines
+
+The torso shape sets a creature's outline, and the other parts attach to it. Seven of the eight
+shapes are joined primitives (sphere, ellipsoid, capsule, box, crystal, a cloud of puffs, a chain
+of segments). The eighth, **sculpted**, is one seamless skin built from a signed distance field:
+a chest, hips, a belly and sometimes a hump, each an ellipsoid, melted together with a smooth
+union and meshed once when the creature is built (`sdf.ts` and `buildSculptedGeometry` in
+`src/rendering/models/creature/`). Four rolls from the creature's body stream give each one its
+own outline:
+
+| Roll | Range | Looks like |
+|---|---|---|
+| Chest weight | 0.78 to 1.25 | barrel-chested (high) or narrow-shouldered (low) |
+| Hip weight | 0.78 to 1.25 | pear-shaped (high) or tucked (low) |
+| Belly sag | 0 to 1 | flat underline to a pot belly |
+| Hump | 35% have one, somewhere from shoulders to rump | hunched, camel-like |
+
+Sculpted bodies turn up on quadrupeds, bipeds, hexapods and winged bipeds, about 15% of wild
+creatures. The torso is part of the species, so a sculpted creature is a different species from
+a capsule one of the same plan; inside a sculpted species the four rolls (and the shape genes)
+make each individual's outline different, which the primitive torsos can't do.
+
+Cost: about 2,000 triangles and 4 ms of meshing per sculpted creature, once, when it is spawned.
+Nothing is recomputed per frame, and the skin uses the same material and pattern texture as the
+other torsos (patterns wrap around the length of the body, with the seam under the belly).
+
+### SDF and shell techniques: findings (2026-12-17)
+
+"SDF shells" covers two separate techniques, and only one fits this game today.
+
+- **SDF bodies (built).** Describe the body as distances to simple shapes, blend them with a
+  smooth union, and mesh the result. It gives organic, seamless outlines and endless variety from
+  a few numbers. Raymarching the field in a shader every frame (the demo-scene way) is far too
+  costly for a park of dozens of creatures and doesn't cast shadows or take the pattern textures,
+  so the field is meshed once on the CPU instead (surface nets on a 26-cell grid).
+- **Shell fur (not built).** Draw the body 8 to 16 more times, each copy pushed out a little along
+  its normals, with a noise texture that cuts away more of each layer, so the stack reads as fur
+  or moss. It looks good up close but multiplies draw calls and overdraw by the shell count per
+  furry creature, needs alpha testing that the ghostly and crystal materials don't mix well with,
+  and can't be judged without seeing it on a real GPU.
+
+**Recommended path:** next, melt the neck and the head base into the sculpted field (the head
+must stay its own object for looking at the player, so only the join would blend); then try shell
+fur on sculpted bodies only, for creatures with fur, with 8 shells near the camera and none far
+away, and check the frame time on a mid-range laptop before turning it on.
+
 ## Species
 
 Creatures with the same structure are one species: the same archetype, body plan, torso, body
@@ -117,6 +163,10 @@ name, and its ancestry (who its ancestors are, so relatedness can be worked out)
 creature starts at 80 fullness, 60 happiness, 50 trust; a newborn at 70, 70, 60.
 
 ## Open questions
+
+- Sculpted bodies are only on four plans. Swimmers (a fish or seal outline) and floaters (a
+  jellyfish bell) could get sculpted versions of their own; is the extra variety worth the
+  meshing time, and should older wild maps keep their current look?
 
 - Wild size and temperament are fixed per archetype (aquatic is never small, crystalline never
   large). Breeding across archetypes is the only way past that: a child takes its body and

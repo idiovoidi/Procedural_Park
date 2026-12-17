@@ -2,7 +2,8 @@
 
 A wild creature comes from one seed (`generateGenome` in `src/systems/creatures/genome/genome.ts`).
 The seed picks, in order: rarity, archetype (the theme: colours, materials, part styles), body plan
-(which parts exist and where), size, temperament, body type, torso, the seven shape genes, the
+(which parts exist and where), size, temperament, body type, torso (one of eight outlines,
+including sculpted bodies made from a signed distance field, see `docs/design/creatures.md`), the seven shape genes, the
 palette, the pattern, the head and eyes, limbs, wings, tail, and a budget of optional parts
 (horns, ears, antennae, spines, fur, scales) that grows with rarity. Creatures with the same
 structure share a species and a species name (`species-name.ts`).
@@ -114,3 +115,13 @@ creatures have no spines, crystalline ones no ears). Such a slot now goes to ano
 creature can grow. Creatures with no optional parts: ethereal 32% to 23%, aquatic 10% to 8%,
 crystalline 4% to 1%. The ethereal ones left are headless wisps, which have nothing to grow on.
 Only creatures that wasted a slot change.
+
+## Sculpted bodies (2026-12-17)
+
+A new torso shape, **sculpted**, melts a chest, hips, a belly and sometimes a hump into one
+seamless skin (signed distance field meshed with surface nets, `sdf.ts`). It replaces part of the
+capsule, ellipsoid and sphere share on quadrupeds, bipeds, hexapods and winged bipeds, so about 15%
+of wild creatures get it, and each sculpted creature rolls its own chest, hips, belly and hump.
+The report now lists torso shares, and a rail keeps all eight outlines in play with none above
+30%. Some wild creatures on existing maps now have a sculpted body, which makes them a different
+species; owned creatures keep their saved genomes and look the same.
