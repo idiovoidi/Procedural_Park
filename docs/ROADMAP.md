@@ -83,8 +83,10 @@ together as #42.
   Verify: the skin is closed and faces outward for every roll and size (`sdf.test.ts`); all
   eight torso shapes turn up and none is above 30% (variety rail); builder tests pass.
 
-- [ ] **Sculpted neck join.** Blend the neck and the head base into the sculpted field so the head
-  grows out of the body; the head stays its own object for looking around.
+- [x] **Sculpted neck join.** (#PR) Blend the neck and the head base into the sculpted field so
+  the head grows out of the body; the head stays its own object for looking around.
+  Verify: the necked skin is closed and faces outward, reaches into the skull and leaves the rump
+  unchanged (`neck.test.ts`); the neck doesn't move the body's bounds (`torso.test.ts`).
 
 - [ ] **Shell fur trial.** 8 shells on sculpted bodies with fur, near the camera only, behind a
   setting until the frame time is checked on a real GPU.

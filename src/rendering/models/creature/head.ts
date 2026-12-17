@@ -8,8 +8,8 @@ import { type BodyBounds, getHeadPosition } from './sockets'
 
 const FORWARD = new THREE.Vector3(0, 0, 1)
 
-/** Radii of the skull ellipsoid, shared by head, eye and ornament placement. */
-function getHeadRadii(anatomy: Anatomy): { rx: number; ry: number; rz: number } {
+/** Radii of the skull ellipsoid, shared by head, eye, ornament and neck placement. */
+export function getHeadRadii(anatomy: Anatomy): { rx: number; ry: number; rz: number } {
   const multiplier = getHeadSizeMultiplier(anatomy.bodyType)
   switch (anatomy.archetype) {
     case 'terrestrial':

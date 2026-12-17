@@ -112,9 +112,26 @@ creatures. The torso is part of the species, so a sculpted creature is a differe
 a capsule one of the same plan; inside a sculpted species the four rolls (and the shape genes)
 make each individual's outline different, which the primitive torsos can't do.
 
-Cost: about 2,000 triangles and 4 ms of meshing per sculpted creature, once, when it is spawned.
-Nothing is recomputed per frame, and the skin uses the same material and pattern texture as the
-other torsos (patterns wrap around the length of the body, with the seam under the belly).
+**Neck.** A sculpted creature with a head also grows a neck as part of the same skin (`neck.ts`):
+a tapered tube from the top of the chest up into the skull, and a throat that flares it into the
+underside of the head, melted into the body with its own smooth union. The skull stays its own
+object (it carries the eyes, mouth and ornaments) and covers the end of the neck, so the head
+reads as growing out of the body instead of resting on it. One extra roll from the body stream
+sets the neck's thickness (0.8 to 1.2). Where the head sits low against the chest, the neck only
+fills the crease under it; on bipeds and tall-necked body types it shows as a real neck.
+
+The body is sampled and measured on its own grid first, exactly as a neckless body would be, and
+the grid then grows by whole cells to take the neck, reusing every sample it already has. So the
+neck never moves the body's box: legs, wings, tails, ornaments and the head itself sit where they
+did before necks existed, and the skin behind the shoulders is unchanged (`neck.test.ts`,
+`torso.test.ts`). Headless sculpted creatures build exactly as before.
+
+Cost: about 2,000 to 3,000 triangles (up to about 5,800 for a long neck on a big head) and about
+5 ms of meshing per sculpted creature, once, when it is spawned. The neck adds about 2.5 ms, and a
+faster mesher (same output) took about 1 ms off the body, so a necked body costs about what a
+neckless one did before. Nothing is recomputed per frame, and the skin uses the same material and
+pattern texture as the other torsos (patterns wrap around the length of the body, with the seam
+under the belly; the neck carries the body's pattern up to the head).
 
 ### SDF and shell techniques: findings (2026-12-17)
 
@@ -131,9 +148,8 @@ other torsos (patterns wrap around the length of the body, with the seam under t
   furry creature, needs alpha testing that the ghostly and crystal materials don't mix well with,
   and can't be judged without seeing it on a real GPU.
 
-**Recommended path:** next, melt the neck and the head base into the sculpted field (the head
-must stay its own object for looking at the player, so only the join would blend); then try shell
-fur on sculpted bodies only, for creatures with fur, with 8 shells near the camera and none far
+**Recommended path:** the neck now melts into the sculpted field (see Neck above; the head stays
+its own object, so only the join blends). Next, try shell fur on sculpted bodies only, for creatures with fur, with 8 shells near the camera and none far
 away, and check the frame time on a mid-range laptop before turning it on.
 
 ## Species

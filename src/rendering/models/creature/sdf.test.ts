@@ -1,6 +1,14 @@
 import { createSeededRandom } from '@systems/creatures/genome/random'
 import { describe, expect, it } from 'vitest'
-import { blobField, boundsOf, type Ellipsoid, meshSdf, sdEllipsoid, smoothUnion } from './sdf'
+import {
+  blobField,
+  boundsOf,
+  type Ellipsoid,
+  meshSdf,
+  sdEllipsoid,
+  sdTaperedCapsule,
+  smoothUnion,
+} from './sdf'
 import { sculptedBodyParts } from './torso'
 
 const PEANUT: Ellipsoid[] = [
@@ -47,6 +55,15 @@ describe('signed distance fields', () => {
     expect(sdEllipsoid(0, 0, 0, 0, 0, 0, 1, 2, 3)).toBeLessThan(0)
     expect(sdEllipsoid(1, 0, 0, 0, 0, 0, 1, 2, 3)).toBeCloseTo(0)
     expect(sdEllipsoid(0, 3, 0, 0, 0, 0, 1, 2, 3)).toBeCloseTo(1, 1)
+  })
+
+  it('measures a tapered capsule: radius runs from one end to the other', () => {
+    const a = [0, 0, 0] as const
+    const b = [0, 1, 0] as const
+    expect(sdTaperedCapsule(0.3, 0, 0, a, b, 0.3, 0.1)).toBeCloseTo(0)
+    expect(sdTaperedCapsule(0.1, 1, 0, a, b, 0.3, 0.1)).toBeCloseTo(0)
+    expect(sdTaperedCapsule(0, 0.5, 0, a, b, 0.3, 0.1)).toBeLessThan(0)
+    expect(sdTaperedCapsule(0, 1.5, 0, a, b, 0.3, 0.1)).toBeCloseTo(0.4)
   })
 
   it('blends two fields into more than their plain union near the join', () => {
