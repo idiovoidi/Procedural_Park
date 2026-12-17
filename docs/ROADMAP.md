@@ -236,10 +236,15 @@ Mitchell approved park tiers, building materials and a breeders' assistant. Item
   now load on first use; the main script went from 660 kB to 535 kB (191 to 157 kB gzipped).
   The debug panel, arena and video recorder turned out to be small (under 15 kB together).
 
-- [ ] **Smaller first download 2.** Get the main script under 500 kB. What is left is mostly
+- [x] **Smaller first download 2.** (#58) Get the main script under 500 kB. What is left is mostly
   start-up UI: the online play panel (`ConnectionUI`, about 14 kB), the world map (12 kB) and the
   Ranch Book (9 kB) could load when first opened. Measure with a source-map build first.
   Verify: the main chunk in `npm run build` is under 500 kB; each moved screen still opens.
+  Done: online play (dialog, state sync, avatar), the park map, the Ranch Book, market, trade,
+  arena and breeding den panels load on first open or 2 seconds after start. Main script 558 to
+  487 kB (165 to 147 kB gzipped); the whole first load 299 to 280 kB gzipped. `npm run size`
+  now guards both in CI. Three.js (126 kB gzipped) is the rest, and it is already near the
+  smallest build that can draw the park.
 
 - [x] **Quieter console.** (#27) Only one call was left, in `src/polyfills.ts`. Replace leftover `console.log` calls in production code with a small
   logger that only prints debug lines in development builds.

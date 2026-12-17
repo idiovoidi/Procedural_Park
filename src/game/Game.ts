@@ -229,7 +229,7 @@ export class Game {
     this.systems.simClock.onTick((tick) => this.applyTimeOfDay(tick, true))
 
     ui.onToggleMultiplayer = () => {
-      this.systems.multiplayer.getMultiplayer().toggleUI()
+      this.systems.multiplayer.toggleUI()
     }
 
     ui.onToggleBuild = () => {
@@ -540,6 +540,25 @@ export class Game {
   public async start(): Promise<void> {
     await this.initPromise
     this.gameLoop.start()
+    this.preloadLaterParts()
+  }
+
+  /**
+   * Fetch the parts left out of the first download (the bigger panels and online play) once the
+   * game is running, so they open at once when first used. Each also loads on its own if opened
+   * before this runs.
+   */
+  private preloadLaterParts(): void {
+    const preload = () => {
+      this.systems.ui.preloadPanels()
+      this.systems.multiplayer.preload()
+    }
+    const delay = GAME_CONFIG.LATE_LOAD_DELAY_MS
+    if ('requestIdleCallback' in window) {
+      setTimeout(() => window.requestIdleCallback(preload, { timeout: delay }), delay)
+    } else {
+      setTimeout(preload, delay)
+    }
   }
 
   /**

@@ -125,7 +125,7 @@ export class WorldMap {
     this.warnEl = this.root.querySelector('.wm-warn') as HTMLDivElement
     this.buildLegend()
     this.bindEvents()
-    document.getElementById('toggleMap')?.addEventListener('click', () => this.toggle())
+    // The HUD's 🗺️ button is wired in UIManager, which builds this map on first open.
   }
 
   public setSource(source: WorldMapSource): void {
