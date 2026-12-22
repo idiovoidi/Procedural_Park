@@ -44,8 +44,14 @@ land).
 - **Light** (`WorldView.ts`). One sun or moon whose shadows follow the camera, reflections taken
   from the sky, and four real lamps that move to the lamp posts nearest the player. The other
   lamps are painted into the ground map.
-- **Quality.** When the frame rate drops the game thins the grass and turns shadows off
-  (`QualityGovernor.ts`).
+- **Quality** (`QUALITY_PRESETS` in `QualityGovernor.ts`). Medium draws less grass, a smaller shadow
+  picture and nearer plants. Low also turns shadows off and switches every world shader to a plain
+  version (`WORLD_LOW` in `world-uniforms.ts`): flat light, no reflections, bumps or real lamps, and
+  fewer textures. The painted pools of lamplight and lit windows stay, so nights still read well.
+  The game lowers the level by itself when frames are slow, and starts at Low on a computer that
+  has no graphics card to draw with.
+- **Cheap by default.** Lamps that are off or out of reach are skipped, grass and leaves have no
+  shine, and the ground, mountains and sky are drawn last so hidden parts cost nothing.
 
 ## Loading
 

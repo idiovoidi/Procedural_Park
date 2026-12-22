@@ -321,8 +321,8 @@ export class ParkGarden {
     return out
   }
 
-  public cull(eye: THREE.Vector3): void {
-    this.planting?.cull(eye)
+  public cull(eye: THREE.Vector3, share = 1): void {
+    this.planting?.cull(eye, share)
   }
 
   public dispose(): void {

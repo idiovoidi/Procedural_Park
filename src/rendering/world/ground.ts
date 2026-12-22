@@ -66,7 +66,11 @@ const COLOR = /* glsl */ `
   vec4 broad = texture2D(uNoise, p * 0.019);
   vec4 mid = texture2D(uNoise, p * 0.115 + 0.37);
   vec4 fine = texture2D(uNoise, p * 0.62);
-  vec4 grain = texture2D(uNoise, p * 2.7 + 0.11);
+  #ifdef WORLD_LOW
+    vec4 grain = fine;
+  #else
+    vec4 grain = texture2D(uNoise, p * 2.7 + 0.11);
+  #endif
   float far = smoothstep(25.0, 130.0, length(vViewPosition));
 
   vec3 turf = turfColor(tint.rgb, broad.r, mid.r);

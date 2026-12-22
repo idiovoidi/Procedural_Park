@@ -3,7 +3,7 @@ import { type ShaderConfig, ShaderManager } from '@rendering/shaders'
 import type { GroundMap } from '@rendering/world/ground-map'
 import type { LampSpot } from '@rendering/world/lamps'
 import { themeFor } from '@rendering/world/themes'
-import { WorldView } from '@rendering/world/WorldView'
+import { type WorldQuality, WorldView } from '@rendering/world/WorldView'
 import { parkFootprints } from '@systems/layout/park-sites'
 import { WorldLayout } from '@systems/layout/WorldLayout'
 import { HUB_ID } from '@systems/maps'
@@ -34,6 +34,8 @@ export class SceneManager {
   private hubLamps: LampSpot[] = []
   private garden: ParkGarden | null = null
   private hubVisible = true
+  /** Share of their usual range plants are drawn to. */
+  private plantRange = 1
   public environmentInteractions: EnvironmentInteractions
   public parkStructures: ParkStructures
   /** Light, sky, air and grass round the camera. */
@@ -175,8 +177,8 @@ export class SceneManager {
     }
 
     this.world.follow(camera)
-    this.terrainSystem.follow(camera.position)
-    this.garden?.cull(camera.position)
+    this.terrainSystem.follow(camera.position, this.plantRange)
+    this.garden?.cull(camera.position, this.plantRange)
 
     // Use shader manager for rendering with post-processing
     this.shaderManager.render(deltaTime)
@@ -248,16 +250,24 @@ export class SceneManager {
   }
 
   /** Apply a graphics quality: pixel density cap and shadows. Costs a resize, so call it rarely. */
-  public setQuality(preset: { pixelRatio: number; shadows: boolean; foliage: number }): void {
+  public setQuality(preset: WorldQuality & { pixelRatio: number; plantRange: number }): void {
     this.pixelRatioCap = preset.pixelRatio
     this.renderer.shadowMap.enabled = preset.shadows
-    this.world.setQuality(preset.shadows, preset.foliage)
+    this.world.setQuality(preset)
+    this.plantRange = preset.plantRange
     // Shadow-casting changes need every material to be rebuilt once.
     this.scene.traverse((o) => {
       const m = (o as THREE.Mesh).material
       for (const mat of Array.isArray(m) ? m : m ? [m] : []) mat.needsUpdate = true
     })
     this.handleResize()
+  }
+
+  /** What draws the picture: the graphics card's name, or the software standing in for one. */
+  public getRendererName(): string {
+    const gl = this.renderer.getContext()
+    const info = gl.getExtension('WEBGL_debug_renderer_info')
+    return String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER))
   }
 
   public getPixelRatio(): number {

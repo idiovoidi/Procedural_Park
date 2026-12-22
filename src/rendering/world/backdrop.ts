@@ -140,6 +140,7 @@ export function buildMountains(haze: HazeUniforms): THREE.Mesh {
   const mesh = new THREE.Mesh(geometry, material)
   mesh.name = 'DistantMountains'
   mesh.frustumCulled = false
+  mesh.renderOrder = 2
   return mesh
 }
 
@@ -186,5 +187,6 @@ export function buildCavern(haze: HazeUniforms): THREE.Mesh {
   const mesh = new THREE.Mesh(geometry, material)
   mesh.name = 'Cavern'
   mesh.frustumCulled = false
+  mesh.renderOrder = 2
   return mesh
 }

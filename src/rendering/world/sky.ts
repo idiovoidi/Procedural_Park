@@ -106,6 +106,7 @@ export function buildSky(): { mesh: THREE.Mesh; uniforms: SkyUniforms } {
   )
   mesh.name = 'Sky'
   mesh.frustumCulled = false
-  mesh.renderOrder = -10
+  // Last, so only the sky that shows is worked out
+  mesh.renderOrder = 10
   return { mesh, uniforms }
 }

@@ -39,5 +39,7 @@ export function buildLand(
   const mesh = new THREE.Mesh(geometry, createGroundMaterial())
   mesh.name = 'TerrainSurface'
   mesh.receiveShadow = true
+  // After what stands on it, so ground hidden behind things costs nothing
+  mesh.renderOrder = 1
   return mesh
 }

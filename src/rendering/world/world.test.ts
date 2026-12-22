@@ -10,7 +10,7 @@ import { buildFloatingIsland, buildStoneArch } from './rocks'
 import { surfaceMaterial } from './surface-material'
 import { themeFor } from './themes'
 import { createPoolMaterial } from './water'
-import { insertAfter, worldUniforms } from './world-uniforms'
+import { insertAfter, setPlainWorld, worldUniforms } from './world-uniforms'
 
 const haze = { uHaze: { value: new THREE.Color() }, uHazeDepth: { value: 600 } }
 
@@ -88,6 +88,9 @@ describe('world geometry', () => {
   })
 })
 
+const definesOf = (material: THREE.Material) =>
+  (material as THREE.Material & { defines?: Record<string, unknown> }).defines
+
 describe('world shaders', () => {
   it('fit the shaders of the Three.js version in use', () => {
     const materials = {
@@ -108,6 +111,27 @@ describe('world shaders', () => {
       expect(shader.fragmentShader.length, name).toBeGreaterThan(fragmentShader.length)
       expect(shader.uniforms, name).toMatchObject({ uTime: worldUniforms.uTime })
     }
+  })
+
+  it('have a plain version for slow machines, which new materials join and leave', () => {
+    const leaves = plantMaterial()
+    setPlainWorld(true)
+    const later = createGroundMaterial()
+    expect(definesOf(leaves)).toHaveProperty('WORLD_LOW')
+    expect(definesOf(later)).toHaveProperty('WORLD_LOW')
+    setPlainWorld(false)
+    expect(definesOf(leaves)).not.toHaveProperty('WORLD_LOW')
+    expect(definesOf(later)).not.toHaveProperty('WORLD_LOW')
+    expect(definesOf(leaves)).toHaveProperty('STANDARD')
+  })
+
+  it('skip the light of lamps that are off or out of reach', () => {
+    const chunk = THREE.ShaderChunk.lights_fragment_begin
+    expect(chunk.match(/if \( directLight\.visible \) RE_Direct\(/g)).toHaveLength(1)
+    // Only for lamps: the sun's own line comes after and is untouched
+    expect(chunk.indexOf('if ( directLight.visible )')).toBeLessThan(
+      chunk.indexOf('getSpotLightInfo')
+    )
   })
 
   it('says so when a chunk it builds on is gone', () => {

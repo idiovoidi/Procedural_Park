@@ -80,12 +80,13 @@ export class Scatter {
     return this.group
   }
 
-  public cull(eye: THREE.Vector3): void {
+  /** Hide squares out of sight range. `share` shortens every range, for slow machines. */
+  public cull(eye: THREE.Vector3, share = 1): void {
     for (const mesh of this.meshes) {
       const ball = mesh.boundingSphere
       if (!ball) continue
       const reach = propDef(mesh.name as PropKind).reach
-      mesh.visible = ball.center.distanceTo(eye) - ball.radius < reach
+      mesh.visible = ball.center.distanceTo(eye) - ball.radius < reach * share
     }
   }
 

@@ -27,6 +27,11 @@ float sClear(float size) {
 }
 vec4 sTri(float scale) {
   vec3 w = pow(abs(vWorldNormal), vec3(4.0));
+  #ifdef WORLD_LOW
+    // One look from the nearest side instead of a blend of three
+    vec2 at = w.y > max(w.x, w.z) ? vWorld.xz : w.x > w.z ? vWorld.zy : vWorld.xy;
+    return texture2D(uNoise, at * scale);
+  #endif
   w /= w.x + w.y + w.z;
   return texture2D(uNoise, vWorld.zy * scale) * w.x + texture2D(uNoise, vWorld.xz * scale) * w.y
     + texture2D(uNoise, vWorld.xy * scale) * w.z;
@@ -141,6 +146,10 @@ const COLOR = /* glsl */ `
     c *= 0.88 + 0.16 * worn.r + 0.1 * (grit.g - 0.5);
     sRough = 0.72;
   }
+  #ifdef WORLD_LOW
+    // With no sky to reflect, bare metal would be black
+    sMetal *= 0.25;
+  #endif
   sHeight *= 1.0 - far;
   diffuseColor.rgb = c;
 }

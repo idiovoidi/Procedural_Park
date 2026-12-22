@@ -108,6 +108,11 @@ export class LampField {
     this.group.add(this.halos)
   }
 
+  /** Real lights, or only the glow and the painted pools (for slow machines). */
+  public setReal(on: boolean): void {
+    for (const light of this.lights) light.visible = on
+  }
+
   /** Move the real lights to the lamps nearest the camera. */
   public follow(eye: THREE.Vector3, viewportHeight: number): void {
     const night = worldUniforms.uNight.value

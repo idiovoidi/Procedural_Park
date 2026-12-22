@@ -171,8 +171,8 @@ export class TerrainSystem {
   }
 
   /** Skip drawing plants too far off to see. Call once a frame. */
-  public follow(eye: THREE.Vector3): void {
-    this.current?.wilds?.cull(eye)
+  public follow(eye: THREE.Vector3, share = 1): void {
+    this.current?.wilds?.cull(eye, share)
   }
 
   /** Heights at the centre of each biome cell, indexed [x][z]. */

@@ -133,6 +133,7 @@ export class GrassField {
         new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide }),
         'grass',
         {
+          matte: true,
           uniforms: { uPatch: { value: ring.patch }, uGrassEye: this.eye },
           vertexHead: VERTEX_HEAD,
           vertex: { begin_vertex: VERTEX_BODY },

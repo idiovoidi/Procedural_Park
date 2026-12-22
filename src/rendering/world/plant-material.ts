@@ -23,6 +23,7 @@ export function plantMaterial(): THREE.MeshStandardMaterial {
     }),
     'plant',
     {
+      matte: true,
       vertexHead: 'attribute float extra;\nuniform float uTime;\nvarying float vLeaf;',
       vertex: {
         begin_vertex: `{

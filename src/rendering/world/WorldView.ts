@@ -4,16 +4,26 @@ import { GrassField } from './grass-field'
 import { LampField } from './lamps'
 import { buildSky } from './sky'
 import type { SkyLook, WorldTheme } from './themes'
-import { worldUniforms } from './world-uniforms'
+import { setPlainWorld, worldUniforms } from './world-uniforms'
 
 /** Seconds dusk and dawn take. */
 const DUSK_SECONDS = 9
 /** Half the width of the square of ground that gets sun shadows, always centred on the view. */
 const SHADOW_REACH = 42
-const SHADOW_MAP = 2048
 const SUN_DISTANCE = 120
 /** Night share at which the sky picture used for reflections is taken again. */
 const SKY_STEPS = 4
+
+/** What the graphics quality decides about the world (see `QUALITY_PRESETS`). */
+export interface WorldQuality {
+  shadows: boolean
+  /** Side of the shadow picture, in texels. */
+  shadowMap: number
+  /** Share of the grass to draw. */
+  foliage: number
+  /** Flat light, no reflections and no real lamps. */
+  plain: boolean
+}
 
 const _color = new THREE.Color()
 const _ahead = new THREE.Vector3()
@@ -47,6 +57,7 @@ export class WorldView {
   private night = 0
   private nightTarget = 0
   private skyStep = -1
+  private plain = false
 
   constructor(scene: THREE.Scene, renderer: THREE.WebGLRenderer, theme: WorldTheme) {
     this.scene = scene
@@ -56,7 +67,6 @@ export class WorldView {
 
     this.sun.name = 'Sun'
     this.sun.castShadow = true
-    this.sun.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP)
     const box = this.sun.shadow.camera
     box.left = box.bottom = -SHADOW_REACH
     box.right = box.top = SHADOW_REACH
@@ -118,7 +128,7 @@ export class WorldView {
     _ahead.y = 0
     if (_ahead.lengthSq() > 1e-6) _ahead.normalize()
     _centre.copy(camera.position).addScaledVector(_ahead, SHADOW_REACH * 0.62)
-    const texel = (SHADOW_REACH * 2) / SHADOW_MAP
+    const texel = (SHADOW_REACH * 2) / this.sun.shadow.mapSize.x
     _side.set(0, 1, 0).cross(this.from).normalize()
     _up.crossVectors(this.from, _side)
     const across = _centre.dot(_side)
@@ -152,6 +162,7 @@ export class WorldView {
     blend(this.fill.color, day.skyLight, night.skyLight)
     blend(this.fill.groundColor, day.groundLight, night.groundLight)
     this.fill.intensity = mix(day.fillIntensity, night.fillIntensity)
+    const glow = mix(day.environment, night.environment)
 
     const sky = this.sky.uniforms
     blend(sky.uZenith.value, day.zenith, night.zenith)
@@ -172,7 +183,16 @@ export class WorldView {
 
     worldUniforms.uNight.value = this.theme.backdrop === 'cavern' ? 0.75 + 0.25 * eased : eased
     worldUniforms.uSkyColor.value.copy(sky.uHorizon.value).lerp(sky.uZenith.value, 0.35)
-    this.scene.environmentIntensity = mix(day.environment, night.environment)
+    this.scene.environmentIntensity = glow
+    if (this.plain) {
+      // The sky's picture isn't used, so the plain fill light takes on its share
+      const share = (Math.PI * glow) / this.fill.intensity
+      this.fill.color.add(
+        _color.copy(sky.uHorizon.value).lerp(sky.uZenith.value, 0.5).multiplyScalar(share)
+      )
+      this.fill.groundColor.add(_color.copy(sky.uHorizon.value).multiplyScalar(share * 0.5))
+      return
+    }
 
     const step = Math.round(k * SKY_STEPS)
     if (step !== this.skyStep) {
@@ -201,10 +221,22 @@ export class WorldView {
     this.scene.environment = next.texture
   }
 
-  /** `foliage` is the share of grass to draw. */
-  public setQuality(shadows: boolean, foliage: number): void {
-    this.sun.castShadow = shadows
-    this.grass.setDensity(foliage)
+  public setQuality(preset: WorldQuality): void {
+    this.sun.castShadow = preset.shadows
+    const { shadow } = this.sun
+    if (shadow.mapSize.x !== preset.shadowMap) {
+      shadow.mapSize.set(preset.shadowMap, preset.shadowMap)
+      shadow.map?.dispose()
+      shadow.map = null
+    }
+    this.grass.setDensity(preset.foliage)
+    if (preset.plain === this.plain) return
+    this.plain = preset.plain
+    setPlainWorld(this.plain)
+    this.lamps.setReal(!this.plain)
+    if (this.plain) this.scene.environment = null
+    this.skyStep = -1
+    this.apply()
   }
 
   public dispose(): void {
