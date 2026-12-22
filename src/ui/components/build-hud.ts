@@ -10,7 +10,8 @@ export interface BuildHudTool {
   /** Key that selects it ("1".."9", "0"). */
   key: string
   label: string
-  cost: number | null
+  /** Price as shown under the label, e.g. "🪙 20 + 2 fibre"; empty for no price. */
+  cost: string
 }
 
 const STYLE = `
@@ -99,7 +100,7 @@ export class BuildHud {
       label.textContent = tool.label
       const cost = document.createElement('span')
       cost.className = 'bh-cost'
-      cost.textContent = tool.cost === null ? '' : `🪙 ${tool.cost}`
+      cost.textContent = tool.cost
       slot.append(key, label, cost)
       slot.addEventListener('click', () => this.onSelect(tool.id))
       this.bar.append(slot)

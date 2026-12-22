@@ -491,6 +491,11 @@ export const GAME_CONFIG = {
       GROUND_MATERIALS: {
         crystal_cave: { shards: 2 },
       },
+      /**
+       * Market warning (Building materials 2): a sale that would leave too little for the
+       * piece in hand warns first; a second sale of that resource within WARN_MS goes ahead.
+       */
+      MATERIAL_SALE: { WARN_MS: 4000 },
       /** Share of a piece's cost (coins and materials) returned when it is removed. */
       REFUND_FRACTION: 0.5,
       /** How far ahead (metres) the player can aim a placement. */
