@@ -8,7 +8,7 @@ tool: an early source of coins and the way to learn about a species before ownin
 
 ## Taking a photo (`T`)
 
-The photo scores the wild creature in view:
+The photo scores the best creature in view, wild or one of your own pen residents:
 
 ```
 score = (centring x 40 + closeness x 35 + facing you x 25) x (0.5 + rarity)
@@ -29,8 +29,10 @@ score = (centring x 40 + closeness x 35 + facing you x 25) x (0.5 + rarity)
 What a photo actually pays (`src/systems/photo/PhotoPay.ts`):
 
 - **No creature in frame, no pay.** Pressing `T` at an empty field earns nothing.
-- **Each wild creature pays once per park day** (a 24-minute day on the park clock, turning over
-  at midnight). Repeat shots still go to the gallery and still count toward studying a species.
+- **Each creature pays once per park day** (a 24-minute day on the park clock, turning over
+  at midnight). Your own pen residents pay too, by the same rule, so a well-kept pen is worth
+  showing off. A creature photographed in the wild and then crated is the same creature, so it
+  doesn't pay twice that day. Repeat shots still go to the gallery and still count toward studying a species.
 - **A better shot pays the difference.** A 15-coin shot followed by a 50-coin one the same day
   pays 15, then 35, so a careful retake is worth it and a worse one pays nothing.
 - Creatures hidden by day (the night-only founders) can't be photographed.
@@ -42,7 +44,8 @@ records video.
 ## The codex
 
 The codex (Ranch Book, `K`) logs every species met, keyed by species id. A species is added when
-a creature of it is photographed in the wild, captured or bred.
+a creature of it is photographed in the wild, captured or bred (photos of your own residents
+don't change the codex: their species are already owned).
 
 - **Owned** species are fully known.
 - A species only **photographed** shows its look; after **2 photos** it is "studied" and its diet
@@ -57,8 +60,9 @@ a creature of it is photographed in the wild, captured or bred.
 - ~~Every `T` press pays at least 5 coins.~~ Fixed: photos pay once per creature per park day
   (see above). Still open: with 40 founders on a map, a full day of photos can earn about 2,000
   coins at best. Is that the right early income, or should repeat days pay less?
-- Photos of your own residents pay nothing ("Photograph residents" on the roadmap wants them to
-  pay once, so a well-kept pen is worth showing off).
+- ~~Photos of your own residents pay nothing.~~ Fixed: residents pay once per park day like wild
+  creatures. Still open: a resident photo scores the same as a wild one, so a show-quality pen
+  (happy, well-fed creatures) isn't yet worth more than a plain one.
 - Once a species is studied, more photos of it have no purpose beyond coins. A photo goal per
   species (a "perfect shot" stamp in the codex) would give photography a late-game reason.
 - Discovery bonuses by rarity (10 to 200 coins) are defined in `currency-rewards.ts` but never

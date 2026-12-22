@@ -8,9 +8,8 @@ When an item lands, tick it (`- [x]`) in the same PR and add the PR number, e.g.
 If an item turns out bigger than one PR, split it here into smaller items instead of building it
 all at once. If you find new work, add it as a new item in the right place with a "Verify" line.
 
-**What is left, in order:** Building materials 2, Photograph residents, Smaller
-first download 2. Fussy eaters and Bot stocks are parked (see their notes); everything under
-"Owner's call" waits for Mitchell.
+**What is left, in order:** nothing unparked. Fussy eaters and Bot stocks are parked (see
+their notes); everything under "Owner's call" waits for Mitchell.
 
 How every item is verified, on top of its own "Verify" line:
 
@@ -182,7 +181,7 @@ Mitchell approved park tiers, building materials and a breeders' assistant. Item
   Verify: unit test that hand-feeding a resident uses one food item and raises its need score;
   in game, stand by a pen resident with food and press `F`.
 
-- [ ] **Photograph residents.** `T` photos only pay for wild creatures. Let residents be
+- [x] **Photograph residents.** (#62) `T` photos only pay for wild creatures. Let residents be
   photographed too, with the same one-photo-per-creature rule, so a well-kept pen is worth
   showing off.
   Verify: unit test for a resident photo paying once; in game, photograph a resident.
