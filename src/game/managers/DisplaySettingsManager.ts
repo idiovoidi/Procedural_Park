@@ -12,6 +12,7 @@ import {
   type QualityLevel,
 } from '@systems/performance'
 import { installAccessibility } from '@ui/accessibility'
+import { watchViewport } from '@ui/viewport'
 import type { GameSystems } from '../SystemsCoordinator'
 import { wantsTouchControls } from './TouchManager'
 
@@ -47,6 +48,7 @@ export class DisplaySettingsManager {
     this.bindControls()
     this.applyAll()
     installAccessibility()
+    watchViewport()
     // A hidden tab's frames say nothing about performance.
     document.addEventListener('visibilitychange', () => {
       this.governor.setPaused(document.hidden)

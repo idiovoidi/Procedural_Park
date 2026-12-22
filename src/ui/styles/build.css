@@ -2,15 +2,16 @@
 
 #build-hud {
   position: fixed;
-  left: 50%;
+  left: 10px;
+  right: 10px;
   bottom: calc(14px + env(safe-area-inset-bottom));
   z-index: 900;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  width: min(960px, calc(100vw - 20px));
+  max-width: 960px;
+  margin: 0 auto;
   padding: 10px 12px;
-  transform: translateX(-50%);
   border-radius: var(--radius);
   background: var(--hud);
   box-shadow: var(--shadow);
@@ -163,11 +164,6 @@
 .bh-status.bad {
   color: var(--bad);
 }
-/* The bar is centred with a transform, which would trap the tag's fixed position. */
-#build-hud {
-  transform: none;
-  left: max(10px, calc(50vw - 480px));
-}
 
 body.build-above canvas {
   cursor: crosshair;
@@ -179,18 +175,15 @@ body.building #sprint-indicator {
   display: none;
 }
 
-@media (max-width: 860px) {
+html.fit-small {
   .bh-tools .btn span {
     display: none;
   }
   .bh-tools .bh-done span {
     display: inline;
   }
-  body.building #mini-map {
-    display: none;
-  }
 }
-@media (max-width: 700px), (max-height: 520px) {
+html:is(.fit-narrow, .fit-short) {
   #build-hud {
     gap: 5px;
     padding: 7px 8px;
@@ -224,7 +217,7 @@ body.building #sprint-indicator {
     display: none;
   }
 }
-@media (max-height: 520px) {
+html.fit-short {
   .bh-foot {
     display: none;
   }

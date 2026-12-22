@@ -512,7 +512,7 @@ body.building .tc-btn:is([data-touch="crate"], [data-touch="feed"], [data-touch=
   display: none;
 }
 
-@media (max-width: 700px) {
+html.fit-narrow {
   .market-modal .row {
     flex-wrap: wrap;
   }

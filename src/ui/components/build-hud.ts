@@ -115,7 +115,7 @@ export class BuildHud {
     foot.append(this.about, this.help)
     this.root.append(top, this.pieces, foot)
 
-    this.tag = el('div', 'bh-status')
+    this.tag = el('div', 'bh-status hidden')
     this.tag.id = 'build-tag'
     this.tag.setAttribute('role', 'status')
     this.root.append(this.tag)
@@ -203,8 +203,10 @@ export class BuildHud {
 
   /** Put the tag beside the pointer, or back under the crosshair with null. */
   public moveStatus(at: { x: number; y: number } | null): void {
-    this.tag.style.left = at ? `${Math.round(at.x)}px` : '50%'
-    this.tag.style.top = at ? `${Math.round(at.y)}px` : '50%'
+    // The bar is scaled by the interface size, and the pointer's position is not.
+    const place = (v: number) => `calc(${Math.round(v)}px / var(--ui-scale, 1))`
+    this.tag.style.left = at ? place(at.x) : '50%'
+    this.tag.style.top = at ? place(at.y) : '50%'
   }
 
   public show(): void {

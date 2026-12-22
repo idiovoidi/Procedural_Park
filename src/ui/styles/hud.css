@@ -135,7 +135,7 @@
   z-index: 850;
   transform: translateX(-50%);
   gap: 2px;
-  max-width: calc(100vw - 20px);
+  max-width: calc((100vw / var(--ui-scale, 1)) - 20px);
   padding: 5px;
 }
 #tool-belt .tb-slot {
@@ -205,13 +205,13 @@ body.build-above #crosshair {
 
 #toast {
   position: absolute;
-  top: 74px;
+  top: calc(var(--hud-top, 48px) + 22px);
   left: 50%;
   display: flex;
   align-items: center;
   gap: 9px;
   width: max-content;
-  max-width: min(520px, calc(100vw - 24px));
+  max-width: min(520px, calc((100vw / var(--ui-scale, 1)) - 24px));
   padding: 9px 16px;
   transform: translateX(-50%);
   border-left: 4px solid var(--marker);
@@ -259,7 +259,7 @@ body:has(.modal-overlay:not(.hidden)) :is(#tool-belt, #pen-inspector, #park-prom
   flex-direction: column;
   gap: 7px;
   align-items: center;
-  max-width: min(560px, calc(100vw - 24px));
+  max-width: min(560px, calc((100vw / var(--ui-scale, 1)) - 24px));
   padding: 9px 16px;
   transform: translateX(-50%);
   border-radius: var(--radius);
@@ -313,7 +313,7 @@ body.touch-mode #park-prompt .pp-actions {
   z-index: 830;
   display: none;
   width: 268px;
-  max-height: calc(100vh - 90px);
+  max-height: calc((100vh / var(--ui-scale, 1)) - 90px);
   overflow: hidden;
   padding: 12px 14px 14px;
   border-radius: var(--radius);
@@ -506,7 +506,18 @@ body.touch-mode #park-prompt .pp-actions {
 
 /* ---- Smaller windows ---- */
 
-@media (max-width: 1240px) {
+html.fit-mid {
+  #pen-inspector {
+    bottom: calc(92px + env(safe-area-inset-bottom));
+    width: 240px;
+    max-height: calc((100vh / var(--ui-scale, 1)) - var(--hud-top, 48px) - 120px);
+  }
+  body:has(#food-inventory[style*="block"]) #pen-inspector {
+    visibility: hidden;
+  }
+  body.building #mini-map {
+    display: none;
+  }
   #park-nav .tb-slot {
     min-width: 40px;
   }
@@ -514,7 +525,7 @@ body.touch-mode #park-prompt .pp-actions {
     display: none;
   }
 }
-@media (max-width: 860px) {
+html.fit-small {
   #hud-top {
     gap: 6px;
   }
@@ -572,11 +583,8 @@ body.touch-mode #park-prompt .pp-actions {
   #food-inventory {
     bottom: calc(78px + env(safe-area-inset-bottom));
   }
-  #toast {
-    top: 104px;
-  }
 }
-@media (max-width: 460px) {
+html.fit-phone {
   #tool-belt .tb-slot {
     width: 41px;
     font-size: 11px;
@@ -588,29 +596,27 @@ body.touch-mode #park-prompt .pp-actions {
     display: none;
   }
   #food-inventory {
-    width: calc(100vw - 20px);
+    width: calc((100vw / var(--ui-scale, 1)) - 20px);
   }
   .bag-items {
     overflow-x: auto;
   }
 }
 /* No room for everything: the pen you are looking into matters more than what walks by. */
-@media (max-width: 700px), (max-height: 480px) {
+html:is(.fit-narrow, .fit-short) {
   #pen-inspector .pi-row {
     display: none;
   }
-  body:has(#pen-inspector[style*="block"]) #park-prompt,
-  body:has(#food-inventory[style*="block"]) #pen-inspector {
+  body:has(#pen-inspector[style*="block"]) #park-prompt {
     visibility: hidden;
   }
 }
 /* Phones on their side: height is what is short. */
-@media (max-height: 480px) {
+html.fit-short {
   #mini-map {
     display: none;
   }
   #toast {
-    top: 60px;
     padding: 6px 12px;
     font-size: 14px;
   }
@@ -619,8 +625,8 @@ body.touch-mode #park-prompt .pp-actions {
   }
   #pen-inspector {
     bottom: auto;
-    top: 106px;
-    max-height: calc(100vh - 172px);
+    top: calc(var(--hud-top, 48px) + 16px);
+    max-height: calc((100vh / var(--ui-scale, 1)) - var(--hud-top, 48px) - 82px);
   }
   #park-prompt,
   #food-inventory {
