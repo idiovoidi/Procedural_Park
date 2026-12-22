@@ -1,3 +1,4 @@
+import { crossover, gainTrait, mutate } from '@systems/creatures/genome/breed'
 import { deriveAnatomy } from '@systems/creatures/genome/derive'
 import { generateGenome } from '@systems/creatures/genome/genome'
 import { createSeededRandom } from '@systems/creatures/genome/random'
@@ -145,6 +146,26 @@ describe('creature model', () => {
         const { mesh } = build(genome)
         expect(mesh.geometry.getAttribute('position').count).toBeGreaterThan(500)
       }
+    }
+  })
+
+  it('grows bodies for bred lines, mutations and traits neither parent had', () => {
+    let line = SAMPLE
+    for (let generation = 0; generation < 3; generation++) {
+      line = line.map((parent, i) => {
+        const mate = line[(i * 7 + 5) % line.length]
+        const child = mutate(crossover(parent, mate, i + generation * 100), 0.4, i)
+        return generation === 2 ? gainTrait(child, i).genome : child
+      })
+    }
+    for (const genome of line) {
+      const model = build(genome)
+      const position = model.mesh.geometry.getAttribute('position').array
+      expect(position.every(Number.isFinite), genome.bodyPlan).toBe(true)
+      expect(model.skinTriangles, genome.bodyPlan).toBeGreaterThan(200)
+      // Insects have one pair of big compound eyes, which are part of the skin
+      const eyes = genome.head.present && genome.bodyPlan !== 'hexapod' ? genome.head.eyeCount : 0
+      expect(model.rig.eyes, genome.bodyPlan).toHaveLength(eyes)
     }
   })
 

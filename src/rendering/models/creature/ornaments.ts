@@ -6,7 +6,7 @@
 
 import type { Blueprint, HeadFrame, Skin, Spot } from './blueprint'
 import { headDirection, inHead } from './blueprint'
-import { hsl, skinPaint } from './coat'
+import { skinPaint } from './coat'
 import { mixColour } from './head'
 import { ball, crystal, type Surface, tube } from './surface'
 import { add, addScaled, cross, mix, normalize, rotate, scale, sub, type V3 } from './vec'
@@ -745,5 +745,3 @@ function growCrystals(print: Blueprint): void {
     }
   })
 }
-
-export const glowTint = hsl

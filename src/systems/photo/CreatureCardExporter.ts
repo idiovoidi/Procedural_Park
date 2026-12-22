@@ -15,6 +15,9 @@ export interface CreatureCardMetadata {
   captureDate: string
 }
 
+/** A three-quarter view, in radians from facing the card's camera. */
+const CARD_YAW = -0.7
+
 export class CreatureCardExporter {
   private cardRenderer: THREE.WebGLRenderer
   private cardScene: THREE.Scene
@@ -78,6 +81,8 @@ export class CreatureCardExporter {
 
     // Clone creature group for isolated rendering
     const creatureClone = cloneSkinned(creature.group)
+    // Turned to show its face, whichever way it was walking
+    creatureClone.rotation.set(0, CARD_YAW, 0)
     creatureClone.updateMatrixWorld(true)
 
     // Center and scale creature for card
@@ -90,8 +95,8 @@ export class CreatureCardExporter {
       `Creature bounds - center: ${center.toArray()}, size: ${size.toArray()}, maxDim: ${maxDim}`
     )
 
-    creatureClone.position.sub(center)
     const scale = 2.5 / maxDim
+    creatureClone.position.sub(center).multiplyScalar(scale)
     creatureClone.scale.multiplyScalar(scale)
 
     // Add to card scene

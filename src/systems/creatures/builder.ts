@@ -1,4 +1,4 @@
-import { TAU } from '@core/constants'
+import { GAME_CONFIG, TAU } from '@core/constants'
 import { log } from '@core/utils'
 import type { CreatureModel, PoseInput, ShellFur } from '@rendering/models/creature'
 import * as THREE from 'three'
@@ -30,6 +30,7 @@ export const creatureModelsReady: Promise<void> = import('@rendering/models/crea
   (error) => log.error('Creature bodies failed to download; creatures stay invisible', error)
 )
 
+const BODY = GAME_CONFIG.CREATURE_BODY
 const UP = new THREE.Vector3(0, 1, 0)
 
 const _toCamera = new THREE.Vector3()
@@ -41,37 +42,33 @@ export type SpawnOptions = {
   /**
    * Grow the body on a later frame instead of now (also what happens while the body generator is
    * still downloading). For spawning many creatures at once: each
-   * frame grows only as many as fit in `BUILD_BUDGET_MS`, so the game never stalls.
+   * frame spends a small budget on it, so the game never stalls.
    */
   later?: boolean
 }
-
-/** Time a frame may spend growing the bodies of creatures spawned with `later`. */
-const BUILD_BUDGET_MS = 8
 
 // Speed at which a creature's gait reaches full stride, in world units per second
 const FULL_STRIDE_SPEED = 1.5
 /** Share of a stride each foot spends on the ground, and its reach as a share of leg length. */
 const STANCE = 0.58
 const STEP_REACH = 0.6
-/** Beyond this many metres a creature moves its joints every other frame, then every eighth. */
-const FULL_DETAIL_M = 35
-const LOW_DETAIL_M = 80
-/** A creature looks at you from this close. */
-const NOTICE_M = 15
-
 // What the current frame has already spent on growing bodies
 let budgetFrame = Number.NaN
 let budgetSpent = 0
+let budget: number = BODY.GROW_BUDGET_MS
+let frameStart = Number.NaN
 
 /** Run `build` if this frame (told apart by its time) has budget left. */
 function buildWithinBudget(frame: number, build: () => void): void {
+  const start = performance.now()
   if (frame !== budgetFrame) {
+    const last = Math.min(1000, start - frameStart)
+    budget = Math.max(BODY.GROW_BUDGET_MS, last > 0 ? last * BODY.GROW_FRAME_SHARE : 0)
     budgetFrame = frame
     budgetSpent = 0
+    frameStart = start
   }
-  if (budgetSpent >= BUILD_BUDGET_MS) return
-  const start = performance.now()
+  if (budgetSpent >= budget) return
   build()
   budgetSpent += performance.now() - start
 }
@@ -249,7 +246,7 @@ function buildCreature(
     let pitch = Math.sin(time * 0.23 + 2) * 0.12
     let watching = false
     const head = model && model.rig.head >= 0 ? model.bones[model.rig.head] : null
-    if (camera && head && group.position.distanceTo(camera.position) < NOTICE_M) {
+    if (camera && head && group.position.distanceTo(camera.position) < BODY.NOTICE_M) {
       _toCamera.subVectors(camera.position, _headAt.setFromMatrixPosition(head.matrixWorld))
       const flat = Math.hypot(_toCamera.x, _toCamera.z)
       const turn = wrapAngle(Math.atan2(_toCamera.x, _toCamera.z) - facingYaw)
@@ -335,7 +332,11 @@ function buildCreature(
     shellFur?.update(camera ? distance : Number.POSITIVE_INFINITY)
     // Far away, joints move less often; nobody can tell
     frame++
-    if (distance > LOW_DETAIL_M ? frame % 8 !== 0 : distance > FULL_DETAIL_M && frame % 2 !== 0) {
+    if (
+      distance > BODY.LOW_MOTION_M
+        ? frame % 8 !== 0
+        : distance > BODY.FULL_MOTION_M && frame % 2 !== 0
+    ) {
       return
     }
 

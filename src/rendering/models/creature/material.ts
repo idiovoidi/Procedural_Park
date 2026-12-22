@@ -6,7 +6,7 @@
  * creatures. All creatures share one shader program.
  */
 
-import type { PatternType } from '@rendering/textures'
+import type { PatternType } from '@systems/creatures/genome/types'
 import * as THREE from 'three'
 import type { V3 } from './vec'
 

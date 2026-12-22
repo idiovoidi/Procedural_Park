@@ -1,7 +1,6 @@
-import type { PatternType } from '@rendering/textures'
 import type { Anatomy, CreatureArchetype } from '../types'
 import { uniform, type Weighted } from './random'
-import type { PaletteScheme } from './types'
+import type { PaletteScheme, PatternType } from './types'
 
 /**
  * An archetype is a theme, not a body: it sets materials, palette rules and the

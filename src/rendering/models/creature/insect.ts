@@ -161,7 +161,8 @@ function archLeg(
         const mid: V3 = [mix(a[0], b[0], 0.5), mix(a[1], b[1], 0.5) + bow, mix(a[2], b[2], 0.5)]
         tube(out, {
           points: [flip(a, m), flip(mid, m), flip(b, m)],
-          radius: (t) => [r(t) * T, r(t) * T * 1.15],
+          // Closed at both ends, so no joint shows a hollow
+          radius: (t) => (t === 0 || t === 1 ? [0.0005, 0.0005] : [r(t) * T, r(t) * T * 1.15]),
           rings: 9,
           sides: 7,
           chain: bones,

@@ -2,11 +2,14 @@
 
 A wild creature comes from one seed (`generateGenome` in `src/systems/creatures/genome/genome.ts`).
 The seed picks, in order: rarity, archetype (the theme: colours, materials, part styles), body plan
-(which parts exist and where), size, temperament, body type, torso (one of eight outlines,
-including sculpted bodies made from a signed distance field, see `docs/design/creatures.md`), the seven shape genes, the
+(which parts exist and where), size, temperament, body type, torso (one of eight outlines), the seven shape genes, the
 palette, the pattern, the head and eyes, limbs, wings, tail, and a budget of optional parts
 (horns, ears, antennae, spines, fur, scales) that grows with rarity. Creatures with the same
 structure share a species and a species name (`species-name.ts`).
+
+The genome is then grown into a body: a skeleton, flesh over it and one continuous skin. How that
+works, and what it costs, is under "How a body is built" in
+[design/creatures.md](design/creatures.md).
 
 Breeding (`breed.ts`) keeps one parent's body whole, takes each part group from either parent,
 and takes each gene and the colour scheme mostly from one parent, pulled a little toward the
@@ -15,7 +18,7 @@ neither parent had.
 
 ## Checking variety from code
 
-Creatures can't be looked at in the cloud browser, so variety is measured in code:
+Variety is measured in code:
 
 ```bash
 npm run variety
@@ -23,7 +26,8 @@ npm run variety
 
 prints the spread of 2,000 wild creatures and of bred lines (20 creatures bred for 2, 4 and 8
 generations with no new wild blood). `variety.test.ts` keeps guard rails on the parts that are
-healthy. `src/dev/creature-preview.ts` still shows creatures side by side on a machine with WebGL.
+healthy. `creature-preview.html` (`src/dev/creature-preview.ts`) shows creatures side by side: run
+`npm run dev` and open it.
 
 What the measures mean:
 
@@ -134,3 +138,10 @@ skull stays its own object and covers the end. The body is measured without the 
 part sits exactly where it did, and owned sculpted creatures keep their body and gain only the
 neck. About 5 ms once at spawn, about the same as a neckless body before, because the mesher also
 got faster.
+
+## One skin for every creature (2026-12-22)
+
+The joined parts, the sculpted torso and its neck are gone. Every body plan now grows as one
+skinned mesh over a skeleton (`src/rendering/models/creature/`). Genomes, species, names and
+prices are unchanged; only the drawing is new, so owned creatures keep their identity and are
+drawn the new way. The two sections above describe the step before this one.

@@ -3,8 +3,8 @@
  * Defines the structure of saveable game state
  */
 
-import type { PatternType } from '@rendering/textures'
 import type { BehaviorState, BodyType, CreatureArchetype } from '@systems/creatures'
+import type { PatternType } from '@systems/creatures/genome/types'
 
 /**
  * Serializable creature data (without Three.js objects)

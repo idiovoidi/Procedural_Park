@@ -208,9 +208,9 @@ export const GAME_CONFIG = {
 
 ### Changing How Creatures Look
 Creatures are built from a genome in `src/systems/creatures/genome/` (body plans, archetype
-themes, patterns, parts and species names) and turned into meshes by
-`src/systems/creatures/builder.ts`. [docs/CREATURES.md](docs/CREATURES.md) explains the
-pipeline; run `npm run variety` to check a change still gives varied creatures.
+themes, patterns, parts and species names), grown into a skinned mesh by
+`src/rendering/models/creature/` and brought to life by `src/systems/creatures/builder.ts`.
+[docs/CREATURES.md](docs/CREATURES.md) explains the pipeline; run `npm run variety` to check a change still gives varied creatures.
 
 ### Creating New Food Items
 1. Add to `src/systems/food/food-data.ts`:

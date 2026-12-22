@@ -90,90 +90,90 @@ Rarity also:
 Rarity is the deliberate tension of the design: rarer creatures are worth far more but are
 harder to feed and to catch.
 
-## Body outlines
+## How a body is built
 
-The torso shape sets a creature's outline, and the other parts attach to it. Seven of the eight
-shapes are joined primitives (sphere, ellipsoid, capsule, box, crystal, a cloud of puffs, a chain
-of segments). The eighth, **sculpted**, is one seamless skin built from a signed distance field:
-a chest, hips, a belly and sometimes a hump, each an ellipsoid, melted together with a smooth
-union and meshed once when the creature is built (`sdf.ts` and `buildSculptedGeometry` in
-`src/rendering/models/creature/`). Four rolls from the creature's body stream give each one its
-own outline:
+Every creature is **grown**, not assembled: a skeleton goes down first, flesh is laid over the
+bones, and one continuous skin is drawn around all of it. The skin, the eyes, the horns and the
+wings are one mesh that bends with the bones, so nothing is a separate ball or tube and nothing
+can come apart. The code is `src/rendering/models/creature/`; `buildCreatureModel` in `model.ts`
+is the way in.
 
-| Roll | Range | Looks like |
+| Step | What happens | Where |
 |---|---|---|
-| Chest weight | 0.78 to 1.25 | barrel-chested (high) or narrow-shouldered (low) |
-| Hip weight | 0.78 to 1.25 | pear-shaped (high) or tucked (low) |
-| Belly sag | 0 to 1 | flat underline to a pot belly |
-| Hump | 35% have one, somewhere from shoulders to rump | hunched, camel-like |
+| 1. Skeleton | The body plan lays out 14 to 60 bones: spine, neck, jaw, leg joints, wing fingers, tail | `vertebrate.ts` (quadruped, biped, winged biped), `insect.ts` (hexapod), `water.ts` (serpent, swimmer), `drifter.ts` (floater, cluster) |
+| 2. Flesh | Tapered, flattened capsules between points on the bones: ribcage, belly, haunches, muzzle, brow, toes | `head.ts`, `legs.ts`, `arms.ts`, `tail.ts` |
+| 3. Skin | The flesh is one distance field, melted together with a smooth union, and meshed once with surface nets on a mirrored grid that is finer at the head and feet | `field.ts` |
+| 4. Finishing | Things that aren't skin go on top, cast against the finished skin so they sit on it: eyes with lids, horns, claws, feathers, wing membranes, spines, fins, crystals | `surface.ts`, `ornaments.ts`, `wings.ts` |
+| 5. Coat | Each corner carries its colour and how far it is from the body's middle; the shader paints the pattern in 3D (so it has no seam) and adds fur, scale or feather grain | `coat.ts`, `material.ts` |
 
-Sculpted bodies turn up on quadrupeds, bipeds, hexapods and winged bipeds, about 15% of wild
-creatures. The torso is part of the species, so a sculpted creature is a different species from
-a capsule one of the same plan; inside a sculpted species the four rolls (and the shape genes)
-make each individual's outline different, which the primitive torsos can't do.
+What the genome does to it:
 
-**Neck.** A sculpted creature with a head also grows a neck as part of the same skin (`neck.ts`):
-a tapered tube from the top of the chest up into the skull, and a throat that flares it into the
-underside of the head, melted into the body with its own smooth union. The skull stays its own
-object (it carries the eyes, mouth and ornaments) and covers the end of the neck, so the head
-reads as growing out of the body instead of resting on it. One extra roll from the body stream
-sets the neck's thickness (0.8 to 1.2). Where the head sits low against the chest, the neck only
-fills the crease under it; on bipeds and tall-necked body types it shows as a real neck.
+- The **body plan** picks the skeleton, the **body type** its build (chubby, lanky, bulky ...), the
+  **torso shape** its outline (a capsule is long in the barrel, a sphere is round, a sculpted body
+  varies most), and the **shape genes** stretch the parts.
+- The **archetype** picks the kind of animal: terrestrial ones are mammals (or reptiles when they
+  have scales), aerial ones have beaks and feathers, aquatic ones have fins and wet skin,
+  ethereal ones are see-through, crystalline ones are glassy with facets and shards.
+- **Colours and markings** are the genome's own: body, accent (legs, crests) and pattern hues.
+- Each part reads its own random stream (`partSeeds`), so the same genome always grows the same
+  body, for its owner, for a visitor online and after a reload. Genomes are unchanged: creatures
+  saved before this keep their genes, name, species and colours and are drawn the new way.
 
-The body is sampled and measured on its own grid first, exactly as a neckless body would be, and
-the grid then grows by whole cells to take the neck, reusing every sample it already has. So the
-neck never moves the body's box: legs, wings, tails, ornaments and the head itself sit where they
-did before necks existed, and the skin behind the shoulders is unchanged (`neck.test.ts`,
-`torso.test.ts`). Headless sculpted creatures build exactly as before.
+**Movement** (`pose.ts`) turns bones instead of parts. Feet are planted: each leg is solved
+backwards from where its foot should be, so walkers don't slide. Snakes and fish pass a wave down
+the spine, wings beat with folding fingers, bells pulse, eyes blink, and a creature looks at you
+within 15 m. Creatures turn to face the way they are going. Past 35 m joints move every other
+frame, past 80 m every eighth.
 
-The skin the skull covers (the neck's end and the top of the throat) is cut away after meshing,
-leaving its open edge inside the skull where nobody can see it (`trimHidden` in `sdf.ts`, at 92%
-of the skull's radii). That was about a third of the triangles of a necked body.
+**When it happens.** The generator is its own download (about 34 kB gzipped) that arrives while
+the game starts. Creatures exist at once and grow their bodies as frames allow: 8 ms a frame, or
+a quarter of the frame on slow machines (`GAME_CONFIG.CREATURE_BODY`), so a park of creatures
+fills in over the first seconds instead of freezing.
 
-Cost: about 2,000 triangles (up to about 3,500 for a long neck on a big head) and about
-5 to 6 ms of meshing per sculpted creature, once, when it is spawned. The neck adds about 2.5 ms, and a
-faster mesher (same output) took about 1 ms off the body, so a necked body costs about what a
-neckless one did before. Nothing is recomputed per frame, and the skin uses the same material and
-pattern texture as the other torsos (patterns wrap around the length of the body, with the seam
-under the belly; the neck carries the body's pattern up to the head).
+### What it costs
 
-### SDF and shell techniques: findings (2026-12-17)
+Average of 100 wild creatures, measured on the CPU in Node (2026-12-22):
 
-"SDF shells" covers two separate techniques, and only one fits this game today.
+| | Before (joined parts) | Now (one skin) |
+|---|---|---|
+| Draw calls per creature | 36 | 2 |
+| Triangles per creature | 7,200 | 9,500 (up to about 20,000 with fur and wings) |
+| Each frame, per creature | about 28 µs | about 22 µs |
+| Growing one, once | about 5 ms | about 16 ms (up to about 45 ms) |
 
-- **SDF bodies (built).** Describe the body as distances to simple shapes, blend them with a
-  smooth union, and mesh the result. It gives organic, seamless outlines and endless variety from
-  a few numbers. Raymarching the field in a shader every frame (the demo-scene way) is far too
-  costly for a park of dozens of creatures and doesn't cast shadows or take the pattern textures,
-  so the field is meshed once on the CPU instead (surface nets on a 26-cell grid).
-- **Shell fur (trial, off by default).** Draw the body several more times, each copy pushed out
-  a little along its normals, with a noise pattern that cuts away more of each layer, so the
-  stack reads as fur or moss. It looks good up close but adds overdraw and triangles per furry
-  creature, and the cut-out layers don't mix with see-through (ghostly, crystal) bodies.
+Frame time on a real graphics card has not been measured: the cloud workspace has none.
 
-**Recommended path:** the neck now melts into the sculpted field (see Neck above; the head stays
-its own object, so only the join blends). Keep shell fur behind its setting until the frame time
-is checked on a mid-range laptop.
+### Weak spots
+
+- Two-legged mammals, the lanky ones most of all, can still look like a person in a costume.
+- Ghostly creatures show faint inner lines where one part of the skin lies behind another.
+- Crystal clusters without a head are mostly a ball of shards.
+- Manes are chunky locks.
 
 ### Shell fur trial
 
 Settings has a **Shell fur (trial)** checkbox, off by default and saved with the other display
 settings (`pp.display-settings`, `shellFur`). It takes effect on the next frame; nothing is
-respawned. The code is `src/rendering/models/creature/shell-fur.ts`, tuning in
-`GAME_CONFIG.SHELL_FUR`.
+respawned. The code is `shell-fur.ts`, tuning in `GAME_CONFIG.SHELL_FUR`.
 
 | | |
 |---|---|
-| Who grows it | Creatures with fur tufts and a soft, opaque body: sculpted, sphere, ellipsoid or capsule torso, not ethereal or crystalline. Fur only rolls on terrestrial creatures, so this is about 3.4% of wild creatures (about 2 of the park's 60). |
+| Who grows it | Creatures with fur tufts that are not ethereal or crystalline, about 1 in 30 wild creatures |
 | Shells | 8 within 12 m of the camera, 4 from 12 to 22 m (spread over the whole length, so the fur thins rather than shortens), none past 22 m |
-| Look | Fur length 10% of the body's radius (measured from the body alone, so a neck doesn't make it longer), 24 strand cells per radius, roots darkened to 60%; colour and pattern come from the body's own texture. Fur keeps the same length and strand size all over a stretched (oval) body, and none grows from skin inside the skull, so it doesn't poke through the face |
-| Draw cost | One extra draw call per furry creature in range: all shells are one instanced mesh reusing the body's vertex buffers. Triangles: shells x body (about 1,500 for a sphere or ellipsoid, 550 for a capsule, about 2,000 for a sculpted body, up to about 3,500 with a long neck), so 4,000 to 16,000 per creature up close (up to about 28,000 for a long-necked sculpted body). No shadows from the shells. |
-| CPU cost | Nothing while off. When first needed, one small geometry and material per creature (no meshing); after that, one distance check per creature per frame. |
-| Not yet measured | Frame time and fill rate on a real graphics card: the cloud workspace has no GPU, so the trial is off until it has been looked at. |
+| Look | One coat from nose to tail that bends with the body: long on the body, short on the face, none on the nose, eyes and feet. Colour and pattern come from the creature's own coat, with darker roots |
+| Draw cost | One extra draw call per furry creature in range: all shells are one instanced mesh that shares the creature's vertices and bones. No shadows from the shells |
+| CPU cost | Nothing while off; after first use, one distance check per creature per frame |
+| Not yet measured | Frame time and fill rate on a real graphics card, so the trial is off until it has been looked at |
 
-Built on first use: a furry creature only gets its shell mesh the first time it comes within
-22 m with the setting on, so turning the setting off again just hides the shells.
 Hand-test steps: `docs/playtest/shell-fur.md`.
+
+### Ways not taken
+
+- **Raymarching** the distance field in a shader every frame is far too costly for a park of
+  dozens of creatures, and casts no shadows. So the field is meshed once instead.
+- **Smoothing over joined parts** (the first sculpted bodies and necks, #56 and #59) fixed the
+  torso but left heads, legs and wings as separate shapes, which is what made creatures look
+  stuck together.
 
 ## Species
 
@@ -202,10 +202,6 @@ name, and its ancestry (who its ancestors are, so relatedness can be worked out)
 creature starts at 80 fullness, 60 happiness, 50 trust; a newborn at 70, 70, 60.
 
 ## Open questions
-
-- Sculpted bodies are only on four plans. Swimmers (a fish or seal outline) and floaters (a
-  jellyfish bell) could get sculpted versions of their own; is the extra variety worth the
-  meshing time, and should older wild maps keep their current look?
 
 - Wild size and temperament are fixed per archetype (aquatic is never small, crystalline never
   large). Breeding across archetypes is the only way past that: a child takes its body and

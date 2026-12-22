@@ -69,6 +69,21 @@ export const GAME_CONFIG = {
     ],
   },
 
+  /** Growing and moving creature bodies (docs/design/creatures.md, "How a body is built"). */
+  CREATURE_BODY: {
+    /**
+     * What a frame may spend growing the bodies of creatures that spawned in a crowd: this long,
+     * or this share of the last frame where frames are slow, so a slow machine doesn't wait long.
+     */
+    GROW_BUDGET_MS: 8,
+    GROW_FRAME_SHARE: 0.25,
+    /** Past this a creature moves its joints every other frame, then every eighth. */
+    FULL_MOTION_M: 35,
+    LOW_MOTION_M: 80,
+    /** A creature turns its head to look at you from this close. */
+    NOTICE_M: 15,
+  },
+
   /**
    * Shell fur trial (Settings > "Shell fur (trial)", off by default). Furry creatures with a soft
    * body draw their body again as stacked shells, pushed out along the normals, with strands cut

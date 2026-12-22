@@ -1,5 +1,14 @@
-import type { PatternType } from '@rendering/textures'
 import type { Anatomy } from '../types'
+
+/** The markings a coat can wear, painted by the creature shader. */
+export type PatternType =
+  | 'solid'
+  | 'spots'
+  | 'stripes'
+  | 'gradient'
+  | 'patches'
+  | 'tiger'
+  | 'leopard'
 
 export type BodyPlanId =
   | 'quadruped'

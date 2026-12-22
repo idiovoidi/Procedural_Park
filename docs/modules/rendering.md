@@ -2,7 +2,7 @@
 
 ## Overview
 
-The `rendering` module handles all rendering-related functionality including scene management, shaders, and texture generation. It depends on both `core` and `systems` modules.
+The `rendering` module handles all rendering-related functionality including scene management, shaders, and models. It depends on both `core` and `systems` modules.
 
 **Import Path**: `@rendering/*`
 
@@ -14,7 +14,7 @@ The `rendering` module handles all rendering-related functionality including sce
 rendering/
 ├── scene/           # Scene management
 ├── shaders/         # Shader programs
-└── textures/        # Texture generation
+└── models/          # Creatures (grown from a skeleton), terrain and props
 ```
 
 ## Scene System (`@rendering/scene`)
@@ -112,32 +112,12 @@ export class MyCustomShader {
 }
 ```
 
-## Texture System (`@rendering/textures`)
+## Creature Models (`@rendering/models/creature`)
 
-Procedural texture generation for creatures and environment.
-
-### Key Components
-
-- **texture-generator.ts**: Procedural texture generation
-
-### Usage
-
-```typescript
-import { generateCreatureTexture, generateTerrainTexture } from '@rendering/textures'
-
-// Generate creature texture
-const texture = generateCreatureTexture(anatomy, seed)
-
-// Generate terrain texture
-const terrainTexture = generateTerrainTexture(biomeType, seed)
-```
-
-### Texture Generation
-
-The texture system generates:
-- Creature skin textures with patterns
-- Terrain textures based on biome
-- Procedural patterns and noise
+Grows a creature's body from its genome: skeleton, flesh, one skin, finishing parts and a coat
+painted by the shader. It is a large module that loads on its own while the game starts, so import
+only types from it, and let `src/systems/creatures/builder.ts` do the building. How it works is in
+[../design/creatures.md](../design/creatures.md), "How a body is built".
 
 ## Best Practices
 
@@ -200,11 +180,11 @@ shaderManager.updateUniforms('myShader', { staticValue })
 3. Add to ShaderManager
 4. Export from `rendering/shaders/index.ts`
 
-### Adding Texture Generation
+### Changing How Creatures Look
 
-1. Add function to `rendering/textures/texture-generator.ts`
-2. Use procedural generation techniques
-3. Export from `rendering/textures/index.ts`
+1. Find the part's file in `rendering/models/creature/` (`head.ts`, `legs.ts`, `wings.ts` ...)
+2. Look at the result with `npm run dev` and `creature-preview.html`
+3. Run `npx vitest run src/rendering/models/creature`
 
 ## Common Issues
 
