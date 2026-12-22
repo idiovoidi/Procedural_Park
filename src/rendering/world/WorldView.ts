@@ -167,7 +167,7 @@ export class WorldView {
     this.fog.near = mix(day.fog[0], night.fog[0])
     this.fog.far = mix(day.fog[1], night.fog[1])
     this.haze.uHaze.value.copy(this.fog.color)
-    this.haze.uHazeDepth.value = this.theme.backdrop === 'cavern' ? 150 : this.fog.far * 0.75
+    this.haze.uHazeDepth.value = this.theme.backdrop === 'cavern' ? 150 : this.fog.far * 1.5
     this.scene.background = this.fog.color
 
     worldUniforms.uNight.value = this.theme.backdrop === 'cavern' ? 0.75 + 0.25 * eased : eased

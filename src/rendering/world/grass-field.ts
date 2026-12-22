@@ -30,7 +30,7 @@ const VERTEX_BODY = /* glsl */ `
   float ground = texture2D(uGroundHeight, at).r;
   float away = length(spot - uGrassEye.xz) / (uPatch * 0.5);
   float tall = mask.a * (1.0 - smoothstep(0.12, 0.5, max(mask.r, mask.g))) * (1.0 - tint.a * 0.55);
-  tall *= 0.34 + 0.56 * mid.g * mid.r + 0.16 * tuft.w;
+  tall *= 0.42 + 0.95 * mid.g * mid.r + 0.3 * tuft.w * tuft.w;
   tall *= smoothstep(-0.5, -0.28, ground);
   // Thin out toward the edge of the patch rather than ending in a ring
   float keep = step(away, 0.55 + 0.45 * tuft.w) * step(0.07, tall);
@@ -65,7 +65,7 @@ function tuftGeometry(blades: number, segments: number, seed: number): THREE.Buf
     const x = Math.cos(angle) * from
     const z = Math.sin(angle) * from
     const face = rand() * TAU
-    const half = 0.013 + rand() * 0.011
+    const half = 0.012 + rand() * 0.012
     const height = 0.55 + rand() * 0.45
     const lean = 0.08 + rand() * 0.26
     const leanAt = angle + (rand() - 0.5) * 1.6

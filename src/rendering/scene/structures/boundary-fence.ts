@@ -1,75 +1,78 @@
 import { TAU } from '@core/constants'
-import { PARK_RADIUS } from '@systems/layout/park-sites'
+import { Kit, PAINT } from '@rendering/world/kit'
+import { surfaceMaterial } from '@rendering/world/surface-material'
+import { GATE_SITE, PARK_RADIUS } from '@systems/layout/park-sites'
+import { WATER_LEVEL } from '@systems/terrain/terrain-height'
 import * as THREE from 'three'
 
-export function buildBoundaryFence(): THREE.Group {
-  const fenceGroup = new THREE.Group()
-  fenceGroup.name = 'BoundaryFence'
+const BAYS = 132
+const POST = 1.75
 
-  // Fence parameters
-  const fenceHeight = 3
-  const parkRadius = PARK_RADIUS // Outer boundary
-  const segments = 64 // Number of fence segments
-
-  // Materials
-  const postMaterial = new THREE.MeshStandardMaterial({
-    color: 0x654321,
-    roughness: 0.9,
-  })
-
-  const railMaterial = new THREE.MeshStandardMaterial({
-    color: 0x8b7355,
-    roughness: 0.8,
-  })
-
-  // Create circular fence
-  for (let i = 0; i < segments; i++) {
-    const angle = (i / segments) * TAU
-    const nextAngle = ((i + 1) / segments) * TAU
-
-    const x = Math.cos(angle) * parkRadius
-    const z = Math.sin(angle) * parkRadius
-    const nextX = Math.cos(nextAngle) * parkRadius
-    const nextZ = Math.sin(nextAngle) * parkRadius
-
-    // Fence post
-    const postGeometry = new THREE.CylinderGeometry(0.15, 0.15, fenceHeight, 8)
-    const post = new THREE.Mesh(postGeometry, postMaterial)
-    post.position.set(x, fenceHeight / 2, z)
-    post.castShadow = true
-    post.receiveShadow = true
-    fenceGroup.add(post)
-
-    // Horizontal rails (3 rails per section)
-    for (let rail = 0; rail < 3; rail++) {
-      const railY = (rail + 1) * (fenceHeight / 4)
-      const railLength = Math.sqrt((nextX - x) ** 2 + (nextZ - z) ** 2)
-
-      const railGeometry = new THREE.CylinderGeometry(0.08, 0.08, railLength, 8)
-      const railMesh = new THREE.Mesh(railGeometry, railMaterial)
-
-      // Position and rotate rail to connect posts
-      railMesh.position.set((x + nextX) / 2, railY, (z + nextZ) / 2)
-      railMesh.rotation.z = Math.PI / 2
-      railMesh.rotation.y = -angle - Math.PI / 2
-      railMesh.castShadow = true
-      fenceGroup.add(railMesh)
-    }
-
-    // Add decorative elements every 4th post
-    if (i % 4 === 0) {
-      const decorGeometry = new THREE.SphereGeometry(0.3, 8, 8)
-      const decorMaterial = new THREE.MeshStandardMaterial({
-        color: 0xd4af37,
-        metalness: 0.5,
-        roughness: 0.4,
-      })
-      const decor = new THREE.Mesh(decorGeometry, decorMaterial)
-      decor.position.set(x, fenceHeight + 0.3, z)
-      decor.castShadow = true
-      fenceGroup.add(decor)
-    }
+/** One bay of post-and-rail fence, a metre long, stretched to fit between posts. */
+function bayGeometry(kit: Kit): THREE.BufferGeometry {
+  for (const [y, sag] of [
+    [0.45, 0.02],
+    [0.88, -0.015],
+    [1.3, 0.015],
+  ]) {
+    kit.box([1.04, 0.15, 0.06], { at: [0.5, y, 0.07], turn: [0, 0, sag] }, PAINT.paleOak, 'planks')
   }
+  return kit.geometry()
+}
 
-  return fenceGroup
+function postGeometry(kit: Kit): THREE.BufferGeometry {
+  kit.box([0.19, POST, 0.19], { at: [0, POST / 2 - 0.3, 0] }, PAINT.oak, 'planks', { ease: 0.05 })
+  return kit.geometry()
+}
+
+/**
+ * The boundary: a ranch fence over the banks round the park. It stops at the gate and at the
+ * lake, where the water is boundary enough.
+ */
+export function buildBoundaryFence(heightAt: (x: number, z: number) => number): THREE.Group {
+  const group = new THREE.Group()
+  group.name = 'BoundaryFence'
+  const at = (i: number) => {
+    const angle = (i / BAYS) * TAU
+    const x = Math.cos(angle) * PARK_RADIUS
+    const z = Math.sin(angle) * PARK_RADIUS
+    return new THREE.Vector3(x, heightAt(x, z), z)
+  }
+  const open = (p: THREE.Vector3) =>
+    p.y < WATER_LEVEL - 0.35 || (p.z > 0 && Math.abs(p.x - GATE_SITE.x) < 7.6)
+  const posts: THREE.Matrix4[] = []
+  const bays: THREE.Matrix4[] = []
+  const across = new THREE.Vector3()
+  const up = new THREE.Vector3()
+  const out = new THREE.Vector3()
+  for (let i = 0; i < BAYS; i++) {
+    const a = at(i)
+    const b = at((i + 1) % BAYS)
+    if (open(a)) continue
+    const lean = Math.sin(i * 12.9) * 0.035
+    posts.push(
+      new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(lean, i * 0.7, -lean)).setPosition(a)
+    )
+    if (open(b)) continue
+    across.subVectors(b, a)
+    out.set(a.x, 0, a.z).normalize()
+    up.crossVectors(out, across).normalize()
+    if (up.y < 0) up.negate()
+    out.crossVectors(across, up).normalize()
+    bays.push(new THREE.Matrix4().makeBasis(across, up, out).setPosition(a))
+  }
+  const add = (geometry: THREE.BufferGeometry, matrices: THREE.Matrix4[], name: string) => {
+    const mesh = new THREE.InstancedMesh(geometry, surfaceMaterial(), matrices.length)
+    matrices.forEach((m, i) => {
+      mesh.setMatrixAt(i, m)
+    })
+    mesh.name = name
+    mesh.castShadow = true
+    mesh.receiveShadow = true
+    mesh.computeBoundingSphere()
+    group.add(mesh)
+  }
+  add(postGeometry(new Kit()), posts, 'FencePosts')
+  add(bayGeometry(new Kit()), bays, 'FenceRails')
+  return group
 }

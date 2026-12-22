@@ -22,6 +22,7 @@ export class GroundMap {
   private readonly mapSize: number
   private readonly tint = new Uint8Array(TINT_RES * TINT_RES * 4)
   private readonly mask = new Uint8Array(MASK_RES * MASK_RES * 4)
+  private kept: Uint8Array | null = null
   private readonly height = new Uint16Array(HEIGHT_RES * HEIGHT_RES)
   private readonly tintTexture: THREE.DataTexture
   private readonly maskTexture: THREE.DataTexture
@@ -171,6 +172,17 @@ export class GroundMap {
       const add = (1 - d) * (1 - d) * strength * 255
       this.mask[o + CHANNEL.lamp] = Math.min(255, this.mask[o + CHANNEL.lamp] + add)
     })
+  }
+
+  /** Remember the ground as it is now, for `restore` to go back to. */
+  public keep(): void {
+    this.kept = this.mask.slice()
+    this.commit()
+  }
+
+  /** Take back every stamp made since `keep`. */
+  public restore(): void {
+    if (this.kept) this.mask.set(this.kept)
   }
 
   /** A channel's value (0..1) at a point, for placement rules and tests. */

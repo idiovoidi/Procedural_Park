@@ -2,6 +2,7 @@ import { disposeThreeObject, log } from '@core/utils'
 import { type ShaderConfig, ShaderManager } from '@rendering/shaders'
 import { themeFor } from '@rendering/world/themes'
 import { WorldView } from '@rendering/world/WorldView'
+import type { LampSpot } from '@rendering/world/lamps'
 import { parkFootprints } from '@systems/layout/park-sites'
 import { WorldLayout } from '@systems/layout/WorldLayout'
 import { HUB_ID } from '@systems/maps'
@@ -9,6 +10,7 @@ import { TerrainSystem } from '@systems/terrain'
 import { buildTrackPath, type StationDef, trackFootprints } from '@systems/track/track-path'
 import * as THREE from 'three'
 import { EnvironmentInteractions } from './environment-interactions'
+import { layGround, ParkGarden } from './park-garden'
 import { ParkStructures } from './park-structures'
 import { buildTrainTrack } from './structures/train-track'
 
@@ -28,6 +30,8 @@ export class SceneManager {
   private pixelRatioCap = 2
   /** The railway meshes, hidden while away from the hub. */
   private trackObject: THREE.Object3D | null = null
+  private hubLamps: LampSpot[] = []
+  private garden: ParkGarden
   public environmentInteractions: EnvironmentInteractions
   public parkStructures: ParkStructures
   /** Light, sky, air and grass round the camera. */
@@ -91,12 +95,23 @@ export class SceneManager {
     }
     this.trackCurve = path.trackCurve
     this.curve = path.rideCurve
-    this.trackObject = buildTrainTrack(this.trackCurve, heightAt, this.stations)
+    const railway = buildTrainTrack(this.trackCurve, heightAt, this.stations)
+    this.trackObject = railway.group
     this.scene.add(this.trackObject)
 
     // Build park structures (gate, fence, plaza)
     this.parkStructures = new ParkStructures(this.scene)
-    this.parkStructures.buildAll()
+    this.parkStructures.buildAll(heightAt)
+
+    // Wear paths and paving into the ground, plant round it all, and light the lamps
+    this.hubLamps = [...this.parkStructures.getLamps(), ...railway.lamps]
+    this.world.lamps.set(this.hubLamps)
+    const ground = this.terrainSystem.getGround()
+    if (ground) {
+      layGround(ground, this.layout, this.hubLamps)
+      ground.keep()
+    }
+    this.garden = new ParkGarden(this.parkStructures.getStructures(), this.layout, heightAt)
 
     // Initialize shader manager for post-processing (camera will be set on first render)
     this.shaderManager = new ShaderManager(
@@ -118,6 +133,7 @@ export class SceneManager {
   public setHubVisible(visible: boolean): void {
     this.parkStructures.getStructures().visible = visible
     if (this.trackObject) this.trackObject.visible = visible
+    this.world.lamps.set(visible ? this.hubLamps : [])
   }
 
   /** Go to a map: the hub (seed 42, flat park) or an expedition's own land, light and air. */
@@ -145,6 +161,7 @@ export class SceneManager {
 
     this.world.follow(camera)
     this.terrainSystem.follow(camera.position)
+    this.garden.cull(camera.position)
 
     // Use shader manager for rendering with post-processing
     this.shaderManager.render(deltaTime)

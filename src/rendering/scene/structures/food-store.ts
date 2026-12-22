@@ -1,272 +1,145 @@
+import { Kit, PAINT } from '@rendering/world/kit'
+import { buildSign } from '@rendering/world/sign'
 import { STORE_SITE } from '@systems/layout/park-sites'
 import * as THREE from 'three'
+import { type Structure, setDown } from './structure'
 
-export function buildFoodStore(): THREE.Group {
-  const storeGroup = new THREE.Group()
-  storeGroup.name = 'FoodStore'
+const WIDTH = 11.4
+const DEPTH = 8.8
+const FLOOR = 0.4
+const WALL = 3.5
+const FRONT = DEPTH / 2
 
-  // Foundation
-  const foundationGeometry = new THREE.BoxGeometry(12, 0.4, 10)
-  const foundationMaterial = new THREE.MeshStandardMaterial({
-    color: 0x555555,
-    roughness: 0.9,
-  })
-  const foundation = new THREE.Mesh(foundationGeometry, foundationMaterial)
-  foundation.position.set(0, 0.2, 0)
-  foundation.castShadow = true
-  foundation.receiveShadow = true
-  storeGroup.add(foundation)
+const APPLE = 0xb8382c
+const PEAR = 0xb5b04a
+const ORANGE = 0xd98a2f
+const CABBAGE = 0x6f9a4a
 
-  // Main building walls
-  const wallMaterial = new THREE.MeshStandardMaterial({
-    color: 0xe8d4a0,
-    roughness: 0.8,
-  })
-  const mainWallGeometry = new THREE.BoxGeometry(12, 5, 10)
-  const mainWall = new THREE.Mesh(mainWallGeometry, wallMaterial)
-  mainWall.position.set(0, 2.9, 0)
-  mainWall.castShadow = true
-  mainWall.receiveShadow = true
-  storeGroup.add(mainWall)
+/** The food store: a plastered market hall with a timber frame, striped awning and full crates. */
+export function buildFoodStore(): Structure {
+  const kit = new Kit()
+  const top = FLOOR + WALL
 
-  // Roof (flat with slight overhang)
-  const roofGeometry = new THREE.BoxGeometry(13, 0.4, 11)
-  const roofMaterial = new THREE.MeshStandardMaterial({
-    color: 0xc85a54,
-    roughness: 0.9,
-  })
-  const roof = new THREE.Mesh(roofGeometry, roofMaterial)
-  roof.position.set(0, 5.5, 0)
-  roof.castShadow = true
-  storeGroup.add(roof)
+  kit.box([WIDTH + 0.4, FLOOR + 0.5, DEPTH + 0.4], { at: [0, (FLOOR - 0.5) / 2, 0] }, PAINT.stone, 'masonry')
+  kit.box([WIDTH, WALL, DEPTH], { at: [0, FLOOR + WALL / 2, 0] }, PAINT.plaster, 'plaster')
+  kit.box([WIDTH + 0.08, 0.9, DEPTH + 0.08], { at: [0, FLOOR + 0.45, 0] }, PAINT.stone, 'masonry')
 
-  // Awning over entrance
-  const awningGeometry = new THREE.BoxGeometry(8, 0.2, 2)
-  const awningMaterial = new THREE.MeshStandardMaterial({
-    color: 0xff6b6b,
-    roughness: 0.7,
-  })
-  const awning = new THREE.Mesh(awningGeometry, awningMaterial)
-  awning.position.set(0, 3.5, 5.5)
-  awning.rotation.x = -0.3
-  awning.castShadow = true
-  storeGroup.add(awning)
-
-  // Awning support poles
-  const poleGeometry = new THREE.CylinderGeometry(0.1, 0.1, 2, 8)
-  const poleMaterial = new THREE.MeshStandardMaterial({
-    color: 0x8b4513,
-    roughness: 0.8,
-  })
-  const polePositions = [
-    { x: -3.5, z: 6 },
-    { x: 3.5, z: 6 },
-  ]
-  polePositions.forEach((pos) => {
-    const pole = new THREE.Mesh(poleGeometry, poleMaterial)
-    pole.position.set(pos.x, 2.5, pos.z)
-    pole.castShadow = true
-    storeGroup.add(pole)
-  })
-
-  // Double doors
-  const doorGeometry = new THREE.BoxGeometry(1.8, 3, 0.2)
-  const doorMaterial = new THREE.MeshStandardMaterial({
-    color: 0x6b4423,
-    roughness: 0.7,
-  })
-  const leftDoor = new THREE.Mesh(doorGeometry, doorMaterial)
-  leftDoor.position.set(-1, 1.9, 5.1)
-  leftDoor.castShadow = true
-  storeGroup.add(leftDoor)
-
-  const rightDoor = new THREE.Mesh(doorGeometry, doorMaterial)
-  rightDoor.position.set(1, 1.9, 5.1)
-  rightDoor.castShadow = true
-  storeGroup.add(rightDoor)
-
-  // Door handles
-  const handleGeometry = new THREE.CylinderGeometry(0.08, 0.08, 0.6, 8)
-  const handleMaterial = new THREE.MeshStandardMaterial({
-    color: 0xd4af37,
-    metalness: 0.8,
-    roughness: 0.2,
-  })
-  const leftHandle = new THREE.Mesh(handleGeometry, handleMaterial)
-  leftHandle.position.set(-0.2, 1.9, 5.2)
-  leftHandle.rotation.z = Math.PI / 2
-  storeGroup.add(leftHandle)
-
-  const rightHandle = new THREE.Mesh(handleGeometry, handleMaterial)
-  rightHandle.position.set(1.8, 1.9, 5.2)
-  rightHandle.rotation.z = Math.PI / 2
-  storeGroup.add(rightHandle)
-
-  // Large display windows
-  const windowGeometry = new THREE.BoxGeometry(2.5, 2, 0.15)
-  const windowMaterial = new THREE.MeshStandardMaterial({
-    color: 0x87ceeb,
-    transparent: true,
-    opacity: 0.5,
-    roughness: 0.1,
-    metalness: 0.5,
-  })
-  const windowPositions = [
-    { x: -4, y: 2.5, z: 5.05 },
-    { x: 4, y: 2.5, z: 5.05 },
-    { x: -6.05, y: 2.5, z: 0, rotY: Math.PI / 2 },
-    { x: 6.05, y: 2.5, z: 0, rotY: Math.PI / 2 },
-  ]
-  windowPositions.forEach((pos) => {
-    const window = new THREE.Mesh(windowGeometry, windowMaterial)
-    window.position.set(pos.x, pos.y, pos.z)
-    if (pos.rotY) window.rotation.y = pos.rotY
-    window.castShadow = true
-    storeGroup.add(window)
-  })
-
-  // Store sign board
-  const signBoardGeometry = new THREE.BoxGeometry(7, 1.5, 0.3)
-  const signBoardMaterial = new THREE.MeshStandardMaterial({
-    color: 0xff6b6b,
-    roughness: 0.6,
-  })
-  const signBoard = new THREE.Mesh(signBoardGeometry, signBoardMaterial)
-  signBoard.position.set(0, 4.8, 5.2)
-  signBoard.castShadow = true
-  storeGroup.add(signBoard)
-
-  // Sign text "FOOD STORE"
-  const signTextGeometry = new THREE.BoxGeometry(6, 0.8, 0.1)
-  const signTextMaterial = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    emissive: 0xffffff,
-    emissiveIntensity: 0.4,
-  })
-  const signText = new THREE.Mesh(signTextGeometry, signTextMaterial)
-  signText.position.set(0, 4.8, 5.35)
-  storeGroup.add(signText)
-
-  // Decorative food icons on roof (simple shapes)
-  const appleGeometry = new THREE.SphereGeometry(0.4, 16, 16)
-  const appleMaterial = new THREE.MeshStandardMaterial({
-    color: 0xff4444,
-    roughness: 0.6,
-  })
-  const apple = new THREE.Mesh(appleGeometry, appleMaterial)
-  apple.position.set(-2, 5.9, 0)
-  apple.castShadow = true
-  storeGroup.add(apple)
-
-  const carrotGeometry = new THREE.ConeGeometry(0.3, 0.8, 8)
-  const carrotMaterial = new THREE.MeshStandardMaterial({
-    color: 0xff8c00,
-    roughness: 0.7,
-  })
-  const carrot = new THREE.Mesh(carrotGeometry, carrotMaterial)
-  carrot.position.set(2, 5.9, 0)
-  carrot.rotation.z = Math.PI
-  carrot.castShadow = true
-  storeGroup.add(carrot)
-
-  // Shopping cart outside
-  const cartGroup = new THREE.Group()
-  const cartBodyGeometry = new THREE.BoxGeometry(0.8, 0.6, 1)
-  const cartMaterial = new THREE.MeshStandardMaterial({
-    color: 0x888888,
-    metalness: 0.6,
-    roughness: 0.4,
-  })
-  const cartBody = new THREE.Mesh(cartBodyGeometry, cartMaterial)
-  cartBody.position.y = 0.5
-  cartBody.castShadow = true
-  cartGroup.add(cartBody)
-
-  // Cart wheels
-  const wheelGeometry = new THREE.CylinderGeometry(0.15, 0.15, 0.1, 16)
-  const wheelMaterial = new THREE.MeshStandardMaterial({
-    color: 0x333333,
-    roughness: 0.8,
-  })
-  const wheelPositions = [
-    { x: -0.3, y: 0.15, z: 0.4 },
-    { x: 0.3, y: 0.15, z: 0.4 },
-    { x: -0.3, y: 0.15, z: -0.4 },
-    { x: 0.3, y: 0.15, z: -0.4 },
-  ]
-  wheelPositions.forEach((pos) => {
-    const wheel = new THREE.Mesh(wheelGeometry, wheelMaterial)
-    wheel.position.set(pos.x, pos.y, pos.z)
-    wheel.rotation.z = Math.PI / 2
-    wheel.castShadow = true
-    cartGroup.add(wheel)
-  })
-
-  cartGroup.position.set(4.5, 0, 6.5)
-  cartGroup.rotation.y = -Math.PI / 6
-  storeGroup.add(cartGroup)
-
-  // Outdoor produce crates
-  const crateGeometry = new THREE.BoxGeometry(0.8, 0.6, 0.8)
-  const crateMaterial = new THREE.MeshStandardMaterial({
-    color: 0x8b6914,
-    roughness: 0.9,
-  })
-  const cratePositions = [
-    { x: -4.5, z: 6.5 },
-    { x: -5.5, z: 6.5 },
-    { x: -5, z: 7 },
-  ]
-  cratePositions.forEach((pos) => {
-    const crate = new THREE.Mesh(crateGeometry, crateMaterial)
-    crate.position.set(pos.x, 0.5, pos.z)
-    crate.castShadow = true
-    crate.receiveShadow = true
-    storeGroup.add(crate)
-
-    // Add produce on top of crates
-    const produceGeometry = new THREE.SphereGeometry(0.2, 8, 8)
-    const produceColors = [0x4caf50, 0xffeb3b, 0xff5722]
-    for (let i = 0; i < 3; i++) {
-      const produceMaterial = new THREE.MeshStandardMaterial({
-        color: produceColors[i % produceColors.length],
-        roughness: 0.7,
-      })
-      const produce = new THREE.Mesh(produceGeometry, produceMaterial)
-      produce.position.set(pos.x + (i - 1) * 0.25, 0.9, pos.z)
-      produce.castShadow = true
-      storeGroup.add(produce)
+  // The oak frame stands proud of the plaster
+  const beam = (size: [number, number, number], at: [number, number, number], lean = 0) =>
+    kit.box(size, { at, turn: [0, 0, lean] }, PAINT.darkOak, 'planks')
+  for (const z of [-FRONT, FRONT]) {
+    for (const x of [-WIDTH / 2, -WIDTH / 6 - 0.2, WIDTH / 6 + 0.2, WIDTH / 2]) {
+      beam([0.3, WALL, 0.22], [x, FLOOR + WALL / 2, z])
     }
-  })
+    beam([WIDTH + 0.2, 0.24, 0.24], [0, FLOOR + 0.98, z])
+  }
+  for (const x of [-WIDTH / 2, WIDTH / 2]) {
+    for (const z of [-FRONT / 3, FRONT / 3]) beam([0.22, WALL, 0.26], [x, FLOOR + WALL / 2, z])
+    beam([0.24, 0.24, DEPTH + 0.2], [x, FLOOR + 0.98, 0])
+    kit.window(1.7, 1.4, { at: [x * 1.004, FLOOR + 2.05, 0], turn: [0, Math.sign(x) * (Math.PI / 2), 0] }, PAINT.darkOak)
+    for (const side of [-1, 1]) {
+      kit.box(
+        [0.2, 0.18, 2.1],
+        { at: [x, FLOOR + 2.2, side * (FRONT * 0.68)], turn: [side * 0.85, 0, 0] },
+        PAINT.darkOak,
+        'planks'
+      )
+    }
+  }
+  for (const x of [-3.9, 0, 3.9]) {
+    kit.window(1.7, 1.3, { at: [x, FLOOR + 2.05, -FRONT - 0.02], turn: [0, Math.PI, 0] }, PAINT.darkOak)
+  }
+  beam([WIDTH + 0.5, 0.28, DEPTH + 0.5], [0, top, 0])
+  kit.gable(WIDTH, DEPTH, top + 0.12, 3, PAINT.redShingle, { eaves: 0.8, verge: 0.7, ends: PAINT.paleOak })
+  for (const end of [-1, 1]) {
+    kit.window(1.2, 1, { at: [end * (WIDTH / 2 + 0.03), top + 1.25, 0], turn: [0, (end * Math.PI) / 2, 0] })
+  }
 
-  // Outdoor lighting
-  const storeLightGeometry = new THREE.SphereGeometry(0.3, 16, 16)
-  const storeLightMaterial = new THREE.MeshStandardMaterial({
-    color: 0xffffcc,
-    emissive: 0xffff88,
-    emissiveIntensity: 0.9,
-    transparent: true,
-    opacity: 0.9,
+  // Shop front: wide panes either side of double doors
+  for (const x of [-3.75, 3.75]) {
+    kit.window(2.7, 1.75, { at: [x, FLOOR + 1.98, FRONT + 0.04] }, PAINT.green)
+  }
+  for (const side of [-1, 1]) {
+    kit.door(1, 2.4, { at: [side * 0.56, FLOOR, FRONT + 0.05] }, PAINT.green)
+    kit.box([0.62, 1.05, 0.05], { at: [side * 0.56, FLOOR + 1.6, FRONT + 0.13] }, PAINT.glass, 'window')
+  }
+  kit.box([3, FLOOR, 1.1], { at: [0, FLOOR / 2, FRONT + 0.7] }, PAINT.stone, 'masonry')
+  kit.box([3.4, FLOOR / 2, 1.8], { at: [0, FLOOR / 4, FRONT + 0.9] }, PAINT.stone, 'masonry')
+
+  // Striped awning with a scalloped edge, on iron arms
+  kit.group({ at: [0, FLOOR + 3.05, FRONT + 1.02], turn: [0.36, 0, 0] }, () => {
+    kit.box([WIDTH - 0.6, 0.05, 2.15], { at: [0, 0, 0] }, PAINT.red, 'stripes', { grain: 'x' })
   })
-  const storeLightPositions = [
-    { x: -5, z: 5 },
-    { x: 5, z: 5 },
+  for (let i = 0; i < 24; i++) {
+    kit.shape(
+      new THREE.CylinderGeometry(0.225, 0.225, 0.03, 12, 1, false, -Math.PI / 2, Math.PI),
+      { at: [-5.17 + i * 0.45, FLOOR + 2.68, FRONT + 2.03], turn: [Math.PI / 2, 0, 0] },
+      Math.floor(i / 2) % 2 ? PAINT.cream : PAINT.red
+    )
+  }
+  for (const x of [-5, -1.9, 1.9, 5]) {
+    kit.bent(
+      [
+        [x, FLOOR + 2.1, FRONT + 0.05],
+        [x, FLOOR + 2.35, FRONT + 0.9],
+        [x, FLOOR + 2.66, FRONT + 1.95],
+      ],
+      0.028,
+      PAINT.iron
+    )
+  }
+
+  // Stock on show under it, stepped so every crate can be seen
+  const stalls: Array<[x: number, fruit: number[]]> = [
+    [-4.6, Array(12).fill(APPLE)],
+    [-3.65, Array(12).fill(PEAR)],
+    [-2.7, Array(12).fill(ORANGE)],
+    [2.7, Array(8).fill(CABBAGE)],
+    [3.65, [APPLE, PEAR, APPLE, PEAR, APPLE, PEAR, APPLE, PEAR]],
+    [4.6, Array(12).fill(ORANGE)],
   ]
-  storeLightPositions.forEach((pos) => {
-    const lightMesh = new THREE.Mesh(storeLightGeometry, storeLightMaterial)
-    lightMesh.position.set(pos.x, 4.5, pos.z)
-    storeGroup.add(lightMesh)
+  for (const side of [-1, 1]) {
+    kit.box([3, 0.5, 1.2], { at: [side * 3.65, 0.25, FRONT + 1.05] }, PAINT.oak, 'planks')
+  }
+  for (const [x, fruit] of stalls) kit.crate({ at: [x, 0.5, FRONT + 1.05], turn: [0.16, 0, 0] }, fruit)
+  kit.barrel([-6.1, 0, FRONT + 0.3], PAINT.darkOak)
+  kit.barrel([-6.35, 0, FRONT - 0.5])
+  kit.crate({ at: [6.2, 0, FRONT + 0.2], turn: [0, 0.4, 0] })
+  kit.crate({ at: [6.15, 0.52, FRONT + 0.15], turn: [0, 0.1, 0] }, Array(6).fill(CABBAGE))
 
-    const pointLight = new THREE.PointLight(0xffffcc, 1.2, 15)
-    pointLight.position.copy(lightMesh.position)
-    pointLight.castShadow = true
-    storeGroup.add(pointLight)
+  // Sacks of feed
+  for (const [x, y, z, turn] of [
+    [6.3, 0.22, 1.6, 0.2],
+    [6.35, 0.22, 0.6, -0.1],
+    [6.3, 0.6, 1.1, 0.1],
+  ]) {
+    const sack = new THREE.SphereGeometry(0.5, 14, 10)
+    sack.scale(0.62, 0.42, 1)
+    kit.shape(sack, { at: [x, y, z], turn: [0, turn, 0] }, 0xc8b58a, 'plaster')
+  }
+
+  // A hand cart waiting for a load
+  kit.group({ at: [2.2, 0, FRONT + 2.9], turn: [0, 0.5, 0] }, () => {
+    kit.box([1.9, 0.08, 1], { at: [0, 0.62, 0] }, PAINT.oak, 'planks')
+    for (const z of [-0.5, 0.5]) {
+      kit.box([1.9, 0.22, 0.06], { at: [0, 0.78, z] }, PAINT.oak, 'planks')
+      kit.box([1.4, 0.07, 0.07], { at: [1.55, 0.66, z * 0.7], turn: [0, 0, 0.12] }, PAINT.darkOak, 'planks')
+      kit.shape(new THREE.TorusGeometry(0.42, 0.045, 7, 24), { at: [-0.25, 0.44, z * 1.22] }, PAINT.darkOak, 'planks', [2.6, 0.3])
+      for (let s = 0; s < 4; s++) {
+        kit.box([0.82, 0.05, 0.04], { at: [-0.25, 0.44, z * 1.22], turn: [0, 0, (s * Math.PI) / 4] }, PAINT.darkOak, 'planks')
+      }
+    }
+    kit.crate({ at: [-0.35, 0.66, 0] }, Array(8).fill(APPLE))
   })
 
-  // Position the food store near the entrance plaza
-  storeGroup.position.set(STORE_SITE.x, 0, STORE_SITE.z)
-  storeGroup.rotation.y = STORE_SITE.rot
-  storeGroup.userData.isFoodStore = true
+  for (const x of [-2, 2]) kit.lantern([x, FLOOR + 2.32, FRONT + 1.5], 0.95, 12)
 
-  return storeGroup
+  kit.box([5.3, 1.02, 0.12], { at: [0, top + 0.72, FRONT + 0.62], turn: [-0.08, 0, 0] }, PAINT.darkOak, 'planks')
+  const sign = buildSign('FOOD STORE', 5, 0.82, { back: '#f1e4c3', ink: '#8c3527', edge: '#8c3527' })
+  sign.position.set(0, top + 0.72, FRONT + 0.7)
+  sign.rotation.x = -0.08
+
+  const structure = setDown('FoodStore', kit, STORE_SITE, [sign])
+  structure.group.userData.isFoodStore = true
+  return structure
 }
