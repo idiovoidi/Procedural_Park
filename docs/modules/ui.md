@@ -12,6 +12,8 @@ The `ui` module manages all user interface components and interactions. It provi
 
 ```
 ui/
+├── kit/             # Shared parts: dialog, buttons, rows, icons
+├── styles/          # Their styles, and the HUD's
 ├── components/      # UI components
 ├── managers/        # UI coordination
 └── debug/           # Debug UI
@@ -353,126 +355,38 @@ element.addEventListener('keydown', (e) => {
 // button:focus { outline: 2px solid blue; }
 ```
 
-## Adding New UI Components
+## Shared parts (`@ui/kit`)
 
-### Creating a New Component
+Every screen is built from the same few parts, so a new one needs almost no CSS.
 
-1. Create component file: `ui/components/MyComponent.ts`
-2. Implement component class
-3. Add to barrel export: `ui/components/index.ts`
-4. Register with UIManager
+- **`Dialog`**: the window every menu opens in. Pass an id, a title, an icon and a size, fill
+  `this.body`, and draw in `onOpen()`. It opens one menu at a time, frees the mouse and gives it
+  back, and Escape, focus and screen-reader roles come with it (`ui/accessibility.ts`).
+- **`button`, `row`, `meter`, `keyCap`, `balanceTag`, `el`**: small builders. Text always goes in as
+  text, never HTML, and a coin mark in it is drawn as the game's coin.
+- **`icon(name)`**: line icons from Lucide, inlined in `icons.ts`.
 
-Example:
+Styles: `src/style.css` holds the colours, sizes and type as variables; `ui/styles/kit.css` the
+shared parts, `hud.css` the play screen, `build.css` build mode and `panels.css` what single menus
+add. See [the look](../design/controls-and-ui.md#the-look).
+
 ```typescript
-// ui/components/MyComponent.ts
-export class MyComponent {
-  private element: HTMLElement
+import { button, Dialog, row } from '../kit'
 
+export class SignsPanel extends Dialog {
   constructor() {
-    this.element = this.createElement()
+    super({ id: 'signs-panel', title: 'Signs', icon: 'info' })
   }
 
-  private createElement(): HTMLElement {
-    const div = document.createElement('div')
-    div.className = 'my-component'
-    // Build component structure
-    return div
-  }
-
-  show() {
-    this.element.style.display = 'block'
-  }
-
-  hide() {
-    this.element.style.display = 'none'
-  }
-
-  update(data: any) {
-    // Update component with new data
-  }
-}
-
-// ui/components/index.ts
-export { MyComponent } from './MyComponent'
-```
-
-### Styling Components
-
-Add styles in `src/style.css`:
-
-```css
-.my-component {
-  position: absolute;
-  top: 20px;
-  right: 20px;
-  background: rgba(0, 0, 0, 0.8);
-  padding: 20px;
-  border-radius: 8px;
-  color: white;
-}
-```
-
-## Common Patterns
-
-### Modal Dialog
-
-```typescript
-class Modal {
-  show(title: string, content: string) {
-    const modal = document.createElement('div')
-    modal.className = 'modal'
-    modal.innerHTML = `
-      <div class="modal-content">
-        <h2>${title}</h2>
-        <p>${content}</p>
-        <button class="close">Close</button>
-      </div>
-    `
-    document.body.appendChild(modal)
-    
-    modal.querySelector('.close')?.addEventListener('click', () => {
-      this.hide(modal)
-    })
-  }
-
-  hide(modal: HTMLElement) {
-    modal.remove()
+  protected override onOpen(): void {
+    this.body.replaceChildren(
+      row('', 'Welcome sign', 'By the main gate', button('Move', { onClick: this.act(() => {}) }))
+    )
   }
 }
 ```
 
-### Loading Indicator
-
-```typescript
-class LoadingIndicator {
-  private element: HTMLElement
-
-  show(message: string = 'Loading...') {
-    this.element.textContent = message
-    this.element.style.display = 'block'
-  }
-
-  hide() {
-    this.element.style.display = 'none'
-  }
-}
-```
-
-### Progress Bar
-
-```typescript
-class ProgressBar {
-  private bar: HTMLElement
-
-  setProgress(percent: number) {
-    this.bar.style.width = `${percent}%`
-  }
-
-  reset() {
-    this.setProgress(0)
-  }
-}
-```
+Big panels that are not needed to start the game load on first open (`ui/lazy-panel.ts`).
 
 ## Testing UI Components
 

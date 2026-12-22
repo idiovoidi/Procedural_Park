@@ -1,9 +1,10 @@
 // Biome colors for mini-map
 export const BIOME_COLORS: Record<string, string> = {
-  forest: '#2d5016',
-  meadow: '#4a7c59',
-  rocky: '#666666',
-  wetland: '#1e3a8a',
-  crystal_cave: '#7c3aed',
-  default: '#333333',
+  forest: '#4a6b3c',
+  meadow: '#7f9d58',
+  rocky: '#8d887b',
+  wetland: '#4f8590',
+  crystal_cave: '#917cad',
+  floating_islands: '#9fb6c4',
+  default: '#6d8656',
 }

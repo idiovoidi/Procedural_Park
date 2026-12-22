@@ -3,365 +3,43 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#17281f" />
     <title>Procedural Park</title>
   </head>
   <body>
     <div id="app"></div>
     <div id="hud">
-      <div id="topbar">
-        <div class="stats-group">
-          <span id="film">Photos: <b id="filmCount">0</b></span>
-          <span id="score">Last: <b id="lastScore">0</b></span>
-          <span id="totalScore">Total: <b id="totalScoreValue">0</b></span>
+      <div id="hud-top">
+        <div id="park-sign">
+          <span id="currency-display"></span>
+          <button id="park-tier" type="button">Settler</button>
+          <button id="dayNightToggle" type="button" title="Time of day (N)"><span class="clock">08:00</span></button>
         </div>
-        <div class="controls-group">
-          <button id="togglePlayerStats" title="Player Stats (I)">👤</button>
-          <button id="toggleSaveLoad" title="Save/Load Game (F5/F9)">💾</button>
-          <button id="toggleFoodInventory" title="Food Inventory (B)">🍽️</button>
-          <button id="toggleMarket" title="Market (U)">💰</button>
-          <button id="toggleBuild" title="Build mode (J)">🔨</button>
-          <button id="toggleBreeding" title="Breeding den (Z)">🥚</button>
-          <button id="dayNightToggle" title="What time is it? Night falls at 20:00 (N)">🕗 Time of day</button>
-          <button id="toggleMultiplayer" title="Multiplayer (M)">🌐</button>
-          <button id="toggleSettings" title="Settings (ESC)">⚙️</button>
-          <button id="toggleShortcuts" title="Keyboard Shortcuts (H)">⌨️</button>
-          <button id="toggleMap" title="Park map (Tab)">🗺️</button>
-          <button id="toggleGallery" title="Toggle Gallery (G)">📷</button>
-          <button id="toggleCollection" title="Ranch Book: roster and codex (K)">📦</button>
-          <button id="restartRide" title="Restart Ride (R)">🔄</button>
+        <nav id="park-nav" aria-label="Park menus"></nav>
+        <div id="hud-tools" role="toolbar" aria-label="Map, photos and settings">
+          <button id="toggleMap" type="button" data-icon="map" title="Park map (Tab)"></button>
+          <button id="toggleGallery" type="button" data-icon="gallery" title="Your photos (G)"></button>
+          <button id="togglePlayerStats" type="button" data-icon="profile" title="Your profile (I)"></button>
+          <button id="toggleMultiplayer" type="button" data-icon="online" title="Play online (M)"></button>
+          <button id="toggleSaveLoad" type="button" data-icon="save" title="Saves (F5 to save, F9 to load)"></button>
+          <button id="toggleSettings" type="button" data-icon="settings" title="Settings (Esc)"></button>
+          <button id="toggleShortcuts" type="button" data-icon="help" title="Help and keys (H)"></button>
         </div>
       </div>
 
-      <div id="crosshair">
-        <div class="dot"></div>
-        <div class="focus-ring"></div>
-      </div>
-
-      <div id="creature-info" class="hidden">
-        <div class="creature-name"></div>
-        <div class="creature-distance"></div>
-        <div class="creature-rarity"></div>
-      </div>
-
-      <div id="sprint-indicator" class="hidden">
-        <span>🏃 SPRINTING</span>
-      </div>
+      <div id="crosshair"><div class="dot"></div></div>
+      <div id="sprint-indicator" class="hidden">Sprinting</div>
+      <div id="toast" class="hidden"></div>
 
       <div id="mini-map">
         <canvas id="mini-map-canvas" width="150" height="150"></canvas>
         <div id="player-dot"></div>
       </div>
 
-      <div id="settings-panel" class="hidden">
-        <div class="panel-header">
-          <h3>Settings</h3>
-          <button class="close-btn">&times;</button>
-        </div>
-        <div class="panel-content">
-          <div class="setting-group">
-            <label for="rideSpeed">Ride Speed:</label>
-            <input type="range" id="rideSpeed" min="0.01" max="0.1" step="0.005" value="0.025" />
-            <span id="rideSpeedValue">Normal</span>
-          </div>
-          <div class="setting-group">
-            <label for="showCreatureInfo">Show Creature Info:</label>
-            <input type="checkbox" id="showCreatureInfo" checked />
-          </div>
-          <div class="setting-group">
-            <label for="qualitySelect">Graphics:</label>
-            <select id="qualitySelect">
-              <option value="auto">Auto (keeps it smooth)</option>
-              <option value="high">High</option>
-              <option value="medium">Medium</option>
-              <option value="low">Low</option>
-            </select>
-          </div>
-          <div class="setting-group">
-            <label for="uiScaleSelect">Interface size:</label>
-            <select id="uiScaleSelect">
-              <option value="0.85">Small</option>
-              <option value="1">Normal</option>
-              <option value="1.15">Large</option>
-              <option value="1.3">Larger</option>
-              <option value="1.5">Largest</option>
-            </select>
-          </div>
-          <div class="setting-group">
-            <label for="highContrast">High contrast:</label>
-            <input type="checkbox" id="highContrast" />
-          </div>
-          <div class="setting-group">
-            <label for="reducedMotion">Reduce motion and flicker:</label>
-            <input type="checkbox" id="reducedMotion" />
-          </div>
-          <div class="setting-group">
-            <label for="touchSelect">Touch controls:</label>
-            <select id="touchSelect">
-              <option value="auto">Auto</option>
-              <option value="on">On</option>
-              <option value="off">Off</option>
-            </select>
-          </div>
-          <div class="setting-group">
-            <label for="shellFur" title="Furry creatures grow layered fur up close. A trial: heavier on the graphics card.">Shell fur (trial):</label>
-            <input type="checkbox" id="shellFur" />
-          </div>
-          <div class="setting-group">
-            <button id="clearGallery">Clear Gallery</button>
-          </div>
-          <div class="setting-group">
-            <button id="shaderSettings">🎨 Shader Settings</button>
-          </div>
-        </div>
-      </div>
-
-      <div id="shortcuts-panel" class="hidden">
-        <div class="panel-header">
-          <h3>⌨️ Keyboard Shortcuts</h3>
-          <button class="close-btn">&times;</button>
-        </div>
-        <div class="panel-content shortcuts-content">
-          <div class="shortcuts-section">
-            <h4>🎮 Movement & Camera</h4>
-            <div class="shortcut-item">
-              <kbd>W A S D</kbd>
-              <span>Move (Free Roam Mode)</span>
-            </div>
-            <div class="shortcut-item">
-              <kbd>Space</kbd>
-              <span>Jump (Free Roam Mode)</span>
-            </div>
-            <div class="shortcut-item">
-              <kbd>Shift</kbd>
-              <span>Sprint (Free Roam Mode)</span>
-            </div>
-            <div class="shortcut-item">
-              <kbd>C</kbd>
-              <span>Toggle Camera Mode (Ride/Free Roam)</span>
-            </div>
-            <div class="shortcut-item">
-              <kbd>Mouse Drag</kbd>
-              <span>Look Around (Ride Mode)</span>
-            </div>
-            <div class="shortcut-item">
-              <kbd>Mouse Move</kbd>
-              <span>Look Around (Free Roam - Click to Lock)</span>
-            </div>
-            <div class="shortcut-item">
-              <kbd>Arrow Keys</kbd>
-              <span>Look Around</span>
-            </div>
-          </div>
-
-          <div class="shortcuts-section">
-            <h4>📸 Photo & Recording</h4>
-            <div class="shortcut-item">
-              <kbd>T</kbd>
-              <span>Take Photo</span>
-            </div>
-            <div class="shortcut-item">
-              <kbd>E</kbd>
-              <span>Export Creature Card</span>
-            </div>
-            <div class="shortcut-item">
-              <kbd>;</kbd>
-              <span>Start/Stop Video Recording</span>
-            </div>
-            <div class="shortcut-item">
-              <kbd>Tab</kbd>
-              <span>Park map (top-down view of everything)</span>
-            </div>
-            <div class="shortcut-item">
-              <kbd>G</kbd>
-              <span>Toggle Photo Gallery</span>
-            </div>
-            <div class="shortcut-item">
-              <kbd>K</kbd>
-              <span>Ranch Book: roster, codex and your park tier</span>
-            </div>
-          </div>
-
-          <div class="shortcuts-section">
-            <h4>🎢 Ride Controls</h4>
-            <div class="shortcut-item">
-              <kbd>P</kbd>
-              <span>Pause/Resume Ride</span>
-            </div>
-            <div class="shortcut-item">
-              <kbd>R</kbd>
-              <span>Restart Ride</span>
-            </div>
-            <div class="shortcut-item">
-              <kbd>+</kbd>
-              <span>Speed Up Ride</span>
-            </div>
-            <div class="shortcut-item">
-              <kbd>-</kbd>
-              <span>Slow Down Ride</span>
-            </div>
-          </div>
-
-          <div class="shortcuts-section">
-            <h4>🎨 Visual & Effects</h4>
-            <div class="shortcut-item">
-              <kbd>N</kbd>
-              <span>Time of day (night falls at 20:00)</span>
-            </div>
-            <div class="shortcut-item">
-              <kbd>V</kbd>
-              <span>Retro shader on or off</span>
-            </div>
-            <div class="shortcut-item">
-              <kbd>[ ]</kbd>
-              <span>Adjust Shader Luminance</span>
-            </div>
-            <div class="shortcut-item">
-              <kbd>{ }</kbd>
-              <span>Adjust Shader Intensity</span>
-            </div>
-          </div>
-
-          <div class="shortcuts-section">
-            <h4>🏗️ Park Management</h4>
-            <div class="shortcut-item">
-              <kbd>J</kbd>
-              <span>Build mode (or click 🔨)</span>
-            </div>
-            <div class="shortcut-item">
-              <kbd>Q</kbd>
-              <span>Collect output from the pen you are looking into (or all pens)</span>
-            </div>
-            <div class="shortcut-item">
-              <kbd>1 – 9, 0</kbd>
-              <span>Pick a build tool (or mouse wheel)</span>
-            </div>
-            <div class="shortcut-item">
-              <kbd>Click / Right-click</kbd>
-              <span>Build / remove (click the view first to capture the mouse)</span>
-            </div>
-            <div class="shortcut-item">
-              <kbd>F</kbd>
-              <span>Feed the nearest creature: wild ones learn to trust you, your own fill up and cheer up</span>
-            </div>
-            <div class="shortcut-item">
-              <kbd>L</kbd>
-              <span>Set bait to lure creatures</span>
-            </div>
-            <div class="shortcut-item">
-              <kbd>Y</kbd>
-              <span>Crate a trusting creature (25 🪙)</span>
-            </div>
-            <div class="shortcut-item">
-              <kbd>U</kbd>
-              <span>Market: sell resources and creatures</span>
-            </div>
-            <div class="shortcut-item">
-              <kbd>Z</kbd>
-              <span>Breeding den: pair two adults and hatch offspring</span>
-            </div>
-          </div>
-
-          <div class="shortcuts-section">
-            <h4>💾 Save & Load</h4>
-            <div class="shortcut-item">
-              <kbd>F5</kbd>
-              <span>Quick Save</span>
-            </div>
-            <div class="shortcut-item">
-              <kbd>F9</kbd>
-              <span>Quick Load</span>
-            </div>
-            <div class="shortcut-item">
-              <kbd>Click 💾</kbd>
-              <span>Open Save/Load Menu</span>
-            </div>
-          </div>
-
-          <div class="shortcuts-section">
-            <h4>🎛️ Menu & UI</h4>
-            <div class="shortcut-item">
-              <kbd>I</kbd>
-              <span>Toggle Player Stats</span>
-            </div>
-            <div class="shortcut-item">
-              <kbd>H</kbd>
-              <span>Toggle This Help Menu</span>
-            </div>
-            <div class="shortcut-item">
-              <kbd>ESC</kbd>
-              <span>Toggle Settings</span>
-            </div>
-            <div class="shortcut-item">
-              <kbd>M</kbd>
-              <span>Toggle Multiplayer</span>
-            </div>
-            <div class="shortcut-item">
-              <kbd>F3</kbd>
-              <span>Toggle Debug Panel</span>
-            </div>
-            <div class="shortcut-item">
-              <kbd>F4</kbd>
-              <span>Toggle Shader Debug</span>
-            </div>
-          </div>
-
-          <div class="shortcuts-section">
-            <h4>🍽️ Food & Feeding</h4>
-            <div class="shortcut-item">
-              <kbd>B</kbd>
-              <span>Toggle Food Inventory</span>
-            </div>
-            <div class="shortcut-item">
-              <kbd>O</kbd>
-              <span>Food store: buy food</span>
-            </div>
-            <div class="shortcut-item">
-              <kbd>F</kbd>
-              <span>Feed a creature with the food picked in the inventory</span>
-            </div>
-          </div>
-
-          <div class="shortcuts-section">
-            <h4>🧬 Experimental</h4>
-            <div class="shortcut-item">
-              <kbd>X</kbd>
-              <span>Randomize Lab Creature</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div id="help">
-        <div>
-          Press <kbd>H</kbd> for keyboard shortcuts | 🍽️ <kbd>B</kbd>: Food | 🚶 <kbd>C</kbd>: Camera Mode
-        </div>
-      </div>
-
-      <div id="gallery" class="hidden">
-        <div class="gallery-header">
-          <h3>Photo Gallery</h3>
-          <button class="close-btn">&times;</button>
-        </div>
-        <div class="gallery-content"></div>
-      </div>
-
-      <div id="collection-panel" class="hidden">
-        <div class="panel-header">
-          <h3>📦 Creature Collection</h3>
-          <button class="close-btn">&times;</button>
-        </div>
-        <div class="panel-content">
-          <p class="collection-info">Capture up to 10 unique creatures. Press E when looking at a creature!</p>
-          <div id="collection-grid"></div>
-        </div>
-      </div>
-
-      <div id="toast" class="hidden"></div>
-
       <div id="loading" class="hidden">
         <div class="loading-spinner"></div>
-        <div class="loading-text">Loading creatures...</div>
+        <div class="loading-text">Opening the park</div>
       </div>
     </div>
     <script type="module" src="/src/main.ts"></script>

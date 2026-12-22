@@ -10,8 +10,16 @@ land). Numbers: `GAME_CONFIG.PARK` and `GAME_CONFIG.ECONOMY.BUILD`.
 - One cell is **2 m x 2 m**. Fences sit on cell edges; water, ground, roofs and props sit in
   cells.
 - The build zone starts **12 x 12 cells** (24 m square) and grows by buying land.
-- Press `J` for build mode. `1` to `9`, `0` or the mouse wheel pick a tool; click builds,
-  right-click removes. A ghost shows the piece, and a faint outline shows the zone. Reach is 14 m.
+- Press `J` for build mode. It opens looking down on the plot, with the cells drawn on the ground;
+  `C` switches to building on foot with the crosshair (reach 14 m). The game remembers which you use.
+- Press, drag and release. With a fence in hand a drag lays the outline of a whole pen, or a
+  straight run; with water, ground, roof or plants it covers an area. The shape and the full price
+  show before anything is built, and a drag you can't afford builds nothing.
+- `Ctrl`+`Z` undoes and `Ctrl`+`Y` redoes, up to 50 steps back. Undo returns the **full** price,
+  because it is for slips. It lasts until you leave build mode; after that, removing a piece
+  returns half as usual.
+- Pieces sit in six tabs (Fences, Ground, Food, Home, Output, Land), listed in
+  `src/systems/build/catalog.ts`. All keys: [controls-and-ui.md](controls-and-ui.md#building).
 
 ## Pens are found, not placed
 
@@ -71,7 +79,8 @@ with.
 | Plant | 10 | | enrichment |
 | Buy land | 150, rising | | adds a strip to the build zone |
 
-Removing a piece refunds **half** its coins and materials.
+Removing a piece refunds **half** its coins and materials (undoing it, while still building, all
+of them).
 
 Materials give creature output a use besides selling. Fences, gates, troughs, machines,
 plants, ponds and land stay coin-only, so a new park can never get stuck for lack of output.
@@ -85,8 +94,6 @@ centre. Land is meant to be the coin sink that lasts the whole game.
 
 ## Open questions
 
-- The build bar shows only the coin price; a roof or shelter with no fibre is refused with
-  "Needs 3 fibre". Showing material costs is the next roadmap item ("Building materials 2").
 - Only four pieces use materials, and essence and brine are never used. Should every resource
   have a build use (for example brine for ponds, essence for floating-island ground)?
 - The zone tops out at 24 cells from the centre (and less where buildings are in the way). Once

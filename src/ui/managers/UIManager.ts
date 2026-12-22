@@ -12,27 +12,33 @@ import type {
   BreedingView,
 } from '../components/breeding-panel'
 import { BuildHud } from '../components/build-hud'
-import { ContractBoardPanel } from '../components/contract-board'
+import type {
+  ContractBoardCallbacks,
+  ContractBoardPanel,
+  ContractBoardView,
+} from '../components/contract-board'
 import { CreatureCollection } from '../components/creature-collection'
 import { CurrencyDisplay } from '../components/currency-display'
 import { FoodInventory } from '../components/food-inventory'
-import { FoodStore } from '../components/food-store'
+import type { FoodStore } from '../components/food-store'
 import { Gallery } from '../components/gallery'
-import { MapPanel } from '../components/map-panel'
+import type { MapPanel, MapPanelCallbacks, MapPanelView } from '../components/map-panel'
 import type { MarketPanel, MarketPanelCallbacks, MarketView } from '../components/market-panel'
 import { MiniMap } from '../components/mini-map'
-import { type InventoryItem, PlayerStats } from '../components/player-stats'
+import { ParkPrompt, type PromptView } from '../components/park-prompt'
+import type { InventoryItem, PlayerStats } from '../components/player-stats'
 import type { RanchBook, RanchBookCallbacks, RanchBookView } from '../components/ranch-book'
-import { SaveLoadMenu } from '../components/save-load-menu'
+import type { SaveLoadMenu } from '../components/save-load-menu'
 import { Settings } from '../components/settings'
-import { Shortcuts } from '../components/shortcuts'
-import { StaffPanel } from '../components/staff-panel'
+import type { Shortcuts } from '../components/shortcuts'
+import type { StaffPanel, StaffPanelCallbacks, StaffPanelView } from '../components/staff-panel'
 import { Toast } from '../components/toast'
 import { ToolBelt } from '../components/tool-belt'
 import { TouchControls } from '../components/touch-controls'
 import type { TradePanel, TradePanelCallbacks, TradePanelView } from '../components/trade-panel'
 import type { WorldMap, WorldMapSource } from '../components/world-map'
-import { LazyBalancePanel, LazyPanel, LazyTabbedPanel } from '../lazy-panel'
+import { icon, isIcon } from '../kit'
+import { LazyBalancePanel, LazyDialog, LazyPanel, LazyTabbedPanel } from '../lazy-panel'
 
 type RanchBookTab = Parameters<RanchBook['openTab']>[0]
 export type LazyRanchBook = LazyTabbedPanel<
@@ -44,6 +50,13 @@ export type LazyRanchBook = LazyTabbedPanel<
 export type LazyMarketPanel = LazyPanel<MarketView, MarketPanelCallbacks, MarketPanel>
 export type LazyTradePanel = LazyPanel<TradePanelView, TradePanelCallbacks, TradePanel>
 export type LazyArenaPanel = LazyPanel<ArenaPanelView, ArenaPanelCallbacks, ArenaPanel>
+export type LazyContractBoard = LazyPanel<
+  ContractBoardView,
+  ContractBoardCallbacks,
+  ContractBoardPanel
+>
+export type LazyMapPanel = LazyPanel<MapPanelView, MapPanelCallbacks, MapPanel>
+export type LazyStaffPanel = LazyPanel<StaffPanelView, StaffPanelCallbacks, StaffPanel>
 export type LazyBreedingPanel = LazyBalancePanel<
   BreedingView,
   BreedingPanelCallbacks,
@@ -54,7 +67,7 @@ export class UIManager {
   private gallery: Gallery
   private settings: Settings
   private toast: Toast
-  private shortcuts: Shortcuts
+  private shortcuts: LazyDialog<Shortcuts>
   private miniMap: MiniMap
   /** The park map (Tab), built on first open: see ensureWorldMap. */
   private worldMap: WorldMap | null = null
@@ -63,32 +76,25 @@ export class UIManager {
   private worldMapWanted = false
   private worldMapSource: WorldMapSource | null = null
   private worldMapToggleCallback: ((open: boolean) => void) | null = null
-  private saveLoadMenu: SaveLoadMenu
-  private playerStats: PlayerStats
+  private saveLoadMenu: LazyDialog<SaveLoadMenu>
+  private playerStats: LazyDialog<PlayerStats>
   private creatureCollection: CreatureCollection
   private foodInventory: FoodInventory
   private currencyDisplay: CurrencyDisplay
-  private foodStore: FoodStore
+  private foodStore: LazyDialog<FoodStore>
   private marketPanel: LazyMarketPanel
   private buildHud: BuildHud
   private breedingPanel: LazyBreedingPanel
   private ranchBook: LazyRanchBook
   private toolBelt: ToolBelt
-  private contractBoard: ContractBoardPanel
-  private mapPanel: MapPanel
+  private contractBoard: LazyContractBoard
+  private mapPanel: LazyMapPanel
   private tradePanel: LazyTradePanel
   private arenaPanel: LazyArenaPanel
-  private staffPanel: StaffPanel
+  private staffPanel: LazyStaffPanel
   private touchControls: TouchControls
-  private toggleBreedingBtn: HTMLButtonElement
-  private toggleMarketBtn: HTMLButtonElement
-  private toggleBuildBtn: HTMLButtonElement
-  private toggleMultiplayerBtn: HTMLButtonElement
-  private toggleFoodInventoryBtn: HTMLButtonElement
-  private restartRideBtn: HTMLButtonElement
-  private toggleSaveLoadBtn: HTMLButtonElement
-  private togglePlayerStatsBtn: HTMLButtonElement
-  private toggleCollectionBtn: HTMLButtonElement
+  private prompt = new ParkPrompt()
+  private creatureInfoShown = true
   private audioCallbacks: UICallbacks = {}
   /** The shader debug panel, built on first open (its code loads then, see ensureShaderDebugUI). */
   private shaderDebugUI: ShaderDebugUI | null = null
@@ -96,25 +102,36 @@ export class UIManager {
   /** What the panel shows; kept while it isn't built so it opens up to date. */
   private shaderDebugConfig: ShaderConfig | null = null
   private shaderAutoPerformance: boolean | null = null
-  private shaderStatusIndicator: HTMLDivElement | null = null
 
   constructor() {
     this.gallery = new Gallery()
     this.settings = new Settings()
     this.toast = new Toast()
-    this.shortcuts = new Shortcuts()
     this.miniMap = new MiniMap()
-    this.saveLoadMenu = new SaveLoadMenu()
-    this.playerStats = new PlayerStats()
     this.creatureCollection = new CreatureCollection()
     this.foodInventory = new FoodInventory()
     this.currencyDisplay = new CurrencyDisplay()
-    this.foodStore = new FoodStore()
     // The bigger dialogs load on first open (or once the game is idle): see preloadPanels.
     const failed = (what: string) => (error: unknown) => {
       console.error(`Could not load the ${what}:`, error)
       this.toast.show(`⚠️ Could not load the ${what}. Reloading the page should fix it.`)
     }
+    this.shortcuts = new LazyDialog(
+      () => import('../components/shortcuts').then((m) => new m.Shortcuts()),
+      failed('help')
+    )
+    this.saveLoadMenu = new LazyDialog(
+      () => import('../components/save-load-menu').then((m) => new m.SaveLoadMenu()),
+      failed('saves')
+    )
+    this.playerStats = new LazyDialog(
+      () => import('../components/player-stats').then((m) => new m.PlayerStats()),
+      failed('profile')
+    )
+    this.foodStore = new LazyDialog(
+      () => import('../components/food-store').then((m) => new m.FoodStore()),
+      failed('food shop')
+    )
     this.marketPanel = new LazyPanel(
       () => import('../components/market-panel').then((m) => new m.MarketPanel()),
       failed('market')
@@ -129,8 +146,14 @@ export class UIManager {
       failed('Ranch Book')
     )
     this.toolBelt = new ToolBelt()
-    this.contractBoard = new ContractBoardPanel()
-    this.mapPanel = new MapPanel()
+    this.contractBoard = new LazyPanel(
+      () => import('../components/contract-board').then((m) => new m.ContractBoardPanel()),
+      failed('contracts')
+    )
+    this.mapPanel = new LazyPanel(
+      () => import('../components/map-panel').then((m) => new m.MapPanel()),
+      failed('travel menu')
+    )
     this.tradePanel = new LazyPanel(
       () => import('../components/trade-panel').then((m) => new m.TradePanel()),
       failed('trade panel')
@@ -139,29 +162,18 @@ export class UIManager {
       () => import('../components/arena-panel').then((m) => new m.ArenaPanel()),
       failed('arena')
     )
-    this.staffPanel = new StaffPanel()
+    this.staffPanel = new LazyPanel(
+      () => import('../components/staff-panel').then((m) => new m.StaffPanel()),
+      failed('keepers')
+    )
     this.touchControls = new TouchControls()
 
-    this.toggleMultiplayerBtn = document.getElementById('toggleMultiplayer') as HTMLButtonElement
-    this.toggleMarketBtn = document.getElementById('toggleMarket') as HTMLButtonElement
-    this.toggleBuildBtn = document.getElementById('toggleBuild') as HTMLButtonElement
-    this.toggleBreedingBtn = document.getElementById('toggleBreeding') as HTMLButtonElement
-    this.toggleFoodInventoryBtn = document.getElementById(
-      'toggleFoodInventory'
-    ) as HTMLButtonElement
-    this.restartRideBtn = document.getElementById('restartRide') as HTMLButtonElement
-    this.toggleSaveLoadBtn = document.getElementById('toggleSaveLoad') as HTMLButtonElement
-    this.togglePlayerStatsBtn = document.getElementById('togglePlayerStats') as HTMLButtonElement
-    this.toggleCollectionBtn = document.getElementById('toggleCollection') as HTMLButtonElement
-
-    if (!this.toggleSaveLoadBtn) {
-      console.error('toggleSaveLoad button not found in DOM!')
-    } else {
-      log.debug('toggleSaveLoad button found:', this.toggleSaveLoadBtn)
+    for (const node of document.querySelectorAll<HTMLElement>('#hud [data-icon]')) {
+      const name = node.dataset.icon ?? ''
+      if (isIcon(name)) node.append(icon(name))
+      if (node.title) node.setAttribute('aria-label', node.title)
     }
-
     this.setupEventListeners()
-    this.createShaderStatusIndicator()
   }
 
   public setAudioCallbacks(callbacks: UICallbacks) {
@@ -185,79 +197,31 @@ export class UIManager {
   }
 
   private setupEventListeners() {
-    this.toggleBreedingBtn?.addEventListener('click', () => {
-      this.audioCallbacks.onClick?.()
-      this.onToggleBreeding?.()
-    })
-
-    this.toggleBuildBtn?.addEventListener('click', () => {
-      this.audioCallbacks.onClick?.()
-      this.onToggleBuild?.()
-    })
-
-    document.getElementById('toggleMap')?.addEventListener('click', () => this.toggleWorldMap())
-
-    this.toggleMarketBtn?.addEventListener('click', () => {
-      this.audioCallbacks.onClick?.()
-      this.marketPanel.toggle()
-    })
-
-    this.toggleMultiplayerBtn?.addEventListener('click', () => {
-      this.audioCallbacks.onClick?.()
-      this.toggleMultiplayer()
-    })
-
-    // Setup save/load button
-    if (this.toggleSaveLoadBtn) {
-      log.debug('Adding click listener to save/load button')
-      this.toggleSaveLoadBtn.addEventListener('click', () => {
-        log.debug('Save/load button clicked!')
+    const onClick = (id: string, action: () => void) =>
+      document.getElementById(id)?.addEventListener('click', () => {
         this.audioCallbacks.onClick?.()
-        this.toggleSaveLoadMenu()
+        action()
       })
-    } else {
-      console.error('Cannot add listener: toggleSaveLoadBtn is null')
-    }
-
-    // Setup player stats button
-    if (this.togglePlayerStatsBtn) {
-      this.togglePlayerStatsBtn.addEventListener('click', () => {
-        this.audioCallbacks.onClick?.()
-        this.togglePlayerStats()
-      })
-    }
-
-    // Setup collection button
-    if (this.toggleCollectionBtn) {
-      this.toggleCollectionBtn.addEventListener('click', () => {
-        this.audioCallbacks.onClick?.()
-        this.toggleCollection()
-      })
-    }
-
-    // Setup food inventory button
-    if (this.toggleFoodInventoryBtn) {
-      this.toggleFoodInventoryBtn.addEventListener('click', () => {
-        this.audioCallbacks.onClick?.()
-        this.toggleFoodInventory()
-      })
-    }
-
-    // Setup restart button
-    this.restartRideBtn?.addEventListener('click', () => {
-      this.onRestartRide?.()
-    })
+    onClick('toggleMap', () => this.toggleWorldMap())
+    onClick('mini-map', () => this.toggleWorldMap())
+    onClick('toggleShortcuts', () => this.toggleShortcuts())
+    onClick('toggleMultiplayer', () => this.toggleMultiplayer())
+    onClick('toggleSaveLoad', () => this.toggleSaveLoadMenu())
+    onClick('togglePlayerStats', () => this.onTogglePlayerStats?.())
 
     // Wire up settings callbacks
     this.settings.onRideSpeedChange = (speed) => this.onRideSpeedChange?.(speed)
-    this.settings.onClearGallery = () => this.onClearGallery?.()
+    this.settings.onRestartRide = () => this.onRestartRide?.()
+    this.gallery.onClear = () => this.onClearGallery?.()
+    this.gallery.onSavedCards = () => this.creatureCollection.open()
     this.settings.onTimeOfDay = () => this.onTimeOfDay?.()
     this.settings.onShaderConfigChange = (config) => this.onShaderConfigChange?.(config)
     this.settings.onShaderToggle = (enabled) => this.onShaderToggle?.(enabled)
     this.settings.onShaderPresetLoad = (preset) => this.onShaderPresetLoad?.(preset)
     this.settings.onAutoPerformanceToggle = (enabled) => this.onAutoPerformanceToggle?.(enabled)
-    this.settings.onShowCreatureInfoChange = (enabled) =>
-      this.toast.setShowCreatureInfoEnabled(enabled)
+    this.settings.onShowCreatureInfoChange = (enabled) => {
+      this.creatureInfoShown = enabled
+    }
     this.settings.onShaderSettingsClick = () => this.toggleShaderDebugUI()
     // F4 opens the shader debug panel, which loads on first use.
     document.addEventListener('keydown', (e) => {
@@ -277,8 +241,7 @@ export class UIManager {
   public onShaderPresetLoad?: SettingsCallbacks['onShaderPresetLoad']
   public onAutoPerformanceToggle?: SettingsCallbacks['onAutoPerformanceToggle']
   public onToggleMultiplayer?: () => void
-  public onToggleBuild?: () => void
-  public onToggleBreeding?: () => void
+  public onTogglePlayerStats?: () => void
   public onToggleRanchBook?: () => void
   public onToggleSaveLoad?: () => void
 
@@ -289,12 +252,10 @@ export class UIManager {
 
   public addPhotoToGallery(dataUrl: string, score: number, creatureName?: string) {
     this.gallery.addPhoto(dataUrl, score, creatureName)
-    this.toast.addPhoto(score)
   }
 
   public clearGallery() {
     this.gallery.clear()
-    this.toast.clearStats()
   }
 
   // Settings methods
@@ -302,7 +263,7 @@ export class UIManager {
     this.settings.toggle()
   }
 
-  /** Say the time of day (N), exactly as the 🕗 button does. */
+  /** Say the time of day (N), exactly as the clock on the park sign does. */
   public showTimeOfDay(): void {
     this.settings.showTimeOfDay()
   }
@@ -328,15 +289,11 @@ export class UIManager {
   }
 
   public updatePlayerStats(progress: import('@systems/state').PlayerProgress) {
-    this.playerStats.updateStats(progress)
+    this.playerStats.tell('stats', (d) => d.updateStats(progress))
   }
 
   public setInventory(items: InventoryItem[]) {
-    this.playerStats.setInventory(items)
-  }
-
-  public addInventoryItem(item: InventoryItem) {
-    this.playerStats.addInventoryItem(item)
+    this.playerStats.tell('inventory', (d) => d.setInventory(items))
   }
 
   // Creature Collection methods
@@ -380,11 +337,10 @@ export class UIManager {
 
   // Save/Load methods
   public toggleSaveLoadMenu() {
-    log.debug('toggleSaveLoadMenu called')
     this.saveLoadMenu.toggle()
   }
 
-  public getSaveLoadMenu(): SaveLoadMenu {
+  public getSaveLoadMenu(): LazyDialog<SaveLoadMenu> {
     return this.saveLoadMenu
   }
 
@@ -397,12 +353,19 @@ export class UIManager {
     this.toast.showScore(score)
   }
 
-  public showCreatureInfo(name: string, distance: number, rarity: number) {
-    this.toast.showCreatureInfo(name, distance, rarity)
+  /** The line above the tool belt, or null for none. */
+  public showPrompt(view: PromptView | null) {
+    this.prompt.show(view)
   }
 
-  public hideCreatureInfo() {
-    this.toast.hideCreatureInfo()
+  /** Whether the player wants the creature ahead of them named (Settings). */
+  public isCreatureInfoShown(): boolean {
+    return this.creatureInfoShown
+  }
+
+  /** The time on the park sign. */
+  public setClock(time: string, night: boolean) {
+    this.currencyDisplay.setClock(time, night)
   }
 
   public showLoading(text?: string) {
@@ -414,11 +377,11 @@ export class UIManager {
   }
 
   public getPhotoCount(): number {
-    return this.toast.getPhotoCount()
+    return this.gallery.getPhotoCount()
   }
 
   public getTotalScore(): number {
-    return this.toast.getTotalScore()
+    return this.gallery.getTotalScore()
   }
 
   // Sprint indicator methods
@@ -485,11 +448,22 @@ export class UIManager {
    */
   public preloadPanels(): void {
     void this.ensureWorldMap()
-    void this.marketPanel.ensure()
-    void this.breedingPanel.ensure()
-    void this.ranchBook.ensure()
-    void this.tradePanel.ensure()
-    void this.arenaPanel.ensure()
+    for (const panel of [
+      this.marketPanel,
+      this.breedingPanel,
+      this.ranchBook,
+      this.tradePanel,
+      this.arenaPanel,
+      this.contractBoard,
+      this.mapPanel,
+      this.staffPanel,
+      this.foodStore,
+      this.saveLoadMenu,
+      this.playerStats,
+      this.shortcuts,
+    ]) {
+      void panel.ensure()
+    }
   }
 
   // Mini-map methods
@@ -594,174 +568,6 @@ export class UIManager {
     this.shaderDebugConfig = null
   }
 
-  // Create shader status indicator
-  private createShaderStatusIndicator(): void {
-    const indicator = document.createElement('div')
-    indicator.id = 'shader-status-indicator'
-    indicator.style.cssText = `
-      position: fixed;
-      top: 120px;
-      right: 20px;
-      background: rgba(0, 0, 0, 0.8);
-      color: white;
-      padding: 8px 12px;
-      border-radius: 16px;
-      font-size: 12px;
-      font-weight: bold;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      z-index: 999;
-      transition: all 0.3s ease;
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      backdrop-filter: blur(4px);
-    `
-
-    indicator.innerHTML = `
-      <span class="status-icon">🎨</span>
-      <span class="status-text">Shader: ON</span>
-    `
-
-    document.body.appendChild(indicator)
-    this.shaderStatusIndicator = indicator
-  }
-
-  // Update shader status indicator
-  public updateShaderStatus(status: {
-    enabled: boolean
-    hasErrors: boolean
-    isTransitioning: boolean
-    qualityLevel: string
-  }): void {
-    if (!this.shaderStatusIndicator) return
-
-    const iconEl = this.shaderStatusIndicator.querySelector('.status-icon') as HTMLSpanElement
-    const textEl = this.shaderStatusIndicator.querySelector('.status-text') as HTMLSpanElement
-
-    if (status.hasErrors) {
-      iconEl.textContent = '⚠️'
-      textEl.textContent = 'Shader: ERROR'
-      this.shaderStatusIndicator.style.background = 'rgba(220, 38, 38, 0.8)'
-      this.shaderStatusIndicator.style.borderColor = 'rgba(220, 38, 38, 0.5)'
-    } else if (status.isTransitioning) {
-      iconEl.textContent = '🔄'
-      textEl.textContent = status.enabled ? 'Shader: ENABLING...' : 'Shader: DISABLING...'
-      this.shaderStatusIndicator.style.background = 'rgba(59, 130, 246, 0.8)'
-      this.shaderStatusIndicator.style.borderColor = 'rgba(59, 130, 246, 0.5)'
-    } else if (status.enabled) {
-      iconEl.textContent = '🎨'
-      textEl.textContent = `Shader: ON (${status.qualityLevel.toUpperCase()})`
-      this.shaderStatusIndicator.style.background = 'rgba(34, 197, 94, 0.8)'
-      this.shaderStatusIndicator.style.borderColor = 'rgba(34, 197, 94, 0.5)'
-    } else {
-      iconEl.textContent = '🚫'
-      textEl.textContent = 'Shader: OFF'
-      this.shaderStatusIndicator.style.background = 'rgba(107, 114, 128, 0.8)'
-      this.shaderStatusIndicator.style.borderColor = 'rgba(107, 114, 128, 0.5)'
-    }
-  }
-
-  // Show shader notification toast
-  public showShaderNotification(
-    message: string,
-    type: 'info' | 'success' | 'warning' | 'error' = 'info'
-  ): void {
-    const colors = {
-      info: '#3b82f6',
-      success: '#22c55e',
-      warning: '#f59e0b',
-      error: '#dc2626',
-    }
-
-    const icons = {
-      info: 'ℹ️',
-      success: '✅',
-      warning: '⚠️',
-      error: '❌',
-    }
-
-    // Create notification element
-    const notification = document.createElement('div')
-    notification.style.cssText = `
-      position: fixed;
-      top: 160px;
-      right: 20px;
-      background: ${colors[type]};
-      color: white;
-      padding: 12px 16px;
-      border-radius: 8px;
-      font-size: 14px;
-      font-weight: 500;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      z-index: 1001;
-      max-width: 300px;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-      animation: slideInRight 0.3s ease-out;
-    `
-
-    notification.innerHTML = `
-      <span>${icons[type]}</span>
-      <span>${message}</span>
-    `
-
-    // Add animation styles
-    if (!document.getElementById('shader-notification-styles')) {
-      const style = document.createElement('style')
-      style.id = 'shader-notification-styles'
-      style.textContent = `
-        @keyframes slideInRight {
-          from {
-            transform: translateX(100%);
-            opacity: 0;
-          }
-          to {
-            transform: translateX(0);
-            opacity: 1;
-          }
-        }
-        @keyframes slideOutRight {
-          from {
-            transform: translateX(0);
-            opacity: 1;
-          }
-          to {
-            transform: translateX(100%);
-            opacity: 0;
-          }
-        }
-      `
-      document.head.appendChild(style)
-    }
-
-    document.body.appendChild(notification)
-
-    // Auto-remove after 4 seconds
-    setTimeout(() => {
-      notification.style.animation = 'slideOutRight 0.3s ease-in'
-      setTimeout(() => {
-        if (notification.parentNode) {
-          document.body.removeChild(notification)
-        }
-      }, 300)
-    }, 4000)
-  }
-
-  // Hide shader status indicator
-  public hideShaderStatusIndicator(): void {
-    if (this.shaderStatusIndicator) {
-      this.shaderStatusIndicator.style.display = 'none'
-    }
-  }
-
-  // Show shader status indicator
-  public showShaderStatusIndicator(): void {
-    if (this.shaderStatusIndicator) {
-      this.shaderStatusIndicator.style.display = 'flex'
-    }
-  }
-
   /**
    * Update currency display
    */
@@ -789,7 +595,7 @@ export class UIManager {
   /**
    * Get food store component
    */
-  public getFoodStore(): FoodStore {
+  public getFoodStore(): LazyDialog<FoodStore> {
     return this.foodStore
   }
 
@@ -849,7 +655,7 @@ export class UIManager {
     return this.touchControls
   }
 
-  public getStaffPanel(): StaffPanel {
+  public getStaffPanel(): LazyStaffPanel {
     return this.staffPanel
   }
 
@@ -861,11 +667,11 @@ export class UIManager {
     return this.tradePanel
   }
 
-  public getMapPanel(): MapPanel {
+  public getMapPanel(): LazyMapPanel {
     return this.mapPanel
   }
 
-  public getContractBoard(): ContractBoardPanel {
+  public getContractBoard(): LazyContractBoard {
     return this.contractBoard
   }
 

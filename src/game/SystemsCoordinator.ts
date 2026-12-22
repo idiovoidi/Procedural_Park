@@ -168,7 +168,7 @@ export class SystemsCoordinator {
     })
     uiManager.onWorldMapToggle((open) => cameraController.setInputSuspended(open))
     cameraController.setStations(sceneManager.stations, (station) =>
-      uiManager.showToast(`🚉 ${station.name} — press C to hop off`)
+      uiManager.showToast(`🚉 ${station.name}: press C to hop off`)
     )
 
     // Connect shader service to scene manager
@@ -196,7 +196,6 @@ export class SystemsCoordinator {
       sceneManager.curve,
       audioManager,
       cameraController,
-      uiManager,
       stateManager,
       sceneManager.parkStructures,
       (x, z) => sceneManager.terrainSystem.getFloorHeightAt(x, z)
@@ -295,6 +294,7 @@ export class SystemsCoordinator {
     const build = new BuildModeManager({
       scene: sceneManager.scene,
       camera: cameraController,
+      input: inputManager,
       park,
       currency: currencyManager,
       resources,

@@ -31,7 +31,7 @@ export class AvatarPreview {
 
   private init(): void {
     this.scene = new THREE.Scene()
-    this.scene.background = new THREE.Color(0x0f172a)
+    this.scene.background = new THREE.Color(0x1d3329)
 
     this.camera = new THREE.PerspectiveCamera(50, this.canvas.width / this.canvas.height, 0.1, 100)
     this.camera.position.set(0, 1.5, 4)
@@ -47,7 +47,7 @@ export class AvatarPreview {
     directionalLight.position.set(2, 3, 2)
     this.scene.add(directionalLight)
 
-    const rimLight = new THREE.DirectionalLight(0x4ade80, 0.4)
+    const rimLight = new THREE.DirectionalLight(0xf2c14e, 0.4)
     rimLight.position.set(-2, 1, -2)
     this.scene.add(rimLight)
 

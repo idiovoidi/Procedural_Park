@@ -10,6 +10,17 @@
 
 import { GAME_CONFIG } from '@core/constants'
 import {
+  cellCentre,
+  cellsBetween,
+  edgeCentre,
+  inBox,
+  nearestCorner,
+  outlineEdges,
+  type Point,
+  spanOf,
+} from '@systems/build/area'
+import { BuildHistory, type HistoryResult } from '@systems/build/BuildHistory'
+import {
   type LandOffer,
   landOffer,
   landPrice,
@@ -21,6 +32,7 @@ import type { ResourceType } from '@systems/economy'
 import type { Shape } from '@systems/layout/footprint'
 import {
   type Cell,
+  cellKey,
   type Edge,
   type FenceOptions,
   type PenGrid,
@@ -212,6 +224,32 @@ export interface BuildTarget {
   materialRefund?: Materials
   /** Set for the land tool: the strip a purchase adds to the build zone. */
   land?: LandOffer
+  /** Which layer of the cell a removal takes. */
+  layer?: 'prop' | 'roof' | 'water' | 'ground'
+}
+
+/**
+ * What a drag would do: every piece it would place or take away, the pieces it has to skip, and
+ * the total. `valid` is false when nothing can be built or the total can't be paid.
+ */
+export interface BuildPlan {
+  tool: BuildTool
+  action: 'place' | 'remove'
+  /** Pieces that would be built or removed. */
+  targets: BuildTarget[]
+  /** Pieces that can't be (outside the zone, taken, blocked): skipped, and shown in red. */
+  blocked: BuildTarget[]
+  valid: boolean
+  /** Why nothing would happen, in plain language. */
+  reason?: string
+  /** What it is, in plain words: "14 fences", "6 cells of rock". */
+  label: string
+  /** Width and depth in cells of a fenced rectangle, for the "4 × 3 pen" readout. */
+  size: { w: number; d: number } | null
+  cost: number
+  refund: number
+  materials?: Materials
+  materialRefund?: Materials
 }
 
 export interface BuildResult {
@@ -232,6 +270,15 @@ const PROP_TOOLS: Partial<Record<BuildTool, PropKind>> = {
   toy: 'toy',
   shelter: 'shelter',
   plant: 'plant',
+}
+
+/** Tools a drag lays out: fences as an outline, the rest as a filled rectangle. */
+const FENCE_TOOLS: readonly BuildTool[] = ['fence', 'tallFence']
+const AREA_TOOLS: readonly BuildTool[] = ['ground', 'pond', 'roof', 'plant']
+
+/** Does dragging with this tool cover more than one piece? (The rest place one at a time.) */
+export function isDragTool(tool: BuildTool): boolean {
+  return FENCE_TOOLS.includes(tool) || AREA_TOOLS.includes(tool) || tool === 'remove'
 }
 
 const refundFor = (cost: number): number => Math.floor(cost * REFUND_FRACTION)
@@ -272,6 +319,8 @@ export class BuildController {
   private groundType: GroundType = GROUND_TYPES[0]
   /** Why a tool can't be placed yet (the park tier hasn't opened it), or null. */
   private lock: ((tool: BuildTool) => string | null) | null = null
+  /** Undo and redo for this visit to build mode. */
+  private readonly history: BuildHistory
 
   /**
    * Without a `stock`, every piece costs coins only (used by tests and tools that don't model
@@ -287,6 +336,7 @@ export class BuildController {
     this.wallet = wallet
     this.site = site
     this.stock = stock
+    this.history = new BuildHistory(grid, wallet, stock)
   }
 
   public getTool(): BuildTool {
@@ -341,14 +391,23 @@ export class BuildController {
    * Ground tool's depend on the ground type in hand. Undefined for coin-only tools, and when
    * build mode has no material stock (then nothing costs materials).
    */
-  public toolMaterials(tool: BuildTool): Materials | undefined {
+  public toolMaterials(
+    tool: BuildTool,
+    ground: GroundType = this.groundType
+  ): Materials | undefined {
     if (tool === 'remove' || tool === 'land') return undefined
-    const materials = tool === 'ground' ? groundMaterialsFor(this.groundType) : materialsFor(tool)
+    const materials = tool === 'ground' ? groundMaterialsFor(ground) : materialsFor(tool)
     return this.priced(materials)
   }
 
   /** Describe what the current tool would do at a world position. Changes nothing. */
   public preview(x: number, z: number): BuildTarget | null {
+    const target = this.evaluate(x, z)
+    return target?.valid ? this.withAffordability(target) : target
+  }
+
+  /** What the current tool would do at a world position, before asking whether it can be paid. */
+  private evaluate(x: number, z: number): BuildTarget | null {
     if (!Number.isFinite(x) || !Number.isFinite(z)) return null
     if (this.tool === 'remove') return this.previewRemove(x, z)
     if (this.tool === 'land') return this.previewLand(x, z)
@@ -368,17 +427,11 @@ export class BuildController {
     if (!target) return { ok: false, message: 'Aim at the ground', target: null }
     if (!target.valid) return { ok: false, message: target.reason ?? 'Cannot build here', target }
 
-    if (!this.spendMaterials(target.materials)) {
-      const reason = `Needs ${describeMaterials(target.materials ?? {})}`
-      return { ok: false, message: reason, target: { ...target, valid: false, reason } }
+    const paid = this.pay(target, `Built ${target.label}`)
+    if (paid !== null) {
+      return { ok: false, message: paid, target: { ...target, valid: false, reason: paid } }
     }
-    if (target.cost > 0 && !this.wallet.removeMoney(target.cost, `Built ${target.label}`)) {
-      this.giveMaterials(target.materials)
-      return { ok: false, message: 'Not enough coins', target: { ...target, valid: false } }
-    }
-    this.apply(target)
-    if (target.refund > 0) this.wallet.addMoney(target.refund, 'Build refund')
-    this.giveMaterials(target.materialRefund)
+    this.applyAll([target], target.label, target)
 
     const verb =
       target.action === 'remove' ? 'Removed' : target.tool === 'land' ? 'Bought' : 'Built'
@@ -387,8 +440,12 @@ export class BuildController {
 
   // ---- Previews ---------------------------------------------------------------------------
 
-  private previewFence(x: number, z: number): BuildTarget | null {
+  private previewFence(x: number, z: number): BuildTarget {
     const { edge, cell } = nearestEdge(x, z)
+    return this.previewEdge(edge, cell)
+  }
+
+  private previewEdge(edge: Edge, cell: Cell): BuildTarget {
     const options = fenceOptionsFor(this.tool)
     const cost = COSTS[this.tool as 'fence' | 'tallFence' | 'gate']
     const existing = this.grid.getFence(edge)
@@ -415,12 +472,12 @@ export class BuildController {
       return { ...base, action: 'place', valid: false, reason: blocked, refund: 0 }
     }
     const refund = existing ? refundFor(COSTS[toolForFence(existing)]) : 0
-    return this.withAffordability({
+    return {
       ...base,
       action: existing ? 'replace' : 'place',
       valid: true,
       refund,
-    })
+    }
   }
 
   private previewProp(x: number, z: number): BuildTarget | null {
@@ -449,7 +506,7 @@ export class BuildController {
     if (this.grid.getWater(cell) !== 'none') {
       return { ...base, valid: false, reason: "Can't build on water" }
     }
-    return this.withAffordability({ ...base, valid: true })
+    return { ...base, valid: true }
   }
 
   /** Dig water: open ground becomes a shallow pond, a shallow pond becomes deep water. */
@@ -473,7 +530,7 @@ export class BuildController {
       return { ...base, valid: false, reason: 'Cell is taken' }
     }
     if (water === 'deep') return { ...base, valid: false, reason: 'Already deep water' }
-    return this.withAffordability({ ...base, valid: true })
+    return { ...base, valid: true }
   }
 
   /** Lay the Ground tool's current ground type on a cell. */
@@ -505,7 +562,7 @@ export class BuildController {
     // ground is free (it only takes the laid ground up).
     const laid = current !== this.grid.getDefaultGround()
     const toDefault = type === this.grid.getDefaultGround()
-    return this.withAffordability({
+    return {
       ...base,
       cost: toDefault ? 0 : COSTS.ground,
       action: laid ? 'replace' : 'place',
@@ -513,7 +570,7 @@ export class BuildController {
       refund: laid ? refundFor(COSTS.ground) : 0,
       materials: toDefault ? undefined : this.priced(groundMaterialsFor(type)),
       materialRefund: laid ? this.priced(materialRefund(groundMaterialsFor(current))) : undefined,
-    })
+    }
   }
 
   private previewRoof(x: number, z: number): BuildTarget | null {
@@ -533,84 +590,85 @@ export class BuildController {
     const blocked = this.site?.blockReason(cellShape(cell))
     if (blocked) return { ...base, valid: false, reason: blocked }
     if (this.grid.hasRoof(cell)) return { ...base, valid: false, reason: 'Already roofed' }
-    return this.withAffordability({ ...base, valid: true })
+    return { ...base, valid: true }
   }
 
   private previewRemove(x: number, z: number): BuildTarget | null {
     const { edge, cell, distance } = nearestEdge(x, z)
-    const base = {
-      tool: this.tool,
-      cell,
-      action: 'remove' as const,
-      cost: 0,
-    }
 
     // Aiming at an edge that holds a fence removes the fence.
-    const fence = this.grid.getFence(edge)
-    if (fence && distance <= EDGE_PICK_FRACTION) {
-      return {
-        ...base,
-        kind: 'edge',
-        edge,
-        valid: true,
-        refund: refundFor(COSTS[toolForFence(fence)]),
-        label: TOOL_LABELS[toolForFence(fence)].toLowerCase(),
-      }
+    if (distance <= EDGE_PICK_FRACTION) {
+      const fence = this.removeFenceTarget(edge, cell)
+      if (fence) return fence
     }
+    // Otherwise whatever is on top in the cell: a prop, its roof, water, then laid ground.
+    return (
+      this.removalsAt(cell)[0] ?? {
+        tool: this.tool,
+        cell,
+        kind: 'cell',
+        action: 'remove',
+        cost: 0,
+        valid: false,
+        reason: 'Nothing to remove here',
+        refund: 0,
+        label: 'nothing',
+      }
+    )
+  }
 
-    // Otherwise take the last prop in the cell, then its roof.
-    const props = this.grid.getProps(cell)
-    if (props.length > 0) {
-      const last = props[props.length - 1]
-      return {
-        ...base,
-        kind: 'cell',
-        valid: true,
-        refund: refundFor(COSTS[last]),
-        materialRefund: this.priced(materialRefund(materialsFor(last))),
-        label: TOOL_LABELS[last].toLowerCase(),
-      }
+  private removeFenceTarget(edge: Edge, cell: Cell): BuildTarget | null {
+    const fence = this.grid.getFence(edge)
+    if (!fence) return null
+    const kind = toolForFence(fence)
+    return {
+      tool: this.tool,
+      cell,
+      kind: 'edge',
+      edge,
+      action: 'remove',
+      valid: true,
+      cost: 0,
+      refund: refundFor(COSTS[kind]),
+      label: TOOL_LABELS[kind].toLowerCase(),
     }
-    if (this.grid.hasRoof(cell)) {
-      return {
-        ...base,
+  }
+
+  /** What could be taken away from a cell, top layer first. */
+  private removalsAt(cell: Cell): BuildTarget[] {
+    const found: BuildTarget[] = []
+    const add = (
+      layer: NonNullable<BuildTarget['layer']>,
+      label: string,
+      coins: number,
+      materials?: Materials
+    ) =>
+      found.push({
+        tool: this.tool,
+        cell,
         kind: 'cell',
+        action: 'remove',
         valid: true,
-        refund: refundFor(COSTS.roof),
-        materialRefund: this.priced(materialRefund(materialsFor('roof'))),
-        label: 'roof',
-      }
+        cost: 0,
+        refund: refundFor(coins),
+        materialRefund: this.priced(materialRefund(materials)),
+        label,
+        layer,
+      })
+
+    for (const prop of [...this.grid.getProps(cell)].reverse()) {
+      add('prop', TOOL_LABELS[prop].toLowerCase(), COSTS[prop], materialsFor(prop))
     }
-    // Then water, one level at a time, then laid ground.
+    if (this.grid.hasRoof(cell)) add('roof', 'roof', COSTS.roof, materialsFor('roof'))
+    // Water goes one level at a time.
     const water = this.grid.getWater(cell)
-    if (water !== 'none') {
-      return {
-        ...base,
-        kind: 'cell',
-        valid: true,
-        refund: refundFor(COSTS.pond),
-        label: water === 'deep' ? 'deep water' : 'pond',
-      }
-    }
+    if (water !== 'none') add('water', water === 'deep' ? 'deep water' : 'pond', COSTS.pond)
     const ground = this.grid.getGround(cell)
     if (ground !== this.grid.getDefaultGround()) {
-      return {
-        ...base,
-        kind: 'cell',
-        valid: true,
-        refund: refundFor(COSTS.ground),
-        materialRefund: this.priced(materialRefund(groundMaterialsFor(ground))),
-        label: `${GROUND_LABELS[ground as GroundType]?.toLowerCase() ?? ground} ground`,
-      }
+      const name = GROUND_LABELS[ground as GroundType]?.toLowerCase() ?? ground
+      add('ground', `${name} ground`, COSTS.ground, groundMaterialsFor(ground))
     }
-    return {
-      ...base,
-      kind: 'cell',
-      valid: false,
-      reason: 'Nothing to remove here',
-      refund: 0,
-      label: 'nothing',
-    }
+    return found
   }
 
   private withAffordability(target: BuildTarget): BuildTarget {
@@ -686,7 +744,7 @@ export class BuildController {
     const withOffer = { ...base, cost: offer.cost, land: offer }
     const blocked = this.site?.blockReason(stripShape(offer.strip))
     if (blocked) return { ...withOffer, valid: false, reason: blocked }
-    return this.withAffordability({ ...withOffer, valid: true })
+    return { ...withOffer, valid: true }
   }
 
   // ---- Applying ---------------------------------------------------------------------------
@@ -704,12 +762,7 @@ export class BuildController {
       if (target.kind === 'edge' && edge) {
         this.grid.removeFence(edge)
       } else {
-        const props = this.grid.getProps(cell)
-        const water = this.grid.getWater(cell)
-        if (props.length > 0) this.grid.removeProp(cell, props[props.length - 1])
-        else if (this.grid.hasRoof(cell)) this.grid.setRoof(cell, false)
-        else if (water !== 'none') this.grid.setWater(cell, water === 'deep' ? 'shallow' : 'none')
-        else this.grid.setGround(cell, this.grid.getDefaultGround())
+        this.removeLayer(cell, target.layer)
       }
       return
     }
@@ -727,4 +780,234 @@ export class BuildController {
       if (kind) this.grid.addProp(cell, kind)
     }
   }
+  private removeLayer(cell: Cell, layer: BuildTarget['layer']): void {
+    if (layer === 'prop') {
+      const last = this.grid.getProps(cell).at(-1)
+      if (last) this.grid.removeProp(cell, last)
+    } else if (layer === 'roof') {
+      this.grid.setRoof(cell, false)
+    } else if (layer === 'water') {
+      this.grid.setWater(cell, this.grid.getWater(cell) === 'deep' ? 'shallow' : 'none')
+    } else if (layer === 'ground') {
+      this.grid.setGround(cell, this.grid.getDefaultGround())
+    }
+  }
+
+  // ---- Paying -----------------------------------------------------------------------------
+
+  /** Take the price of a piece or a plan and hand back its refund, or say why it can't be paid. */
+  private pay(
+    price: Pick<BuildTarget, 'cost' | 'refund' | 'materials' | 'materialRefund'>,
+    reason: string
+  ): string | null {
+    // What comes back pays for what goes out, so only the difference has to be on hand.
+    const net = price.cost - price.refund
+    if (!this.spendMaterials(price.materials)) {
+      return `Needs ${describeMaterials(price.materials ?? {})}`
+    }
+    if (net > 0 && !this.wallet.removeMoney(net, reason)) {
+      this.giveMaterials(price.materials)
+      return 'Not enough coins'
+    }
+    if (net < 0) this.wallet.addMoney(-net, 'Build refund')
+    this.giveMaterials(price.materialRefund)
+    return null
+  }
+
+  /** Make the edits as one change to the grid, and remember them for undo (land can't be undone). */
+  private applyAll(
+    targets: readonly BuildTarget[],
+    label: string,
+    price: Pick<BuildTarget, 'cost' | 'refund' | 'materials' | 'materialRefund'>
+  ): void {
+    const edit = () => {
+      for (const target of targets) this.apply(target)
+    }
+    if (targets.some((t) => t.land)) {
+      edit()
+      return
+    }
+    const cells = new Map<string, Cell>()
+    for (const t of targets) if (t.kind === 'cell') cells.set(cellKey(t.cell), t.cell)
+    this.history.record(
+      { edges: targets.flatMap((t) => (t.edge ? [t.edge] : [])), cells: [...cells.values()] },
+      {
+        label,
+        coins: price.cost - price.refund,
+        spent: price.materials,
+        returned: price.materialRefund,
+      },
+      edit
+    )
+  }
+
+  // ---- Drags ------------------------------------------------------------------------------
+
+  /**
+   * What dragging from one world point to another would do. Fences follow the outline of the
+   * rectangle (or a straight line), ground, ponds, roofs and plants fill it, and Remove clears
+   * what is inside it. Other tools, and a drag too short to cover anything, act on the last
+   * point alone. Changes nothing.
+   */
+  public previewDrag(from: Point, to: Point): BuildPlan | null {
+    if (![from.x, from.z, to.x, to.z].every(Number.isFinite)) return null
+    const bounds = this.grid.getBounds()
+    if (FENCE_TOOLS.includes(this.tool)) {
+      const a = nearestCorner(from, bounds)
+      const b = nearestCorner(to, bounds)
+      const edges = outlineEdges(a, b)
+      if (edges.length === 0) return this.single(to)
+      const { w, d } = spanOf(a, b)
+      return this.plan(
+        edges.flatMap((edge) => {
+          // A gate or a tall fence already standing in the line does the job: leave it be.
+          const standing = this.grid.getFence(edge)
+          if (standing && (this.tool === 'fence' || standing.gate || standing.tall)) return []
+          return [this.previewEdge(edge, { x: edge.x, z: edge.z })]
+        }),
+        w > 0 && d > 0 ? { w, d } : null
+      )
+    }
+    if (AREA_TOOLS.includes(this.tool)) {
+      const cells = cellsBetween(from, to, bounds)
+      if (cells.length <= 1) return this.single(to)
+      return this.plan(this.areaTargets(cells))
+    }
+    if (this.tool === 'remove') {
+      const targets = this.removalsInside(from, to)
+      if (targets.length > 0) return this.plan(targets)
+    }
+    return this.single(to)
+  }
+
+  /** Build or clear everything in a plan, as one step that one undo takes back. */
+  public commitPlan(plan: BuildPlan): { ok: boolean; message: string } {
+    if (!plan.valid) return { ok: false, message: plan.reason ?? 'Cannot build here' }
+    const land = plan.targets[0]?.land
+    const failed = this.pay(plan, `Built ${plan.label}`)
+    if (failed !== null) return { ok: false, message: failed }
+    this.applyAll(plan.targets, plan.label, plan)
+    const verb = plan.action === 'remove' ? 'Removed' : land ? 'Bought' : 'Built'
+    const skipped = plan.blocked.length > 0 ? ` (${plan.blocked.length} didn't fit)` : ''
+    return { ok: true, message: `${verb} ${plan.label}${skipped}` }
+  }
+
+  public undo(): HistoryResult {
+    return this.history.undo()
+  }
+
+  public redo(): HistoryResult {
+    return this.history.redo()
+  }
+
+  public canUndo(): boolean {
+    return this.history.canUndo()
+  }
+
+  public canRedo(): boolean {
+    return this.history.canRedo()
+  }
+
+  /** Forget the undo steps (on leaving build mode, or when another park is loaded). */
+  public clearHistory(): void {
+    this.history.clear()
+  }
+
+  /** A plan for the one piece under a point. */
+  private single(at: Point): BuildPlan | null {
+    const target = this.evaluate(at.x, at.z)
+    return target ? this.plan([target]) : null
+  }
+
+  private areaTargets(cells: readonly Cell[]): BuildTarget[] {
+    let targets = cells.flatMap((cell) => {
+      const { x, z } = cellCentre(cell)
+      return this.evaluate(x, z) ?? []
+    })
+    if (this.tool === 'pond') {
+      // One drag digs one level: finish the shallow water before making any of it deep.
+      const shallow = targets.filter((t) => t.valid && this.grid.getWater(t.cell) === 'none')
+      if (shallow.length > 0) targets = shallow
+    }
+    // Cells that already have what is being laid are done, not in the way.
+    return targets.filter((t) => t.valid || !this.alreadyDone(t.cell))
+  }
+
+  private alreadyDone(cell: Cell): boolean {
+    if (this.tool === 'roof') return this.grid.hasRoof(cell)
+    if (this.tool === 'ground') return this.grid.getGround(cell) === this.groundType
+    if (this.tool === 'pond') return this.grid.getWater(cell) !== 'none'
+    return this.grid.getProps(cell).includes('plant')
+  }
+
+  /**
+   * What a Remove drag clears: the fences, props and roofs inside the box. Only when there are
+   * none does it take up water, and only then laid ground, so clearing a pen's furniture
+   * doesn't also strip its floor.
+   */
+  private removalsInside(from: Point, to: Point): BuildTarget[] {
+    const cells = cellsBetween(from, to, this.grid.getBounds()).filter((c) =>
+      inBox(cellCentre(c), from, to)
+    )
+    const layers = cells.flatMap((c) => this.removalsAt(c))
+    const fences = this.grid.getFences().flatMap((f) => {
+      const edge: Edge = { x: f.x, z: f.z, axis: f.axis }
+      if (!inBox(edgeCentre(edge), from, to)) return []
+      return this.removeFenceTarget(edge, { x: f.x, z: f.z }) ?? []
+    })
+    const built = layers.filter((t) => t.layer === 'prop' || t.layer === 'roof')
+    if (fences.length + built.length > 0) return [...fences, ...built]
+    const water = layers.filter((t) => t.layer === 'water')
+    return water.length > 0 ? water : layers
+  }
+
+  /** Add up a set of pieces and check the total can be paid. */
+  private plan(all: readonly BuildTarget[], size: BuildPlan['size'] = null): BuildPlan {
+    const targets = all.filter((t) => t.valid)
+    const blocked = all.filter((t) => !t.valid)
+    const sum = (key: 'cost' | 'refund') => targets.reduce((n, t) => n + t[key], 0)
+    const total = (key: 'materials' | 'materialRefund'): Materials | undefined => {
+      const all: Materials = {}
+      for (const t of targets) {
+        for (const [type, n] of Object.entries(t[key] ?? {}) as Array<[ResourceType, number]>) {
+          all[type] = (all[type] ?? 0) + n
+        }
+      }
+      return Object.keys(all).length > 0 ? all : undefined
+    }
+    const plan: BuildPlan = {
+      tool: this.tool,
+      action: this.tool === 'remove' ? 'remove' : 'place',
+      targets,
+      blocked,
+      valid: targets.length > 0,
+      label: describePieces(targets),
+      size,
+      cost: sum('cost'),
+      refund: sum('refund'),
+      materials: total('materials'),
+      materialRefund: total('materialRefund'),
+    }
+    if (targets.length === 0) {
+      return { ...plan, reason: blocked[0]?.reason ?? 'Already built' }
+    }
+    const net = plan.cost - plan.refund
+    if (net > 0 && !this.wallet.canAfford(net)) {
+      return { ...plan, valid: false, reason: `Need ${net} coins` }
+    }
+    const short = this.shortOf(plan.materials)
+    if (short) return { ...plan, valid: false, reason: `Needs ${describeMaterials(short)}` }
+    return plan
+  }
+}
+
+/** "fence" for one piece, "14 fences" or "9 pieces" for more. */
+function describePieces(targets: readonly BuildTarget[]): string {
+  const labels = new Set(targets.map((t) => t.label))
+  if (targets.length === 1) return targets[0].label
+  if (labels.size !== 1) return `${targets.length} pieces`
+  const [label] = labels
+  if (/ground$/.test(label)) return `${targets.length} cells of ${label.replace(/ ground$/, '')}`
+  if (/water$/.test(label)) return `${targets.length} cells of ${label}`
+  return `${targets.length} ${label}s`
 }

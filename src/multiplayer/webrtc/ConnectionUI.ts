@@ -1,3 +1,4 @@
+import { icon } from '@ui/kit'
 import type { ConnectionStatus } from '../types'
 import { CONNECTION_UI_CSS } from './connection-ui-styles'
 
@@ -43,8 +44,8 @@ export class ConnectionUI {
     const indicator = document.createElement('div')
     indicator.className = 'mp-status-indicator disconnected'
     indicator.innerHTML = `
-      <span class="mp-status-icon">🔌</span>
-      <span class="mp-status-text">Multiplayer: Offline</span>
+      <span class="mp-status-dot"></span>
+      <span class="mp-status-text">Offline</span>
     `
     this.container.appendChild(indicator)
     this.statusIndicator = indicator
@@ -55,9 +56,12 @@ export class ConnectionUI {
    */
   public show(): void {
     if (this.modal) return
+    if (document.pointerLockElement) document.exitPointerLock()
 
     const overlay = document.createElement('div')
-    overlay.className = 'mp-modal-overlay'
+    // Sharing the menus' overlay class gives it their focus handling and Escape.
+    overlay.className = 'modal-overlay mp-modal-overlay'
+    overlay.style.display = 'flex'
     overlay.addEventListener('click', (e) => {
       if (e.target === overlay) {
         this.hide()
@@ -65,14 +69,20 @@ export class ConnectionUI {
     })
 
     const modal = document.createElement('div')
-    modal.className = 'mp-modal'
-    modal.innerHTML = this.createModalContent()
+    modal.className = 'mp-modal market-modal board narrow'
+    this.fill(modal)
 
     overlay.appendChild(modal)
     this.container.appendChild(overlay)
     this.modal = overlay
 
     this.attachEventListeners()
+  }
+
+  private fill(modal: HTMLElement): void {
+    modal.innerHTML = this.createModalContent()
+    modal.querySelector('.board-header')?.prepend(icon('online', 'board-icon'))
+    modal.querySelector('.close-btn')?.append(icon('close'))
   }
 
   /**
@@ -82,18 +92,20 @@ export class ConnectionUI {
     const isConnected = this.status.state === 'connected'
 
     return `
-      <div class="mp-modal-header">
-        <h2>🌐 Multiplayer</h2>
-        <button class="mp-close-btn" data-action="close">&times;</button>
+      <div class="board-header">
+        <h2>Play online</h2>
+        <div class="board-side"></div>
+        <button type="button" class="close-btn" data-action="close" title="Close (Esc)" aria-label="Close"></button>
       </div>
-      <div class="mp-modal-content">
+      <div class="board-body mp-modal-content">
         ${
           isConnected
             ? this.createConnectedView()
             : `
+          <p class="note">Two players join by sending each other a code. One hosts, the other joins.</p>
           <div class="mp-button-group">
-            <button class="mp-button" data-action="show-host">Create Session</button>
-            <button class="mp-button" data-action="show-guest">Join Session</button>
+            <button type="button" class="btn" data-action="show-host">Host a friend</button>
+            <button type="button" class="btn" data-action="show-guest">Join a friend</button>
           </div>
 
           <div class="mp-flow-container" data-flow="host">
@@ -114,22 +126,16 @@ export class ConnectionUI {
    */
   private createHostFlow(): string {
     return `
-      <div class="mp-divider"></div>
-      <h3 style="color: #e8e8e8; margin: 0 0 12px 0;">Host a Session</h3>
-      <p class="mp-info-text">
-        Click "Generate Offer" to create a connection code. Share this code with your friend.
-      </p>
-      <button class="mp-button primary" data-action="create-session">Generate Offer</button>
-      
+      <p class="note">Make a code and send it to your friend. They send one back.</p>
+      <button type="button" class="btn main" data-action="create-session">Make my code</button>
+
       <div id="host-signal-container"></div>
       
       <div id="host-answer-input" style="display: none;">
-        <div class="mp-divider"></div>
-        <div class="mp-input-group">
-          <label>Paste Answer from Friend:</label>
-          <textarea id="answer-input" placeholder="Paste the answer code here..."></textarea>
-        </div>
-        <button class="mp-button primary" data-action="submit-answer">Connect</button>
+        <label class="mp-input-group">Your friend's code
+          <textarea id="answer-input" placeholder="Paste it here"></textarea>
+        </label>
+        <button type="button" class="btn main" data-action="submit-answer">Connect</button>
       </div>
     `
   }
@@ -139,17 +145,12 @@ export class ConnectionUI {
    */
   private createGuestFlow(): string {
     return `
-      <div class="mp-divider"></div>
-      <h3 style="color: #e8e8e8; margin: 0 0 12px 0;">Join a Session</h3>
-      <p class="mp-info-text">
-        Paste the offer code from your friend below to generate your answer code.
-      </p>
-      <div class="mp-input-group">
-        <label>Paste Offer from Friend:</label>
-        <textarea id="offer-input" placeholder="Paste the offer code here..."></textarea>
-      </div>
-      <button class="mp-button primary" data-action="join-session">Generate Answer</button>
-      
+      <p class="note">Paste the code your friend sent, then send them the one you get.</p>
+      <label class="mp-input-group">Your friend's code
+        <textarea id="offer-input" placeholder="Paste it here"></textarea>
+      </label>
+      <button type="button" class="btn main" data-action="join-session">Make my code</button>
+
       <div id="guest-signal-container"></div>
     `
   }
@@ -158,16 +159,11 @@ export class ConnectionUI {
    * Create the connected view
    */
   private createConnectedView(): string {
-    const latencyText = this.status.latency !== undefined ? `${this.status.latency}ms` : 'N/A'
+    const { latency } = this.status
     return `
-      <div style="text-align: center; padding: 20px 0;">
-        <div style="font-size: 3em; margin-bottom: 12px;">✅</div>
-        <h3 style="color: #22c55e; margin: 0 0 8px 0;">Connected!</h3>
-        <p class="mp-info-text">You are now connected to your friend.</p>
-        <p class="mp-info-text">Latency: ${latencyText}</p>
-      </div>
-      <div class="mp-divider"></div>
-      <button class="mp-button danger" data-action="disconnect">Disconnect</button>
+      <p class="mp-connected">You are connected to your friend.</p>
+      <p class="note">${latency === undefined ? '' : `The line between you takes ${latency} ms. `}Open Friends (4) to trade or visit.</p>
+      <button type="button" class="btn danger" data-action="disconnect">Disconnect</button>
     `
   }
 
@@ -242,7 +238,7 @@ export class ConnectionUI {
     const offerData = input?.value.trim()
 
     if (!offerData) {
-      this.showNotification('⚠️ Please paste an offer code', 3000)
+      this.showNotification("Paste your friend's code first", 3000)
       return
     }
 
@@ -251,7 +247,7 @@ export class ConnectionUI {
       JSON.parse(offerData)
       this.onJoinSession(offerData)
     } catch (_error) {
-      this.showNotification('❌ Invalid offer code format', 3000)
+      this.showNotification('That code is not complete. Copy all of it.', 3000)
     }
   }
 
@@ -265,7 +261,7 @@ export class ConnectionUI {
     const answerData = input?.value.trim()
 
     if (!answerData) {
-      this.showNotification('⚠️ Please paste an answer code', 3000)
+      this.showNotification("Paste your friend's code first", 3000)
       return
     }
 
@@ -274,7 +270,7 @@ export class ConnectionUI {
       JSON.parse(answerData)
       this.onAnswerProvided(answerData)
     } catch (_error) {
-      this.showNotification('❌ Invalid answer code format', 3000)
+      this.showNotification('That code is not complete. Copy all of it.', 3000)
     }
   }
 
@@ -307,40 +303,24 @@ export class ConnectionUI {
    * Update the connection status
    */
   public updateStatus(status: ConnectionStatus): void {
+    const wasConnected = this.status.state === 'connected'
     this.status = status
 
     if (this.statusIndicator) {
-      const icon = this.statusIndicator.querySelector('.mp-status-icon') as HTMLElement
       const text = this.statusIndicator.querySelector('.mp-status-text') as HTMLElement
-
-      // Remove all state classes
       this.statusIndicator.classList.remove('disconnected', 'connecting', 'connected', 'error')
       this.statusIndicator.classList.add(status.state)
-
-      switch (status.state) {
-        case 'disconnected':
-          icon.textContent = '🔌'
-          text.textContent = 'Multiplayer: Offline'
-          break
-        case 'connecting':
-          icon.textContent = '🔄'
-          text.textContent = 'Multiplayer: Connecting...'
-          break
-        case 'connected': {
-          icon.textContent = '✅'
-          const latency = status.latency !== undefined ? ` (${status.latency}ms)` : ''
-          text.textContent = `Multiplayer: Connected${latency}`
-          break
-        }
-        case 'error':
-          icon.textContent = '❌'
-          text.textContent = `Multiplayer: Error`
-          break
+      const words = {
+        disconnected: 'Offline',
+        connecting: 'Connecting',
+        connected: 'Connected to a friend',
+        error: 'Connection failed',
       }
+      text.textContent = words[status.state]
     }
 
-    // Update modal if it's open
-    if (this.modal && status.state === 'connected') {
+    // Connected or no longer: an open window has to say so. In between, it holds pasted codes.
+    if (this.modal && (status.state === 'connected' || wasConnected)) {
       this.refreshModal()
     }
   }
@@ -353,7 +333,7 @@ export class ConnectionUI {
 
     const modalContent = this.modal.querySelector('.mp-modal')
     if (modalContent) {
-      modalContent.innerHTML = this.createModalContent()
+      this.fill(modalContent as HTMLElement)
       this.attachEventListeners()
     }
   }
@@ -369,30 +349,22 @@ export class ConnectionUI {
 
     if (!container) return
 
-    const label = type === 'offer' ? 'Your Offer Code' : 'Your Answer Code'
     const instruction =
       type === 'offer'
-        ? 'Share this code with your friend. Then paste their answer below.'
-        : 'Share this code with your friend to complete the connection.'
+        ? 'Send this to your friend, then paste the one they send back.'
+        : 'Send this back to your friend. You are in as soon as they paste it.'
 
     container.innerHTML = `
-      <div class="mp-divider"></div>
+      <p class="note">${instruction}</p>
       <div class="mp-signal-data">
-        <div class="mp-signal-data-header">
-          <span>${label}</span>
-          <button class="mp-copy-btn" data-copy="${data}">Copy</button>
-        </div>
-        <div class="mp-signal-data-content">${data}</div>
+        <div class="mp-signal-data-content"></div>
+        <button type="button" class="btn mp-copy-btn">Copy</button>
       </div>
-      <p class="mp-info-text">${instruction}</p>
     `
-
-    // Attach copy button listener
-    const copyBtn = container.querySelector('.mp-copy-btn')
-    copyBtn?.addEventListener('click', () => {
-      navigator.clipboard.writeText(data).then(() => {
-        this.showNotification('📋 Copied to clipboard!', 2000)
-      })
+    const content = container.querySelector('.mp-signal-data-content')
+    if (content) content.textContent = data
+    container.querySelector('.mp-copy-btn')?.addEventListener('click', () => {
+      navigator.clipboard.writeText(data).then(() => this.showNotification('Copied', 2000))
     })
 
     // Show answer input for host after offer is generated
@@ -414,13 +386,6 @@ export class ConnectionUI {
 
     this.container.appendChild(notification)
 
-    setTimeout(() => {
-      notification.style.animation = 'slideOutRight 0.3s ease-in'
-      setTimeout(() => {
-        if (notification.parentNode) {
-          this.container.removeChild(notification)
-        }
-      }, 300)
-    }, duration)
+    setTimeout(() => notification.remove(), duration)
   }
 }

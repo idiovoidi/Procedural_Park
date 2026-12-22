@@ -7,6 +7,7 @@ import {
   signedDistance,
 } from '@systems/layout/footprint'
 import type { WorldLayout } from '@systems/layout/WorldLayout'
+import { icon } from '../kit'
 
 /** Everything the map needs to know about the world, supplied by the game. */
 export interface WorldMapSource {
@@ -21,53 +22,63 @@ export interface WorldMapSource {
 }
 
 const BIOME_RGB: Record<string, [number, number, number]> = {
-  forest: [58, 110, 54],
-  meadow: [120, 160, 84],
-  rocky: [128, 126, 120],
-  wetland: [70, 120, 110],
-  crystal_cave: [130, 100, 170],
-  floating_islands: [140, 170, 200],
+  forest: [74, 107, 60],
+  meadow: [127, 157, 88],
+  rocky: [141, 136, 123],
+  wetland: [88, 134, 124],
+  crystal_cave: [145, 124, 173],
+  floating_islands: [159, 182, 196],
 }
-const DEFAULT_RGB: [number, number, number] = [100, 130, 90]
+const DEFAULT_RGB: [number, number, number] = [109, 134, 86]
+
+/**
+ * Ground colours for a `size` by `size` map (r, g, b in turn), each averaged with the cells within
+ * `reach`, so one kind of ground fades into the next instead of stopping at a stepped edge.
+ */
+export function blendGround(
+  colourAt: (i: number, j: number) => readonly [number, number, number],
+  size: number,
+  reach: number
+): Float32Array {
+  let from = new Float32Array(size * size * 3)
+  for (let j = 0; j < size; j++) {
+    for (let i = 0; i < size; i++) from.set(colourAt(i, j), (j * size + i) * 3)
+  }
+  // Along the rows, then down the columns.
+  for (const down of [false, true]) {
+    const to = new Float32Array(from.length)
+    for (let line = 0; line < size; line++) {
+      for (let k = 0; k < size; k++) {
+        const at = (down ? k * size + line : line * size + k) * 3
+        const first = Math.max(0, k - reach)
+        const last = Math.min(size - 1, k + reach)
+        for (let n = first; n <= last; n++) {
+          const near = (down ? n * size + line : line * size + n) * 3
+          for (let c = 0; c < 3; c++) to[at + c] += from[near + c] / (last - first + 1)
+        }
+      }
+    }
+    from = to
+  }
+  return from
+}
 
 const KIND_STYLE: Record<FootprintKind, { fill: string; stroke: string; label: boolean }> = {
   boundary: { fill: 'transparent', stroke: '#8b6b3e', label: false },
-  'build-zone': { fill: 'rgba(102, 204, 255, 0.12)', stroke: '#66ccff', label: true },
-  gate: { fill: '#d9b341', stroke: '#5a4510', label: true },
+  'build-zone': { fill: 'rgba(255, 200, 61, 0.16)', stroke: '#ffc83d', label: true },
+  gate: { fill: '#d4a93a', stroke: '#5a4510', label: true },
   plaza: { fill: 'rgba(225, 225, 225, 0.85)', stroke: '#777', label: true },
-  building: { fill: '#b9743a', stroke: '#4a2a10', label: true },
-  landmark: { fill: '#a06ad0', stroke: '#3d1e5c', label: true },
+  building: { fill: '#b0714a', stroke: '#4a2a10', label: true },
+  landmark: { fill: '#8b74b8', stroke: '#3d1e5c', label: true },
   station: { fill: '#efe3b0', stroke: '#3a3320', label: true },
   track: { fill: '#2b2b2f', stroke: '#2b2b2f', label: false },
 }
 
 const TERRAIN_RES = 256
+/** How far (cells) neighbouring kinds of ground run into each other on the map. */
+const GROUND_BLEND = 4
 const MIN_SCALE = 1.2
 const MAX_SCALE = 14
-
-const CSS = `
-#world-map { position: fixed; inset: 0; z-index: 10000; background: rgba(8, 12, 16, 0.97);
-  display: flex; flex-direction: column; font-family: inherit; color: #e8eef2; }
-#world-map.hidden { display: none; }
-#world-map .wm-bar { display: flex; align-items: center; gap: 16px; padding: 10px 18px;
-  background: rgba(20, 28, 36, 0.9); border-bottom: 1px solid rgba(255,255,255,0.12); }
-#world-map .wm-title { font-weight: 700; font-size: 16px; }
-#world-map .wm-hint { opacity: 0.65; font-size: 12px; flex: 1; }
-#world-map .wm-status { font-size: 12px; opacity: 0.85; min-width: 170px; text-align: right; }
-#world-map .wm-close { background: none; border: 1px solid rgba(255,255,255,0.3); color: inherit;
-  border-radius: 6px; padding: 4px 10px; cursor: pointer; font-size: 16px; }
-#world-map .wm-stage { position: relative; flex: 1; min-height: 0; }
-#world-map canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; }
-#world-map canvas.dragging { cursor: grabbing; }
-#world-map .wm-legend { position: absolute; left: 14px; bottom: 14px; display: flex; flex-direction: column;
-  gap: 4px; padding: 8px 10px; background: rgba(20,28,36,0.85); border-radius: 8px; font-size: 12px;
-  pointer-events: none; }
-#world-map .wm-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px;
-  vertical-align: -2px; border: 1px solid rgba(255,255,255,0.4); }
-#world-map .wm-warn { position: absolute; right: 14px; top: 14px; max-width: 260px; padding: 8px 10px;
-  background: rgba(150, 30, 30, 0.88); border-radius: 8px; font-size: 12px; pointer-events: none; }
-#world-map .wm-warn.hidden { display: none; }
-`
 
 /**
  * WorldMap
@@ -98,19 +109,15 @@ export class WorldMap {
   private onOpenChange: ((open: boolean) => void) | null = null
 
   constructor() {
-    const style = document.createElement('style')
-    style.textContent = CSS
-    document.head.appendChild(style)
-
     this.root = document.createElement('div')
     this.root.id = 'world-map'
     this.root.className = 'hidden'
     this.root.innerHTML = `
       <div class="wm-bar">
-        <span class="wm-title">🗺️ Park map</span>
-        <span class="wm-hint">Drag to pan · Scroll to zoom · Double-click to recentre · Tab or Esc to close</span>
+        <h2 class="wm-title">Park map</h2>
+        <span class="wm-hint">Drag to move, scroll to zoom, double-click to see it all</span>
         <span class="wm-status"></span>
-        <button class="wm-close" title="Close (Tab)">✕</button>
+        <button type="button" class="wm-close close-btn" title="Close (Tab)" aria-label="Close"></button>
       </div>
       <div class="wm-stage">
         <canvas></canvas>
@@ -123,9 +130,11 @@ export class WorldMap {
     this.ctx = this.canvas.getContext('2d')
     this.statusEl = this.root.querySelector('.wm-status') as HTMLSpanElement
     this.warnEl = this.root.querySelector('.wm-warn') as HTMLDivElement
+    this.root.querySelector('.wm-title')?.before(icon('map', 'board-icon'))
+    this.root.querySelector('.wm-close')?.append(icon('close'))
     this.buildLegend()
     this.bindEvents()
-    // The HUD's 🗺️ button is wired in UIManager, which builds this map on first open.
+    // The HUD's map button is wired in UIManager, which builds this map on first open.
   }
 
   public setSource(source: WorldMapSource): void {
@@ -177,13 +186,13 @@ export class WorldMap {
 
   private buildLegend(): void {
     const items: [string, string][] = [
-      ['#d9b341', 'Gate'],
+      ['#d4a93a', 'Gate'],
       ['#e1e1e1', 'Plaza'],
-      ['#b9743a', 'Buildings'],
-      ['#a06ad0', 'Landmarks'],
+      ['#b0714a', 'Buildings'],
+      ['#8b74b8', 'Landmarks'],
       ['#2b2b2f', 'Railway'],
       ['#efe3b0', 'Station'],
-      ['rgba(102,204,255,0.4)', 'Build zone'],
+      ['rgba(255, 200, 61, 0.55)', 'Where you can build'],
     ]
     const legend = this.root.querySelector('.wm-legend') as HTMLDivElement
     legend.innerHTML = items
@@ -276,7 +285,7 @@ export class WorldMap {
     this.warnEl.textContent =
       clashes.length === 0
         ? ''
-        : `⚠️ Overlap: ${clashes.map((c) => `${c.a.label} / ${c.b.label}`).join('; ')}`
+        : `Overlap: ${clashes.map((c) => `${c.a.label} / ${c.b.label}`).join('; ')}`
   }
 
   // ---- coordinates ----
@@ -312,7 +321,7 @@ export class WorldMap {
     const h = this.canvas.clientHeight
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    ctx.fillStyle = '#0b1218'
+    ctx.fillStyle = '#101d16'
     ctx.fillRect(0, 0, w, h)
 
     this.drawTerrain(ctx, source)
@@ -358,20 +367,27 @@ export class WorldMap {
     const img = lctx.createImageData(TERRAIN_RES, TERRAIN_RES)
     const half = source.mapSize / 2
     const step = source.mapSize / TERRAIN_RES
+    const ground = blendGround(
+      (i, j) =>
+        BIOME_RGB[source.biomeAt(-half + (i + 0.5) * step, -half + (j + 0.5) * step)] ??
+        DEFAULT_RGB,
+      TERRAIN_RES,
+      GROUND_BLEND
+    )
     for (let j = 0; j < TERRAIN_RES; j++) {
       for (let i = 0; i < TERRAIN_RES; i++) {
         const x = -half + (i + 0.5) * step
         const z = -half + (j + 0.5) * step
         const height = source.heightAt(x, z)
-        const [br, bg, bb] = BIOME_RGB[source.biomeAt(x, z)] ?? DEFAULT_RGB
-        let r = br
-        let g = bg
-        let b = bb
+        const at = (j * TERRAIN_RES + i) * 3
+        let r = ground[at]
+        let g = ground[at + 1]
+        let b = ground[at + 2]
         if (height < source.waterLevel) {
           const depth = Math.min(1, (source.waterLevel - height) / 3)
-          r = 60 - depth * 30
-          g = 120 - depth * 40
-          b = 190 - depth * 40
+          r = 92 - depth * 40
+          g = 146 - depth * 44
+          b = 158 - depth * 34
         } else {
           // Light from the north-west: slopes facing it brighten, others darken.
           const slopeX = source.heightAt(x + step, z) - source.heightAt(x - step, z)
@@ -398,7 +414,7 @@ export class WorldMap {
     const major = 50
     const topLeft = this.toWorld(0, 0)
     const bottomRight = this.toWorld(w, h)
-    ctx.font = '10px sans-serif'
+    ctx.font = '600 12px "National Park", sans-serif'
     ctx.textBaseline = 'top'
     const line = (step: number, alpha: number, labels: boolean) => {
       ctx.strokeStyle = `rgba(255,255,255,${alpha})`
@@ -488,21 +504,21 @@ export class WorldMap {
     if (this.scale < 2.2 && fp.kind === 'station') return
     const c = this.toScreen(fp.shape.x, fp.shape.z)
     ctx.save()
-    ctx.font = 'bold 11px sans-serif'
+    ctx.font = '700 13px "National Park", sans-serif'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     const text = fp.label
-    const width = ctx.measureText(text).width + 8
-    ctx.fillStyle = 'rgba(10, 14, 18, 0.72)'
-    ctx.fillRect(c.x - width / 2, c.z - 8, width, 16)
+    const width = ctx.measureText(text).width + 12
+    ctx.fillStyle = 'rgba(20, 36, 27, 0.88)'
+    ctx.fillRect(c.x - width / 2, c.z - 10, width, 19)
     ctx.fillStyle = '#fff'
     ctx.fillText(text, c.x, c.z)
     ctx.restore()
   }
 
   private drawCreatures(ctx: CanvasRenderingContext2D, source: WorldMapSource): void {
-    ctx.fillStyle = '#ffd24a'
-    ctx.strokeStyle = 'rgba(0,0,0,0.6)'
+    ctx.fillStyle = '#f3eedb'
+    ctx.strokeStyle = 'rgba(20, 36, 27, 0.9)'
     ctx.lineWidth = 1
     for (const c of source.getCreatures()) {
       const s = this.toScreen(c.x, c.z)
@@ -519,8 +535,8 @@ export class WorldMap {
     ctx.save()
     ctx.translate(s.x, s.z)
     ctx.rotate(p.heading)
-    ctx.fillStyle = '#66ccff'
-    ctx.strokeStyle = '#fff'
+    ctx.fillStyle = '#ffc83d'
+    ctx.strokeStyle = '#142419'
     ctx.lineWidth = 2
     ctx.beginPath()
     ctx.moveTo(11, 0)
@@ -535,12 +551,12 @@ export class WorldMap {
 
   private drawCompassAndScale(ctx: CanvasRenderingContext2D, w: number, h: number): void {
     ctx.save()
-    ctx.fillStyle = 'rgba(20,28,36,0.85)'
+    ctx.fillStyle = 'rgba(20, 36, 27, 0.88)'
     ctx.beginPath()
     ctx.arc(w - 40, 40, 22, 0, Math.PI * 2)
     ctx.fill()
     ctx.fillStyle = '#fff'
-    ctx.font = 'bold 14px sans-serif'
+    ctx.font = '700 15px "National Park", sans-serif'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.fillText('N', w - 40, 32)

@@ -48,9 +48,8 @@ test.describe('desktop', () => {
     expect(Math.hypot(b.x - a.x, b.z - a.z)).toBeGreaterThan(0.3)
 
     await page.evaluate(() => sys().input.setVirtualLookRate(1, 0))
-    await page.waitForTimeout(1500)
+    await expect.poll(async () => Math.abs((await where()).yaw - b.yaw), { timeout: 20_000 }).toBeGreaterThan(0.02)
     await page.evaluate(() => sys().input.setVirtualLookRate(0, 0))
-    expect(Math.abs((await where()).yaw - b.yaw)).toBeGreaterThan(0.02)
 
     await page.evaluate(() => sys().input.pressAction('market.toggle')) // a controller button
     await expect.poll(() => page.evaluate(() => sys().ui.getMarketPanel().isOpen())).toBe(true)
@@ -60,11 +59,11 @@ test.describe('desktop', () => {
   test('panels are dialogs, focus moves in and back, and Escape closes them', async ({ page }) => {
     test.setTimeout(180_000)
     await ready(page)
-    await page.click('#tool-belt [data-tool=market]')
+    await page.click('#park-nav [data-tool=market]')
     const market = page.locator('#market-panel')
     await expect(market).toHaveAttribute('role', 'dialog')
     await expect(market).toHaveAttribute('aria-label', 'Market')
-    await expect(page.locator('#tool-belt [data-tool=market]')).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('#park-nav [data-tool=market]')).toHaveAttribute('aria-pressed', 'true')
     expect(await page.evaluate(() => document.getElementById('market-panel')?.contains(document.activeElement))).toBe(true)
 
     await page.keyboard.press('Escape')
@@ -151,13 +150,41 @@ test.describe('touch', () => {
       for (let i = 1; i <= 20; i++) fire('pointermove', 400 + i * 8, 150)
       fire('pointerup', 560, 150)
     })
-    await page.waitForTimeout(800)
-    expect(Math.abs((await where()).yaw - b.yaw)).toBeGreaterThan(0.1)
+    await expect.poll(async () => Math.abs((await where()).yaw - b.yaw), { timeout: 20_000 }).toBeGreaterThan(0.1)
 
-    // The build button works without pointer lock.
+    // Building from above: a finger drawn across the plot fences a pen.
+    await page.evaluate(() => sys().currency.addMoney(500, 'test'))
     await page.click('#tool-belt [data-tool=build]')
+    const draw = await page.evaluate(() => {
+      const v = sys().build
+      const screen = (x: number, z: number) => {
+        const c = sys().camera.camera
+        const p = c.position.clone().set(x, sys().scene.terrainSystem.getFloorHeightAt(x, z), z).project(c)
+        return { x: ((p.x + 1) / 2) * innerWidth, y: ((1 - p.y) / 2) * innerHeight }
+      }
+      ;(window as unknown as { screen2: unknown }).screen2 = screen
+      return v.isAbove()
+    })
+    expect(draw).toBe(true)
+    await page.waitForTimeout(1500)
+    await page.evaluate(async () => {
+      const at = (window as unknown as { screen2: (x: number, z: number) => { x: number; y: number } }).screen2
+      const canvas = document.querySelector('#app canvas') as HTMLElement
+      const focus = sys().build.buildCamera.getFocus()
+      const fire = (type: string, p: { x: number; y: number }) =>
+        canvas.dispatchEvent(
+          new PointerEvent(type, { pointerId: 3, pointerType: 'touch', clientX: p.x, clientY: p.y, bubbles: true })
+        )
+      fire('pointerdown', at(focus.x - 3, focus.z - 3))
+      fire('pointermove', at(focus.x + 3, focus.z + 1))
+      fire('pointerup', at(focus.x + 3, focus.z + 1))
+    })
+    expect(await page.evaluate(() => sys().park.getPens().length)).toBe(1)
+
+    // On foot, the round button builds at the crosshair without the mouse being captured.
+    await page.locator('#build-hud button', { hasText: 'On foot' }).evaluate((b) => (b as HTMLElement).click())
     await page.click('#touch-controls [data-touch=place]')
-    await expect(page.locator('#build-hud .bh-status')).not.toContainText('capture the mouse')
+    await expect(page.locator('#build-hud .bh-status')).not.toContainText('Click the view')
     expect(errors.filter((e) => !/favicon|WebGL|GPU stall/i.test(e))).toEqual([])
   })
 })

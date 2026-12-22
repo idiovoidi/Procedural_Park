@@ -3,7 +3,7 @@ import type { CodexEntry } from '@systems/codex'
 import type { Genome } from '@systems/creatures/genome'
 import { getCreatureEconomyProfile, getRarityTier } from '@systems/economy'
 import { creatureValue } from '@systems/market'
-import { canAddOccupant } from '@systems/park'
+import { canAddOccupant, penLabel } from '@systems/park'
 import { readParkStats, tierProgress, unlocksAt } from '@systems/progression'
 import type { CodexRow, PenOption, RanchBookView, RosterRow } from '@ui/components/ranch-book'
 import type { GameSystems } from '../SystemsCoordinator'
@@ -14,10 +14,10 @@ const swatch = (g: Genome): string =>
   `hsl(${Math.round(g.palette.baseHue * 360)} ${Math.round(g.palette.saturation * 100)}% ${Math.round(g.palette.lightness * 100)}%)`
 
 const FOUND: Record<CodexEntry['foundBy'], string> = {
-  photographed: 'photographed',
-  captured: 'captured',
-  bred: 'bred',
-  shared: 'shared by a friend',
+  photographed: 'Photographed',
+  captured: 'Captured',
+  bred: 'Bred',
+  shared: 'Shared by a friend',
 }
 
 /**
@@ -99,7 +99,9 @@ export class RanchBookManager {
     }
     roster.assignToPen(creatureId, penId)
     ui.showToast(
-      penId ? `🏠 ${creature.name} moved to ${penId}` : `🏠 ${creature.name} has no pen now`
+      penId
+        ? `🏠 ${creature.name} moved to ${penLabel(penId)}`
+        : `🏠 ${creature.name} has no pen now`
     )
     this.refresh()
   }
@@ -134,13 +136,17 @@ export class RanchBookManager {
       const here = creature.penId === pen.id
       options.push({
         value: pen.id,
-        label: `${pen.id} (${residents.length + (here ? 1 : 0)} in it)${fits || here ? '' : ' — no fit'}`,
+        label: `${penLabel(pen.id)} (${residents.length + (here ? 1 : 0)} in it)${fits || here ? '' : ': does not suit'}`,
         enabled: fits || here,
       })
     }
     // A creature whose pen has since been opened keeps its assignment: show it.
     if (creature.penId && !park.getPen(creature.penId)) {
-      options.push({ value: creature.penId, label: `${creature.penId} (open)`, enabled: true })
+      options.push({
+        value: creature.penId,
+        label: `${penLabel(creature.penId)} (open)`,
+        enabled: true,
+      })
     }
     return options
   }
@@ -160,7 +166,7 @@ export class RanchBookManager {
         id: c.id,
         name: c.name,
         swatch: swatch(c.genome),
-        description: `${c.genome.archetype} · ${c.genome.size} · ${getRarityTier(c.genome.rarity).name} · ${c.ageStage}`,
+        description: `${c.genome.archetype}, ${c.genome.size}, ${getRarityTier(c.genome.rarity).name}, ${c.ageStage}`,
         penId: c.penId,
         fullness: c.fullness,
         happiness: c.happiness,
@@ -180,12 +186,12 @@ export class RanchBookManager {
           .slice(0, 3)
           .map((d) => `${d.foodId} ${Math.round(d.efficiency * 100)}%`)
         const h = profile.habitat
-        details.push(`Eats: ${diet.join(' · ')}`)
+        details.push(`Eats: ${diet.join(', ')}`)
         details.push(
-          `Needs: ${h.areaM2} m² · ${h.enclosure} enclosure${h.water !== 'none' ? ` · ${h.water} water` : ''} · prefers ${h.biomes.join(', ')}`
+          `Needs: ${h.areaM2} m², ${h.enclosure} enclosure${h.water !== 'none' ? `, ${h.water} water` : ''}, prefers ${h.biomes.map((b) => b.replaceAll('_', ' ')).join(' or ')}`
         )
         details.push(
-          `Makes ${profile.resource} (${profile.baseOutputPerCycle} per cycle) · ${profile.rarity.name} value ×${profile.rarity.multiplier} · ${e.best.genome.temperament}`
+          `Makes ${profile.resource} (${profile.baseOutputPerCycle} per cycle), ${profile.rarity.name} value ×${profile.rarity.multiplier}, ${e.best.genome.temperament}`
         )
       }
       const left = Math.max(0, NEEDED - e.photos)

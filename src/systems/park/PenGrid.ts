@@ -14,6 +14,7 @@ import { GAME_CONFIG } from '@core/constants'
 import type { BiomeType } from '@systems/terrain'
 import type {
   Cell,
+  CellState,
   Edge,
   Fence,
   FenceOptions,
@@ -106,6 +107,9 @@ export class PenGrid {
   private nextPenNumber = 1
   private listeners = new Set<PenListener>()
   private editListeners = new Set<() => void>()
+  /** Depth of nested `batch` calls, and whether anything changed inside them. */
+  private batching = 0
+  private batchDirty = false
 
   constructor(bounds: GridBounds = INITIAL_BOUNDS, defaultGround: BiomeType = 'meadow') {
     this.bounds = { ...bounds }
@@ -133,6 +137,23 @@ export class PenGrid {
       maxZ: this.bounds.maxZ + grow(by.maxZ),
     }
     this.refresh()
+  }
+
+  /**
+   * Make several edits as one: pens are re-detected and listeners told once, at the end. Without
+   * this, fencing a pen in one go would re-detect pens (and redraw the park) for every panel.
+   */
+  public batch<T>(edits: () => T): T {
+    this.batching++
+    try {
+      return edits()
+    } finally {
+      this.batching--
+      if (this.batching === 0 && this.batchDirty) {
+        this.batchDirty = false
+        this.refresh()
+      }
+    }
   }
 
   // ---- Fences -------------------------------------------------------------------------
@@ -234,6 +255,40 @@ export class PenGrid {
 
   public getProps(cell: Cell): readonly PropKind[] {
     return this.props.get(cellKey(cell)) ?? []
+  }
+
+  // ---- Undo support -----------------------------------------------------------------------
+
+  /** Everything on one cell, as plain data that `setCellState` can put back. */
+  public getCellState(cell: Cell): CellState {
+    return {
+      ground: this.getGround(cell),
+      water: this.getWater(cell),
+      roof: this.hasRoof(cell),
+      props: [...this.getProps(cell)],
+    }
+  }
+
+  /** Put a cell back to a state read earlier with `getCellState`. */
+  public setCellState(cell: Cell, state: CellState): void {
+    if (!this.inBounds(cell)) return
+    this.batch(() => {
+      this.setGround(cell, state.ground)
+      this.setWater(cell, state.water)
+      this.setRoof(cell, state.roof)
+      const key = cellKey(cell)
+      if (JSON.stringify(this.getProps(cell)) !== JSON.stringify(state.props)) {
+        if (state.props.length > 0) this.props.set(key, [...state.props])
+        else this.props.delete(key)
+        this.refresh()
+      }
+    })
+  }
+
+  /** Put an edge back to the fence it had (or none). */
+  public setFence(edge: Edge, fence: Readonly<Fence> | null): void {
+    if (fence) this.addFence(edge, { gate: fence.gate, tall: fence.tall })
+    else this.removeFence(edge)
   }
 
   // ---- Pens -----------------------------------------------------------------------------
@@ -473,6 +528,10 @@ export class PenGrid {
 
   /** Re-detect pens, keep ids stable, and tell listeners what changed. */
   private refresh(notify = true): void {
+    if (this.batching > 0) {
+      this.batchDirty = true
+      return
+    }
     const regions = this.findClosedRegions()
     const previous = this.pens
 

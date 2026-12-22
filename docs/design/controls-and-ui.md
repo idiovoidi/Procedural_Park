@@ -26,20 +26,56 @@ panel lists every key; this page groups them by what the player is doing.
 | `L` | drop bait |
 | `Y` | crate a trusting creature (25 coins) |
 | `Q` | collect output from the pen you are looking into (or all pens) |
-| `J` | build mode; `1` to `9`, `0` or the wheel pick a tool; click builds, right-click removes |
+| `J` | build mode (its own keys are below) |
+| `6` | stock: fill a pen's troughs from the bag |
 | `Z` | breeding den |
 | `U` | market |
-| `K` | Ranch Book: roster, codex and park tier |
+| `K` | Ranch book: your creatures, species met and the park's rank |
+| `1` `2` `3` `4` `5` | contracts, keepers, travel, friends, arena |
 | `T` | take a photo |
 | `G` | photo gallery |
 | `E` | export a creature card |
 
-## The tool belt
+## Building
 
-A row of slots at the bottom of the screen reaches the same actions by click, plus some with no
-key: **Feed, Bait, Crate, Shop, Stock** (fill a pen's troughs from the bag), **Collect, Photo,
-Build, Breed, Market, Book, Board** (contracts), **Maps** (expeditions), **Trade, Arena, Staff**
-(hire keepers).
+| Key or mouse | Does |
+|---|---|
+| Click | place a piece |
+| Drag | fence a whole pen or a run of fence; cover an area with water, ground, roof or plants |
+| Right-click | remove the piece under the pointer |
+| `1` to `7` | pick a piece on the open tab |
+| `Shift` + `1` to `6` | switch tab |
+| `X` or `Delete` | the Remove tool, and back again |
+| `Ctrl`+`Z`, `Ctrl`+`Y` | undo, redo |
+| `C` | view from above, or on foot |
+| `W` `A` `S` `D`, `Q` `E`, wheel | from above: move, turn, zoom (right-drag turns, middle-drag moves) |
+| `Esc` | call off a drag, or leave |
+
+## The screen
+
+Every control has one place.
+
+- **Top left, the park sign:** coins, the park's rank (click for what the next one needs) and the
+  time of day.
+- **Top middle, the park's menus:** Market, Food shop, Breeding, Ranch, Contracts, Keepers,
+  Travel, Friends, Arena.
+- **Top right, small tools:** map, photos, profile, online, saves, settings, help.
+- **Bottom, the tool belt:** what the player does with their hands. Food, Feed, Bait, Crate, Photo,
+  then Stock and Collect, then Build.
+- **Above the belt:** the wild creature ahead, how far it trusts you and which keys work on it
+  right now; or the next step while a park is just starting.
+- **Bottom left:** the pen you are looking into, with its stores and what is wrong in plain words.
+- **Bottom right:** the mini-map. Click it for the full map.
+- **Under the top bar:** one message at a time, long enough to read.
+
+## The look
+
+Painted park signs: dark pine boards, bone lettering, a routed line round the edge, and marker
+yellow for the one thing that is on or the one button to press. Colours, sizes and type live as
+variables at the top of `src/style.css`; the parts every screen is built from (dialog, buttons,
+rows, meters, key caps, icons) live in `src/ui/kit/` and `src/ui/styles/`. A new menu extends
+`Dialog` and needs almost no CSS of its own. Icons are Lucide's (ISC); the typeface is National
+Park (SIL Open Font License, `src/ui/fonts/`). Pictures of food and output stay as emoji.
 
 ## Everything else
 
@@ -61,17 +97,11 @@ Build, Breed, Market, Book, Board** (contracts), **Maps** (expeditions), **Trade
 - **Gamepad** (standard layout, `src/systems/input/gamepad.ts`): left stick moves, right stick
   looks, stick click sprints. A jump, X photo, Y build, LT feed, RT crate, LB bait, RB collect;
   D-pad up market, down breeding den, left Ranch Book, right camera mode; Start settings, Back
-  map.
+  map. In build mode: A place, B remove, X undo, Y leave, LB and RB change piece, D-pad right
+  switches view.
 - **Touch** (`TouchManager`, shown on touch-first devices or with `?touch=1`): a move stick, drag
-  to look, a sprint hold, and buttons for jump, crate, feed and photo. In build mode a tap builds
-  at the crosshair.
-
-## The HUD
-
-- A coin pill showing coins and the park tier.
-- A mini-map with the player's dot.
-- Short toasts for every reward, refusal and event ("Needs 3 fibre", "+15 coins").
-- The pen inspector shows the six quality parts in green, amber or red, with plain reasons.
+  to look, a sprint hold, and buttons for jump, crate, feed and photo. In build mode one
+  finger builds (tap or drag) and two move, zoom and turn the view from above.
 
 ## The ride
 
@@ -83,7 +113,5 @@ take photos, but earns nothing.
 
 - Gamepad and touch reach only the core actions. Food bag, store, contracts, maps, trade,
   arena and staff need the tool belt or a keyboard.
-- Contracts, maps, trade, the arena and staff have no key. Players who don't look at the tool
-  belt may never find the contract board, the main reason to breed.
 - There are many keys for a calm game. A radial menu or fewer, context-sensitive keys (one
   "use" key that feeds, collects or crates depending on what you face) would lighten it.

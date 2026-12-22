@@ -16,9 +16,9 @@ function makeManager() {
     true
   )
   const stub = {} as never
-  const stateManager = { updateCreaturesState: () => {} } as unknown as Deps[5]
-  const parkStructures = { getLabPosition: () => new THREE.Vector3(5, 0, 5) } as unknown as Deps[6]
-  const manager = new CreatureManager(scene, curve, stub, stub, stub, stateManager, parkStructures)
+  const stateManager = { updateCreaturesState: () => {} } as unknown as Deps[4]
+  const parkStructures = { getLabPosition: () => new THREE.Vector3(5, 0, 5) } as unknown as Deps[5]
+  const manager = new CreatureManager(scene, curve, stub, stub, stateManager, parkStructures)
   return { manager, scene }
 }
 

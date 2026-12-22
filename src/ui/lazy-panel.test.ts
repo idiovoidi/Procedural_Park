@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
-import { LazyBalancePanel, LazyPanel, LazyTabbedPanel, type PanelLike } from './lazy-panel'
+import {
+  LazyBalancePanel,
+  LazyDialog,
+  LazyPanel,
+  LazyTabbedPanel,
+  type PanelLike,
+} from './lazy-panel'
 
 type View = { n: number }
 type Callbacks = { onPick: () => void }
@@ -162,5 +168,50 @@ describe('LazyBalancePanel', () => {
     lazy.render({ n: 1 })
     await lazy.ensure()
     expect(panel.balance).toBeNull()
+  })
+})
+
+describe('LazyDialog', () => {
+  const make = () => {
+    const panel = new FakePanel()
+    return { panel, lazy: new LazyDialog(async () => panel) }
+  }
+
+  it('keeps the latest of each call until the dialog exists, then opens it', async () => {
+    const { panel, lazy } = make()
+    lazy.tell('balance', (d) => d.setBalance(1))
+    lazy.tell('balance', (d) => d.setBalance(2))
+    lazy.toggle()
+    expect(lazy.isOpen()).toBe(true)
+    await lazy.ensure()
+    expect(panel.balance).toBe(2)
+    expect(panel.isOpen()).toBe(true)
+    lazy.tell('balance', (d) => d.setBalance(3))
+    expect(panel.balance).toBe(3)
+  })
+
+  it('stays shut when a second press comes while it loads', async () => {
+    const { panel, lazy } = make()
+    lazy.toggle()
+    lazy.toggle()
+    await lazy.ensure()
+    expect(panel.isOpen()).toBe(false)
+  })
+
+  it('can try again after its code failed to load', async () => {
+    const panel = new FakePanel()
+    let tries = 0
+    const failed = vi.fn()
+    const lazy = new LazyDialog(async () => {
+      if (tries++ === 0) throw new Error('offline')
+      return panel
+    }, failed)
+    lazy.open()
+    expect(await lazy.ensure()).toBeNull()
+    expect(failed).toHaveBeenCalledOnce()
+    expect(lazy.isOpen()).toBe(false)
+    lazy.open()
+    await lazy.ensure()
+    expect(panel.isOpen()).toBe(true)
   })
 })

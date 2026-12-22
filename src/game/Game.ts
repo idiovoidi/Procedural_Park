@@ -18,6 +18,7 @@ import {
   DisplaySettingsManager,
   ExpeditionManager,
   FoodSystemManager,
+  HudManager,
   MapUIManager,
   MarketUIManager,
   PhotoManager,
@@ -45,6 +46,7 @@ export class Game {
   private social!: SocialManager
   private arenaUI!: ArenaUIManager
   private staffUI!: StaffUIManager
+  private hud!: HudManager
   private touch!: TouchManager
   private display!: DisplaySettingsManager
   private saveLoad!: SaveLoadManager
@@ -93,6 +95,7 @@ export class Game {
       this.arenaUI = new ArenaUIManager(this.systems, () => this.social)
       this.staffUI = new StaffUIManager(this.systems)
       this.toolBelt = new ToolBeltManager(this.systems, {
+        bag: () => this.food.toggleInventory(),
         feed: () => this.food.feedNearestCreature(),
         lure: () => this.systems.capture.placeLure(),
         crate: () => this.systems.capture.tryCapture(),
@@ -170,6 +173,8 @@ export class Game {
       // Bring back the ranch from the last session, if there was one
       this.saveLoad.restoreOnStartup()
       this.applyTimeOfDay(this.systems.simClock.getTick(), false)
+      this.hud = new HudManager(this.systems)
+      this.hud.initialize()
 
       // Hide loading screen and transition to playing state
       setTimeout(() => {
@@ -232,13 +237,7 @@ export class Game {
       this.systems.multiplayer.toggleUI()
     }
 
-    ui.onToggleBuild = () => {
-      this.systems.build.toggle()
-    }
-
-    ui.onToggleBreeding = () => {
-      this.breedingUI.toggle()
-    }
+    ui.onTogglePlayerStats = () => this.togglePlayerStats()
 
     ui.onToggleRanchBook = () => {
       this.ranchBook.toggle()
@@ -385,78 +384,10 @@ export class Game {
   private togglePlayerStats(): void {
     this.systems.ui.togglePlayerStats()
 
-    // Update stats when opening
     const progress = this.saveLoad.getPlayerProgress()
     this.systems.ui.updatePlayerStats(progress)
 
-    // Update inventory with sample items (photos as collectibles)
-    const inventoryItems: import('@ui/components').InventoryItem[] = [
-      {
-        id: 'camera',
-        name: 'Camera',
-        icon: '📷',
-        description: 'Your trusty camera for capturing wildlife',
-        quantity: 1,
-        rarity: 'legendary',
-      },
-      {
-        id: 'photos',
-        name: 'Photos',
-        icon: '🖼️',
-        description: 'Photos you have taken',
-        quantity: progress.photoCount,
-        rarity: 'common',
-      },
-    ]
-
-    // Add food items to inventory
-    const foodItems = this.systems.food.getInventory()
-    foodItems.forEach((food) => {
-      inventoryItems.push({
-        id: food.id,
-        name: food.name,
-        icon: food.icon,
-        description: food.description,
-        quantity: food.quantity,
-        rarity: food.rarity,
-      })
-    })
-
-    // Add rarity-based collectibles
-    if (progress.rarityTiers.legendary > 0) {
-      inventoryItems.push({
-        id: 'legendary_badge',
-        name: 'Legendary',
-        icon: '👑',
-        description: 'Photographed a legendary creature',
-        quantity: progress.rarityTiers.legendary,
-        rarity: 'legendary',
-      })
-    }
-
-    if (progress.rarityTiers.epic > 0) {
-      inventoryItems.push({
-        id: 'epic_badge',
-        name: 'Epic',
-        icon: '💎',
-        description: 'Photographed an epic creature',
-        quantity: progress.rarityTiers.epic,
-        rarity: 'epic',
-      })
-    }
-
-    if (progress.rarityTiers.rare > 0) {
-      inventoryItems.push({
-        id: 'rare_badge',
-        name: 'Rare',
-        icon: '💠',
-        description: 'Photographed a rare creature',
-        quantity: progress.rarityTiers.rare,
-        rarity: 'rare',
-      })
-    }
-
-    this.systems.ui.setInventory(inventoryItems)
+    this.systems.ui.setInventory(this.systems.food.getInventory().map((food) => ({ ...food })))
   }
 
   /**
@@ -498,7 +429,7 @@ export class Game {
     panel.id = 'state-debug-panel'
     panel.style.cssText = `
       position: fixed;
-      top: 10px;
+      top: 70px;
       left: 10px;
       background: rgba(0, 0, 0, 0.85);
       color: #4ade80;

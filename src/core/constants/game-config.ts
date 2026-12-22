@@ -160,7 +160,9 @@ export const GAME_CONFIG = {
   MINIMAP_BIOME_SAMPLE_RANGE: { min: -145, max: 145 },
 
   // UI
-  TOAST_DURATION_MS: 800,
+  /** How long a message stays: a base time plus reading time per character. */
+  TOAST_DURATION_MS: 1600,
+  TOAST_MS_PER_CHARACTER: 45,
 
   // Economy
   STARTING_CURRENCY: 100,
@@ -517,6 +519,37 @@ export const GAME_CONFIG = {
       MAX_REACH_M: 14,
       /** Aiming closer than this fraction of a cell to an edge selects that edge for removal. */
       EDGE_PICK_FRACTION: 0.3,
+      /** The view from above in build mode (BuildCamera). */
+      VIEW: {
+        START_DISTANCE_M: 24,
+        MIN_DISTANCE_M: 8,
+        MAX_DISTANCE_M: 70,
+        /** Camera tilt below the horizon, close in and zoomed right out. */
+        NEAR_TILT_DEG: 42,
+        FAR_TILT_DEG: 68,
+        FOV_DEG: 45,
+        /** The walking camera's field of view, which the swoop up starts from. */
+        WALK_FOV_DEG: 70,
+        /** How far past the build zone the camera may look. */
+        MARGIN_M: 6,
+        /** Opening the view from above, how far inside the zone it starts. */
+        START_INSET_M: 6,
+        /** How far short of its focus the camera aims, as a share of its distance (the bar is below). */
+        AIM_SHORT: 0.12,
+        SWOOP_S: 0.45,
+        EASE_PER_S: 12,
+        /** Keys and sticks: share of the viewing distance crossed per second, turns, zoom. */
+        MOVE_PER_S: 0.9,
+        TURN_RAD_PER_S: 1.8,
+        ZOOM_PER_S: 1.6,
+        /** Mouse: turning by dragging the right button, and one notch of the wheel. */
+        TURN_RAD_PER_PX: 0.006,
+        ZOOM_PER_WHEEL_PX: 0.0012,
+        /** A press that moves less than this is a click, not a drag. */
+        DRAG_SLOP_PX: 6,
+        /** Most pieces drawn see-through at once (a whole zone of ground is 48 x 48). */
+        MAX_PREVIEW_PIECES: 2400,
+      },
       /**
        * Buying land (GDD 5.1, decision Q3). Each purchase pushes one side of the build zone out
        * by `STRIP_CELLS`. The n-th strip (counting from 0) costs `COSTS.land` x `PRICE_GROWTH`^n,

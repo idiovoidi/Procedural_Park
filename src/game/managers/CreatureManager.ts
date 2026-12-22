@@ -13,14 +13,12 @@ import {
   type CreatureInstance,
   type Genome,
   generateGenome,
-  generateSpeciesName,
   hashSeed,
   spawnCreatureAt,
   spawnCreatureNearPath,
 } from '@systems/creatures'
 import type { IntegratedStateManager } from '@systems/state'
 import { WATER_LEVEL } from '@systems/terrain/terrain-height'
-import type { UIManager } from '@ui/managers'
 import * as THREE from 'three'
 
 export class CreatureManager {
@@ -31,7 +29,6 @@ export class CreatureManager {
   private curve: THREE.CatmullRomCurve3
   private audioManager: AudioManager
   private camera: CameraController
-  private uiManager: UIManager
   private stateManager: IntegratedStateManager
   private parkStructures: ParkStructures
   private groundHeightAt?: (x: number, z: number) => number
@@ -41,7 +38,6 @@ export class CreatureManager {
     curve: THREE.CatmullRomCurve3,
     audioManager: AudioManager,
     camera: CameraController,
-    uiManager: UIManager,
     stateManager: IntegratedStateManager,
     parkStructures: ParkStructures,
     groundHeightAt?: (x: number, z: number) => number
@@ -50,7 +46,6 @@ export class CreatureManager {
     this.curve = curve
     this.audioManager = audioManager
     this.camera = camera
-    this.uiManager = uiManager
     this.stateManager = stateManager
     this.parkStructures = parkStructures
     this.groundHeightAt = groundHeightAt
@@ -161,9 +156,6 @@ export class CreatureManager {
     if (this.experimentCreature) {
       this.experimentCreature.update(dtSeconds, now, this.camera.camera, [])
     }
-
-    // Find closest creature in view for info display
-    this.updateCreatureInfo()
   }
 
   /**
@@ -286,46 +278,6 @@ export class CreatureManager {
           this.audioManager.playSoundEffect('creature_splash', volume * 0.6, position)
         }
         break
-    }
-  }
-
-  /**
-   * Update creature info display
-   */
-  private updateCreatureInfo(): void {
-    let closestCreature: CreatureInstance | null = null
-    let closestDistance = Infinity
-
-    // Check regular creatures
-    for (const creature of this.creatures) {
-      const distance = this.camera.camera.position.distanceTo(creature.group.position)
-
-      if (distance < GAME_CONFIG.CREATURE_INFO_DISTANCE) {
-        if (distance < closestDistance) {
-          closestDistance = distance
-          closestCreature = creature
-        }
-      }
-    }
-
-    // Check experiment creature
-    if (this.experimentCreature) {
-      const distance = this.camera.camera.position.distanceTo(
-        this.experimentCreature.group.position
-      )
-      if (distance < GAME_CONFIG.CREATURE_INFO_DISTANCE && distance < closestDistance) {
-        closestCreature = this.experimentCreature
-      }
-    }
-
-    // Update UI
-    if (closestCreature) {
-      const distance = this.camera.camera.position.distanceTo(closestCreature.group.position)
-      const name = generateSpeciesName(closestCreature.genome)
-      const rarity = closestCreature.rarity || 1
-      this.uiManager.showCreatureInfo(name, distance, rarity)
-    } else {
-      this.uiManager.hideCreatureInfo()
     }
   }
 

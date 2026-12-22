@@ -4,7 +4,7 @@
  * friend's offers, and see what is still waiting. Pure view: it renders what it is given.
  */
 
-import type { UICallbacks } from '@core/types'
+import { button, Dialog, el, row } from '../kit'
 
 export interface TradeCreatureRow {
   id: string
@@ -57,30 +57,7 @@ export interface TradePanelCallbacks {
   onLeaveVisit: () => void
 }
 
-const STYLE = `
-  #trade-panel .tp-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.08); }
-  #trade-panel .tp-name { font-weight: bold; }
-  #trade-panel .tp-sub, #trade-panel .tp-none { color: #9aa3b8; font-size: 12px; }
-  #trade-panel .tp-actions { display: flex; gap: 6px; }
-  #trade-panel h3 { margin: 14px 0 4px; }
-`
-
-function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className?: string,
-  text?: string
-): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag)
-  if (className) node.className = className
-  if (text !== undefined) node.textContent = text
-  return node
-}
-
-export class TradePanel {
-  private container: HTMLDivElement
-  private body: HTMLDivElement
-  private open_ = false
-  private audio: UICallbacks = {}
+export class TradePanel extends Dialog {
   private callbacks: TradePanelCallbacks = {
     onOffer: () => {},
     onCancel: () => {},
@@ -97,111 +74,50 @@ export class TradePanel {
   private signature = ''
 
   constructor() {
-    this.container = el('div', 'modal-overlay')
-    this.container.id = 'trade-panel'
-    this.container.style.display = 'none'
-
-    const modal = el('div', 'market-modal')
-    const header = el('div', 'market-header')
-    header.append(el('h2', undefined, '🤝 Friends'))
-    const close = el('button', 'close-btn', '✕')
-    close.addEventListener('click', () => {
-      this.audio.onClick?.()
-      this.close()
-    })
-    header.append(close)
-
-    this.body = el('div', 'market-body')
-    modal.append(header, this.body)
-    this.container.append(modal)
-    this.container.addEventListener('click', (e) => {
-      if (e.target === this.container) this.close()
-    })
-
-    if (!document.getElementById('trade-panel-styles')) {
-      const style = document.createElement('style')
-      style.id = 'trade-panel-styles'
-      style.textContent = STYLE
-      document.head.appendChild(style)
-    }
-    document.body.appendChild(this.container)
-  }
-
-  public setAudioCallbacks(callbacks: UICallbacks): void {
-    this.audio = callbacks
+    super({ id: 'trade-panel', title: 'Friends', icon: 'trade' })
   }
 
   public setCallbacks(callbacks: TradePanelCallbacks): void {
     this.callbacks = callbacks
   }
 
-  public isOpen(): boolean {
-    return this.open_
-  }
-
-  public open(): void {
-    this.open_ = true
-    this.container.style.display = 'flex'
+  protected override onOpen(): void {
     if (this.lastView) this.render(this.lastView)
-  }
-
-  public close(): void {
-    this.open_ = false
-    this.container.style.display = 'none'
-  }
-
-  public toggle(): void {
-    if (this.open_) this.close()
-    else this.open()
   }
 
   public render(view: TradePanelView): void {
     this.lastView = view
-    if (!this.open_) return
+    if (!this.isOpen()) return
     const signature = JSON.stringify(view)
     if (signature === this.signature) return
     this.signature = signature
 
-    const button = (label: string, onClick: () => void, disabled = false) => {
-      const b = el('button', 'market-btn', label)
-      b.disabled = disabled
-      b.addEventListener('click', () => {
-        this.audio.onClick?.()
-        onClick()
-      })
-      return b
-    }
-    const row = (name: string, sub: string, ...actions: HTMLElement[]) => {
-      const r = el('div', 'tp-row')
-      const left = el('div')
-      left.append(el('div', 'tp-name', name), el('div', 'tp-sub', sub))
-      const right = el('div', 'tp-actions')
-      right.append(...actions)
-      r.append(left, right)
-      return r
-    }
+    const act = (label: string, onClick: () => void, disabled = false) =>
+      button(label, { disabled, onClick: this.act(onClick) })
+    const line = (name: string, detail: string, ...actions: HTMLElement[]) =>
+      row('tp-row', name, detail, ...actions)
 
     const nodes: HTMLElement[] = []
     if (!view.connected) {
       nodes.push(
         el(
           'p',
-          'tp-none',
-          'Not connected. Open Multiplayer (🌐) and connect to a friend first; trades go over the same direct link.'
+          'note',
+          'You are not connected to a friend. Go online first (M); trades use the same direct link.'
         )
       )
     }
 
     nodes.push(el('h3', undefined, 'Your friend’s park'))
     nodes.push(
-      row(
+      line(
         view.visit.visiting ? 'Visiting' : 'Walk through their pens',
         view.visit.visiting
           ? 'You are looking at a read-only copy of their park.'
-          : 'A read-only copy: you can look and photograph, but nothing you do reaches their ranch.',
+          : 'A read-only copy: you can look and photograph, but nothing you do reaches their park.',
         view.visit.visiting
-          ? button('Leave', () => this.callbacks.onLeaveVisit())
-          : button(
+          ? act('Leave', () => this.callbacks.onLeaveVisit())
+          : act(
               view.visit.waiting ? 'Asking…' : 'Visit',
               () => this.callbacks.onVisit(),
               !view.connected || view.visit.waiting
@@ -210,16 +126,16 @@ export class TradePanel {
     )
 
     nodes.push(el('h3', undefined, 'Offers from your friend'))
-    if (view.incoming.length === 0) nodes.push(el('p', 'tp-none', 'None right now.'))
+    if (view.incoming.length === 0) nodes.push(el('p', 'note', 'None right now.'))
     for (const o of view.incoming) {
       nodes.push(
         o.accepted
-          ? row(o.name, `${o.description} · waiting for your friend to hand it over`)
-          : row(
+          ? line(o.name, `${o.description}, waiting for your friend to hand it over`)
+          : line(
               o.name,
               o.description,
-              button('Accept', () => this.callbacks.onAccept(o.id)),
-              button('Decline', () => this.callbacks.onDecline(o.id))
+              act('Accept', () => this.callbacks.onAccept(o.id)),
+              act('Decline', () => this.callbacks.onDecline(o.id))
             )
       )
     }
@@ -229,7 +145,7 @@ export class TradePanel {
       nodes.push(
         el(
           'p',
-          'tp-none',
+          'note',
           'Each of you brings one parent; each of you gets a child of both. Propose with “Breed together” below.'
         )
       )
@@ -237,53 +153,49 @@ export class TradePanel {
     for (const p of view.joint.incoming) {
       const actions: HTMLElement[] = p.candidates
         .slice(0, 4)
-        .map((c) => button(`Use ${c.name}`, () => this.callbacks.onAcceptJoint(p.id, c.id)))
-      actions.push(button('Decline', () => this.callbacks.onDeclineJoint(p.id)))
+        .map((c) => act(`Use ${c.name}`, () => this.callbacks.onAcceptJoint(p.id, c.id)))
+      actions.push(act('Decline', () => this.callbacks.onDeclineJoint(p.id)))
       nodes.push(
-        row(
+        line(
           `${p.name} wants to breed together`,
           p.candidates.length > 0
             ? p.description
-            : `${p.description} · none of your adults in a den pen are free`,
+            : `${p.description}, none of your adults in a den pen are free`,
           ...actions
         )
       )
     }
     for (const o of view.joint.outgoing) {
       nodes.push(
-        row(
+        line(
           o.name,
           'waiting for your friend to pick a parent',
-          button('Cancel', () => this.callbacks.onCancelJoint(o.id))
+          act('Cancel', () => this.callbacks.onCancelJoint(o.id))
         )
       )
     }
 
     nodes.push(el('h3', undefined, 'Your offers'))
-    if (view.outgoing.length === 0) nodes.push(el('p', 'tp-none', 'None waiting.'))
+    if (view.outgoing.length === 0) nodes.push(el('p', 'note', 'None waiting.'))
     for (const o of view.outgoing) {
       nodes.push(
-        row(
+        line(
           o.name,
           'waiting for an answer',
-          button('Cancel', () => this.callbacks.onCancel(o.id))
+          act('Cancel', () => this.callbacks.onCancel(o.id))
         )
       )
     }
 
     nodes.push(el('h3', undefined, 'Offer one of yours'))
-    if (view.mine.length === 0) nodes.push(el('p', 'tp-none', 'You have no creatures yet.'))
+    if (view.mine.length === 0) nodes.push(el('p', 'note', 'You have no creatures yet.'))
     for (const c of view.mine) {
       nodes.push(
-        row(
+        line(
           c.name,
           c.blocked || c.description,
-          button(
-            'Offer',
-            () => this.callbacks.onOffer(c.id),
-            !view.connected || Boolean(c.blocked)
-          ),
-          button(
+          act('Offer', () => this.callbacks.onOffer(c.id), !view.connected || Boolean(c.blocked)),
+          act(
             'Breed together',
             () => this.callbacks.onProposeJoint(c.id),
             !view.connected || !c.canBreed

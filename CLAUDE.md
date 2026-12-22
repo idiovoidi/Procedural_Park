@@ -34,6 +34,9 @@ Direct pushes to `main` are refused, so every change goes in through a pull requ
   `serialize`/`restore` that tolerate bad data, a barrel `index.ts`, and vitest tests next to it.
 - Anything new that should survive a reload needs a section in `src/systems/savegame/ParkSave.ts`
   and a round-trip test in `ParkSave.test.ts`.
+- Every menu extends `Dialog` from `src/ui/kit` and uses its buttons, rows and icons; colours come
+  from the variables in `src/style.css`. Don't give a panel its own look.
 - Game keys: `J` build, `Z` breeding den, `U` market, `F` feed, `L` bait, `Y` crate, `Q` collect
-  bins, `T` photo, `B` food inventory, `K` Ranch Book, `Tab` park map. The full list is in
+  bins, `T` photo, `B` food inventory, `K` Ranch Book, `1` to `6` contracts, keepers, travel,
+  friends, arena, stock, `Tab` park map. Build mode has its own keys. The full list is in
   `src/systems/input/InputManager.ts` and the in-game `H` panel.

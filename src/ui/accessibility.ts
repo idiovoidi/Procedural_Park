@@ -33,8 +33,12 @@ export function installAccessibility(root: Document = document): () => void {
     wasOpen.set(overlay, open)
     if (open) {
       returnFocus.set(overlay, root.activeElement as HTMLElement | null)
-      const target = overlay.querySelector<HTMLElement>('button, select, input, [tabindex]')
-      target?.focus({ preventScroll: true })
+      // The window itself takes the focus, so no button looks chosen before the player picks one.
+      const target = overlay.firstElementChild
+      if (target instanceof HTMLElement) {
+        target.tabIndex = -1
+        target.focus({ preventScroll: true })
+      }
     } else {
       const back = returnFocus.get(overlay)
       if (back && root.contains(back)) back.focus({ preventScroll: true })

@@ -168,3 +168,85 @@ export class LazyBalancePanel<
     this.balance = null
   }
 }
+
+/** What LazyDialog needs of a dialog that has no view of its own to render. */
+export interface DialogLike {
+  setAudioCallbacks(callbacks: UICallbacks): void
+  isOpen(): boolean
+  open(): void
+  close(): void
+  toggle(): void
+}
+
+/**
+ * A dialog that is told things by plain method calls (saves, help, the food shop, the profile).
+ * `tell` passes a call on, or keeps the latest one under each name until the dialog exists.
+ */
+export class LazyDialog<D extends DialogLike> {
+  private dialog: D | null = null
+  private loading: Promise<D | null> | null = null
+  private wantOpen = false
+  private audio: UICallbacks | null = null
+  private readonly waiting = new Map<string, (dialog: D) => void>()
+  private readonly load: () => Promise<D>
+  private readonly onLoadError: (error: unknown) => void
+
+  constructor(load: () => Promise<D>, onLoadError: (error: unknown) => void = () => {}) {
+    this.load = load
+    this.onLoadError = onLoadError
+  }
+
+  public tell(name: string, call: (dialog: D) => void): void {
+    if (this.dialog) call(this.dialog)
+    else this.waiting.set(name, call)
+  }
+
+  /** Fetch and build the dialog (once). Resolves to null if its code could not be loaded. */
+  public ensure(): Promise<D | null> {
+    this.loading ??= this.load().then(
+      (dialog) => {
+        this.dialog = dialog
+        if (this.audio) dialog.setAudioCallbacks(this.audio)
+        for (const call of this.waiting.values()) call(dialog)
+        this.waiting.clear()
+        if (this.wantOpen) dialog.open()
+        return dialog
+      },
+      (error: unknown) => {
+        this.loading = null
+        this.wantOpen = false
+        this.onLoadError(error)
+        return null
+      }
+    )
+    return this.loading
+  }
+
+  public setAudioCallbacks(callbacks: UICallbacks): void {
+    this.audio = callbacks
+    this.dialog?.setAudioCallbacks(callbacks)
+  }
+
+  public isOpen(): boolean {
+    return this.dialog ? this.dialog.isOpen() : this.wantOpen
+  }
+
+  public open(): void {
+    if (this.dialog) {
+      this.dialog.open()
+      return
+    }
+    this.wantOpen = true
+    void this.ensure()
+  }
+
+  public close(): void {
+    if (this.dialog) this.dialog.close()
+    else this.wantOpen = false
+  }
+
+  public toggle(): void {
+    if (this.isOpen()) this.close()
+    else this.open()
+  }
+}

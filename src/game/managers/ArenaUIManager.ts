@@ -175,9 +175,9 @@ export class ArenaUIManager {
           return {
             id: c.id,
             name: c.name,
-            description: `${c.genome.archetype} · ${c.genome.size} · ${getRarityTier(c.genome.rarity).name}`,
+            description: `${c.genome.archetype}, ${c.genome.size}, ${getRarityTier(c.genome.rarity).name}`,
             selected: this.team.includes(c.id),
-            combat: `HP ${s.maxHp} · hits ${s.hits}${specials.length ? ` · ${specials.join(', ')}` : ''}`,
+            combat: `HP ${s.maxHp}, hits ${s.hits}${specials.length ? `, ${specials.join(', ')}` : ''}`,
             disabled: this.team.length >= A.TEAM_SIZE,
           }
         }),

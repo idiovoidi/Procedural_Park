@@ -1,78 +1,104 @@
+/**
+ * Messages: one line under the top bar, clear of the crosshair, for every reward, refusal and
+ * event. A message stays long enough to read, and a new one replaces it at once.
+ */
+
 import { GAME_CONFIG } from '@core/constants'
+import { el, type IconName, icon } from '../kit'
+
+type Tone = 'plain' | 'good' | 'warn'
+
+/** The mark a message starts with says what it is about; it is drawn as an icon. */
+const MARKS: ReadonlyArray<[string, IconName, Tone?]> = [
+  ['❌', 'warn', 'warn'],
+  ['⚠️', 'warn', 'warn'],
+  ['⏳', 'clock', 'warn'],
+  ['✅', 'check', 'good'],
+  ['🔨', 'build'],
+  ['🥣', 'stock'],
+  ['🧺', 'collect', 'good'],
+  ['🪤', 'bait'],
+  ['📦', 'crate'],
+  ['📖', 'book', 'good'],
+  ['📸', 'photo', 'good'],
+  ['📷', 'photo'],
+  ['🥚', 'breed', 'good'],
+  ['🐣', 'breed', 'good'],
+  ['💰', 'market', 'good'],
+  ['📜', 'board', 'good'],
+  ['🧑‍🌾', 'staff'],
+  ['🧭', 'maps'],
+  ['🤝', 'trade'],
+  ['⚔️', 'arena'],
+  ['🚉', 'train'],
+  ['🚂', 'train'],
+  ['🎢', 'train'],
+  ['🌙', 'moon'],
+  ['☀️', 'sun'],
+  ['💾', 'save', 'good'],
+  ['📂', 'load'],
+  ['🌐', 'online'],
+  ['🏞️', 'star', 'good'],
+  ['🏞', 'star', 'good'],
+  ['⚙️', 'settings'],
+]
+
+/** Marks with no icon of their own: the words say enough. Faces stay, they are the message. */
+const BARE_MARK = /^(?:🎨|🧬|🏡|🏠|🎁|🗑️|🔄|📥|📤|✏️|▶|⏺|⏹|⏸|👋|🎮)\s*/u
+
+/** Split a message into its icon, tone and words. */
+export function readMark(text: string): { icon: IconName | null; tone: Tone; words: string } {
+  for (const [mark, name, tone] of MARKS) {
+    if (text.startsWith(mark)) {
+      return { icon: name, tone: tone ?? 'plain', words: text.slice(mark.length).trimStart() }
+    }
+  }
+  return { icon: null, tone: 'plain', words: text.replace(BARE_MARK, '') }
+}
+
+/** How long a message needs to be read. */
+export function readingTime(text: string): number {
+  return GAME_CONFIG.TOAST_DURATION_MS + text.length * GAME_CONFIG.TOAST_MS_PER_CHARACTER
+}
 
 export class Toast {
   private toastEl: HTMLDivElement
-  private lastScoreEl: HTMLSpanElement
-  private filmCountEl: HTMLSpanElement
-  private totalScoreEl: HTMLSpanElement
-  private creatureInfoEl: HTMLDivElement
   private loadingEl: HTMLDivElement
   private sprintIndicator: HTMLDivElement
-
-  private photoCount = 0
-  private totalScore = 0
-  private showCreatureInfoEnabled = true
+  private timer: ReturnType<typeof setTimeout> | null = null
 
   constructor() {
     this.toastEl = document.getElementById('toast') as HTMLDivElement
-    this.lastScoreEl = document.getElementById('lastScore') as HTMLSpanElement
-    this.filmCountEl = document.getElementById('filmCount') as HTMLSpanElement
-    this.totalScoreEl = document.getElementById('totalScoreValue') as HTMLSpanElement
-    this.creatureInfoEl = document.getElementById('creature-info') as HTMLDivElement
     this.loadingEl = document.getElementById('loading') as HTMLDivElement
     this.sprintIndicator = document.getElementById('sprint-indicator') as HTMLDivElement
-
-    this.updateStats()
   }
 
   public show(text: string, duration?: number) {
-    this.toastEl.textContent = text
-    this.toastEl.classList.remove('hidden')
-    setTimeout(
+    const { icon: name, tone, words } = readMark(text)
+    this.toastEl.className = tone
+    this.toastEl.replaceChildren(...(name ? [icon(name)] : []), el('span', undefined, words))
+    // The timer of an earlier message must not cut this one short.
+    if (this.timer) clearTimeout(this.timer)
+    this.timer = setTimeout(
       () => this.toastEl.classList.add('hidden'),
-      duration || GAME_CONFIG.TOAST_DURATION_MS
+      Math.max(duration ?? 0, readingTime(words))
     )
   }
 
   public showScore(score: number) {
     if (score > 0) {
-      let message = `Nice! +${score}`
-      if (score > GAME_CONFIG.PHOTO_SCORE_EXCELLENT) message = `Excellent! +${score}`
-      else if (score > GAME_CONFIG.PHOTO_SCORE_GREAT) message = `Great shot! +${score}`
-      else if (score > GAME_CONFIG.PHOTO_SCORE_GOOD) message = `Good! +${score}`
+      let message = `📷 Nice! +${score}`
+      if (score > GAME_CONFIG.PHOTO_SCORE_EXCELLENT) message = `📷 Excellent! +${score}`
+      else if (score > GAME_CONFIG.PHOTO_SCORE_GREAT) message = `📷 Great shot! +${score}`
+      else if (score > GAME_CONFIG.PHOTO_SCORE_GOOD) message = `📷 Good! +${score}`
 
       this.show(message)
     } else {
-      this.show('Miss!')
+      this.show('📷 Nothing in the shot')
     }
   }
 
-  public showCreatureInfo(name: string, distance: number, rarity: number) {
-    if (!this.showCreatureInfoEnabled) return
-
-    const nameEl = this.creatureInfoEl.querySelector('.creature-name') as HTMLDivElement
-    const distanceEl = this.creatureInfoEl.querySelector('.creature-distance') as HTMLDivElement
-    const rarityEl = this.creatureInfoEl.querySelector('.creature-rarity') as HTMLDivElement
-
-    nameEl.textContent = name
-    distanceEl.textContent = `Distance: ${distance.toFixed(1)}m`
-    rarityEl.textContent = `Rarity: ${Math.round(rarity * 100)}%`
-
-    this.creatureInfoEl.classList.remove('hidden')
-  }
-
-  public hideCreatureInfo() {
-    this.creatureInfoEl.classList.add('hidden')
-  }
-
-  public setShowCreatureInfoEnabled(enabled: boolean) {
-    this.showCreatureInfoEnabled = enabled
-    if (!enabled) {
-      this.hideCreatureInfo()
-    }
-  }
-
-  public showLoading(text = 'Loading...') {
+  public showLoading(text = 'Loading') {
     const loadingText = this.loadingEl.querySelector('.loading-text') as HTMLDivElement
     loadingText.textContent = text
     this.loadingEl.classList.remove('hidden')
@@ -82,41 +108,11 @@ export class Toast {
     this.loadingEl.classList.add('hidden')
   }
 
-  public addPhoto(score: number) {
-    this.photoCount++
-    this.totalScore += score
-    this.updateStats()
-  }
-
-  public clearStats() {
-    this.photoCount = 0
-    this.totalScore = 0
-    this.updateStats()
-    this.lastScoreEl.textContent = '0'
-  }
-
-  private updateStats() {
-    this.filmCountEl.textContent = String(this.photoCount)
-    this.totalScoreEl.textContent = String(this.totalScore)
-  }
-
-  public getPhotoCount(): number {
-    return this.photoCount
-  }
-
-  public getTotalScore(): number {
-    return this.totalScore
-  }
-
   public showSprintIndicator() {
-    if (this.sprintIndicator) {
-      this.sprintIndicator.classList.remove('hidden')
-    }
+    this.sprintIndicator?.classList.remove('hidden')
   }
 
   public hideSprintIndicator() {
-    if (this.sprintIndicator) {
-      this.sprintIndicator.classList.add('hidden')
-    }
+    this.sprintIndicator?.classList.add('hidden')
   }
 }

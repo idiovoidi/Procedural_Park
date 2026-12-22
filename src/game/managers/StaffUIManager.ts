@@ -1,4 +1,5 @@
 import { GAME_CONFIG } from '@core/constants'
+import { penLabel } from '@systems/park'
 import type { StaffPanelView } from '@ui/components/staff-panel'
 import type { GameSystems } from '../SystemsCoordinator'
 
@@ -17,11 +18,11 @@ export class StaffUIManager {
     ui.getStaffPanel().setCallbacks({
       onHire: (penId) => {
         const r = staff.hire(penId)
-        ui.showToast(r.ok ? `🧑‍🌾 Keeper hired for ${penId}` : `⚠️ ${r.reason}`)
+        ui.showToast(r.ok ? `🧑‍🌾 Keeper hired for ${penLabel(penId)}` : `⚠️ ${r.reason}`)
       },
       onDismiss: (penId) => {
         staff.dismiss(penId)
-        ui.showToast(`🧑‍🌾 Keeper let go from ${penId}`)
+        ui.showToast(`🧑‍🌾 Keeper let go from ${penLabel(penId)}`)
       },
     })
     const refresh = () => this.refresh()

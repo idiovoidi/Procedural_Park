@@ -45,7 +45,7 @@ test('unlock a map, capture a founder, bring it home', async ({ page }) => {
   expect(home.pens).toBe(1)
 
   // Unlock Greenwood and travel there with real clicks.
-  await page.click('#tool-belt [data-tool=maps]')
+  await page.click('#park-nav [data-tool=maps]')
   await page.click('#map-panel [data-map=greenwood] button:has-text("Unlock")')
   await page.click('#map-panel [data-map=greenwood] button:has-text("Travel")')
   await expect
@@ -90,7 +90,7 @@ test('unlock a map, capture a founder, bring it home', async ({ page }) => {
   expect(afterCrate.trip).toBe(1)
 
   // Home again: the founder is delivered to the pen and the ranch is as we left it.
-  await page.click('#tool-belt [data-tool=maps]')
+  await page.click('#park-nav [data-tool=maps]')
   await page.click('#map-panel [data-map=hub] button:has-text("Return home")')
   await expect
     .poll(() => page.evaluate(() => sys().maps.getCurrentId()), { timeout: 30_000 })

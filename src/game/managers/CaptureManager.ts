@@ -6,7 +6,7 @@ import type { CreatureInstance } from '@systems/creatures'
 import type { CurrencyManager } from '@systems/currency'
 import type { FoodManager } from '@systems/food'
 import type { MapManager } from '@systems/maps'
-import type { PenGrid } from '@systems/park'
+import { type PenGrid, penLabel } from '@systems/park'
 import type { Roster } from '@systems/roster'
 import type { UIManager } from '@ui/managers'
 import * as THREE from 'three'
@@ -165,7 +165,7 @@ export class CaptureManager {
     const penId = findPenFor(park, roster, owned.genome)
     if (penId) {
       roster.assignToPen(owned.id, penId)
-      ui.showToast(`📦 ${owned.name} is settling into ${penId}`)
+      ui.showToast(`📦 ${owned.name} is settling into ${penLabel(penId)}`)
     } else {
       ui.showToast(`📦 Crated ${owned.name}. No pen has room yet: build one (J)`)
     }

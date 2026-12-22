@@ -5,9 +5,11 @@
 
 export { cellKey, cellToWorld, edgeBetween, edgeKey, PenGrid, worldToCell } from './PenGrid'
 export { clampToPen, pointInPen } from './pen-bounds'
+export { penLabel } from './pen-label'
 export { canAddOccupant, findConflicts, freeAreaM2, scorePen, statusFor } from './pen-quality'
 export type {
   Cell,
+  CellState,
   Edge,
   EdgeAxis,
   EnclosureLevel,

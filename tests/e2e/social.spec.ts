@@ -48,13 +48,13 @@ test('friends share a codex, trade, breed together, visit and duel', async ({ br
   expect(name).toBe('Pebble')
 
   // The host offers Pebble from the Trade panel.
-  await click(host, '#tool-belt [data-tool=trade]')
+  await click(host, '#park-nav [data-tool=trade]')
   await expect(host.locator('#trade-panel')).toBeVisible()
   await host.locator('#trade-panel .tp-row', { hasText: 'Pebble' }).locator('button:has-text("Offer")').evaluate((b) => (b as HTMLElement).click())
 
   // The guest sees it and accepts.
   await expect(guest.locator('#toast')).toContainText('Pebble', { timeout: 30_000 })
-  await click(guest, '#tool-belt [data-tool=trade]')
+  await click(guest, '#park-nav [data-tool=trade]')
   await guest.locator('#trade-panel .tp-row', { hasText: 'Pebble' }).locator('button:has-text("Accept")').evaluate((b) => (b as HTMLElement).click())
 
   await expect
@@ -107,7 +107,7 @@ test('friends share a codex, trade, breed together, visit and duel', async ({ br
   await host.locator('#trade-panel .tp-row', { hasText: 'Host Parent' }).locator('button:has-text("Breed together")').evaluate((b) => (b as HTMLElement).click())
   await expect(guest.locator('#toast')).toContainText('joint breeding', { timeout: 30_000 })
   if (!(await guest.locator('#trade-panel').isVisible())) {
-    await click(guest, '#tool-belt [data-tool=trade]')
+    await click(guest, '#park-nav [data-tool=trade]')
   }
   await guest.locator('#trade-panel .tp-row', { hasText: 'wants to breed together' }).locator('button:has-text("Use")').first().evaluate((b) => (b as HTMLElement).click())
 
@@ -134,7 +134,7 @@ test('friends share a codex, trade, breed together, visit and duel', async ({ br
   // Visit: the guest walks through a copy of the host's park (a den pen with creatures).
   // The Trade slot toggles: only open the panel if the earlier trade step left it closed.
   if (!(await guest.locator('#trade-panel').isVisible())) {
-    await click(guest, '#tool-belt [data-tool=trade]')
+    await click(guest, '#park-nav [data-tool=trade]')
   }
   await guest.locator('#trade-panel .tp-row', { hasText: 'Walk through' }).locator('button:has-text("Visit")').evaluate((b) => (b as HTMLElement).click())
 
@@ -174,7 +174,7 @@ test('friends share a codex, trade, breed together, visit and duel', async ({ br
 
   // Arena: leave the visit, then duel. Both see the same fight from their own side.
   const pickFirstFighter = async (page: typeof host) => {
-    if (!(await page.locator('#arena-panel').isVisible())) await click(page, '#tool-belt [data-tool=arena]')
+    if (!(await page.locator('#arena-panel').isVisible())) await click(page, '#park-nav [data-tool=arena]')
     await page.locator('#arena-panel .ap-row', { hasText: 'HP' }).first().locator('button:has-text("Pick")').evaluate((b) => (b as HTMLElement).click())
   }
   await click(guest, '#trade-panel .close-btn')

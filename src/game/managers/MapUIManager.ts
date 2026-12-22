@@ -69,7 +69,7 @@ export class MapUIManager {
             id: m.id,
             name: m.name,
             description: m.description,
-            note: `Mostly ${top} founders · ${m.wildCount} wild · rarity +${Math.round(m.rarityBonus * 100)}%`,
+            note: `Mostly ${top} founders, ${m.wildCount} wild, rarity +${Math.round(m.rarityBonus * 100)}%`,
             state: (maps.getCurrentId() === m.id
               ? 'here'
               : maps.isUnlocked(m.id)

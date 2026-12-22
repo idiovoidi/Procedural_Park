@@ -6,10 +6,11 @@
  */
 
 import { lookDelta, type Point, VirtualStick } from '@systems/input/joystick'
+import { type IconName, icon } from '../kit'
 
 export interface TouchButton {
   id: string
-  label: string
+  icon: IconName
   title: string
   /** Held buttons (sprint) report down and up; the rest report a press. */
   hold?: boolean
@@ -24,27 +25,13 @@ export interface TouchCallbacks {
   onHold: (id: string, down: boolean) => void
 }
 
-const STYLE = `
-  #touch-controls { position: fixed; inset: 0; z-index: 700; display: none; pointer-events: none; touch-action: none; user-select: none; -webkit-user-select: none; }
-  #touch-controls.on { display: block; }
-  #touch-controls .tc-zone { position: absolute; top: 0; bottom: 0; pointer-events: auto; touch-action: none; }
-  #touch-controls .tc-move { left: 0; width: 45%; }
-  #touch-controls .tc-look { right: 0; width: 55%; }
-  #touch-controls .tc-ring, #touch-controls .tc-knob { position: absolute; border-radius: 50%; pointer-events: none; display: none; }
-  #touch-controls .tc-ring { width: 120px; height: 120px; margin: -60px 0 0 -60px; border: 2px solid rgba(255,255,255,0.4); background: rgba(255,255,255,0.08); }
-  #touch-controls .tc-knob { width: 52px; height: 52px; margin: -26px 0 0 -26px; background: rgba(255,255,255,0.35); border: 2px solid rgba(255,255,255,0.7); }
-  #touch-controls .tc-buttons { position: absolute; right: 12px; top: 84px; display: grid; grid-template-columns: repeat(3, 50px); gap: 8px; pointer-events: auto; }
-  #touch-controls .tc-btn { width: 50px; height: 50px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.5); background: rgba(15,18,28,0.7); color: #fff; font-size: 22px; touch-action: none; }
-  #touch-controls .tc-btn:active, #touch-controls .tc-btn.down { background: rgba(255,215,0,0.45); }
-`
-
 const BUTTONS: TouchButton[] = [
-  { id: 'jump', label: '⤒', title: 'Jump' },
-  { id: 'sprint', label: '»', title: 'Sprint (hold)', hold: true },
-  { id: 'crate', label: '📦', title: 'Crate the creature in front of you' },
-  { id: 'feed', label: '🍖', title: 'Feed the creature in front of you' },
-  { id: 'photo', label: '📷', title: 'Take a photo' },
-  { id: 'place', label: '🔨', title: 'Build or remove at the crosshair (build mode)' },
+  { id: 'jump', icon: 'jump', title: 'Jump' },
+  { id: 'sprint', icon: 'sprint', title: 'Sprint (hold)', hold: true },
+  { id: 'crate', icon: 'crate', title: 'Crate the creature in front of you' },
+  { id: 'feed', icon: 'feed', title: 'Feed the creature in front of you' },
+  { id: 'photo', icon: 'photo', title: 'Take a photo' },
+  { id: 'place', icon: 'build', title: 'Build or remove at the crosshair (build mode)' },
 ]
 
 /** Keep receiving a finger's events after it leaves the element; harmless if the id is unknown. */
@@ -102,13 +89,6 @@ export class TouchControls {
 
     this.root.append(move, look, this.ring, this.knob, buttons)
     document.body.appendChild(this.root)
-
-    if (!document.getElementById('touch-controls-styles')) {
-      const style = document.createElement('style')
-      style.id = 'touch-controls-styles'
-      style.textContent = STYLE
-      document.head.appendChild(style)
-    }
   }
 
   public setCallbacks(callbacks: TouchCallbacks): void {
@@ -129,7 +109,7 @@ export class TouchControls {
     const el = document.createElement('button')
     el.className = 'tc-btn'
     el.type = 'button'
-    el.textContent = b.label
+    el.append(icon(b.icon))
     el.title = b.title
     el.setAttribute('aria-label', b.title)
     el.dataset.touch = b.id

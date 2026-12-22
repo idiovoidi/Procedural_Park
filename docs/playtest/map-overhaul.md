@@ -7,7 +7,8 @@ Best on your own PC or phone: frame rate on a real graphics card hasn't been mea
 - Start the game. The picture is clear; `V` turns the retro filter on and off.
 - Walk from the main gate to the plaza, the Ranger Station and the food store, then ride the train
   a whole loop. Nothing floats, and no plant grows through rails, a floor or a pen.
-- Press `N` for night: lamps come on, windows glow, and it is dark but you can find your way.
+- Stay until 20:00 on the park clock (`N` tells the time; a park day lasts 24 minutes): lamps come on,
+  windows glow, and it is dark but you can find your way.
 - Travel to Greenwood, Saltmarsh and Glimmer Caves. Each has its own light and plants, and you
   arrive on dry land.
 

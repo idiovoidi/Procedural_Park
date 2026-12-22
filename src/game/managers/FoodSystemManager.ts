@@ -39,7 +39,7 @@ export class FoodSystemManager {
     // Setup currency balance change callback
     currency.onBalanceChange((balance) => {
       ui.updateCurrency(balance)
-      ui.getFoodStore().updateBalance(balance)
+      ui.getFoodStore().tell('balance', (shop) => shop.updateBalance(balance))
     })
 
     // Setup store
@@ -54,12 +54,14 @@ export class FoodSystemManager {
 
     // Load store items
     import('@systems/food/store-data').then(({ STORE_ITEMS }) => {
-      ui.getFoodStore().loadItems(STORE_ITEMS)
-      ui.getFoodStore().updateBalance(currency.getBalance())
+      ui.getFoodStore().tell('items', (shop) => {
+        shop.loadItems(STORE_ITEMS)
+        shop.updateBalance(currency.getBalance())
+      })
     })
 
     // Setup purchase callback
-    ui.getFoodStore().setOnPurchase((itemId, price) => {
+    const buy = (itemId: string, price: number): boolean => {
       const result = currency.purchase(price, itemId)
 
       if (result.success) {
@@ -71,7 +73,8 @@ export class FoodSystemManager {
         ui.showToast(result.message)
         return false
       }
-    })
+    }
+    ui.getFoodStore().tell('purchase', (shop) => shop.setOnPurchase(buy))
   }
 
   /**

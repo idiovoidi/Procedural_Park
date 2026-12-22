@@ -72,6 +72,8 @@ test('slice: build, house, earn, breed, read, reload', async ({ page }) => {
     { CELL }
   )
   expect(penId).toBeTruthy()
+  await page.click('#build-hud .bh-done')
+  await expect(page.locator('#build-hud')).toBeHidden()
 
   // --- House two adults of one species and feed the trough --------------------------------------
   // The pen's food comes from the source in Node, so the test works against the built site too.
@@ -104,7 +106,7 @@ test('slice: build, house, earn, breed, read, reload', async ({ page }) => {
 
   // --- Sell everything through the real Market panel --------------------------------------------
   const before = await page.evaluate(() => sys().currency.getBalance())
-  await page.click('#tool-belt [data-tool=market]')
+  await page.click('#park-nav [data-tool=market]')
   await expect(page.locator('#market-panel')).toBeVisible()
   await page.locator('#market-panel button', { hasText: 'Sell all' }).first().click()
   await expect
@@ -130,7 +132,7 @@ test('slice: build, house, earn, breed, read, reload', async ({ page }) => {
   expect(hatched).toEqual({ count: 3, gen: 1 })
 
   // --- The Ranch Book lists the family ----------------------------------------------------------
-  await page.click('#tool-belt [data-tool=book]')
+  await page.click('#park-nav [data-tool=book]')
   await expect(page.locator('#ranch-book')).toBeVisible()
   await expect(page.locator('#ranch-book')).toContainText('Alder')
   await expect(page.locator('#ranch-book')).toContainText('generation 1')
@@ -142,7 +144,7 @@ test('slice: build, house, earn, breed, read, reload', async ({ page }) => {
     if (s.camera.getMode() === 'ride') s.camera.toggleMode()
     s.camera.freeRoamPosition.set(3, 1.6, 3)
   })
-  await expect(page.locator('#pen-inspector')).toContainText(penId, { timeout: 10_000 })
+  await expect(page.locator('#pen-inspector')).toContainText(penId.replace('pen-', 'Pen '), { timeout: 10_000 })
 
   // --- Everything survives a reload -------------------------------------------------------------
   const saved = await page.evaluate(() => {

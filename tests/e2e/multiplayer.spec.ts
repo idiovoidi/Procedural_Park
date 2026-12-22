@@ -81,7 +81,7 @@ test.describe('multiplayer', () => {
     await click(guest, '[data-action="show-guest"]')
     await guest.locator('#offer-input').fill('this is not json')
     await click(guest, '[data-action="join-session"]')
-    await expect(guest.locator('.mp-notification')).toContainText('Invalid offer code format')
+    await expect(guest.locator('.mp-notification')).toContainText('That code is not complete')
     await expect(guest.locator('.mp-status-indicator')).toHaveClass(/disconnected/)
   })
 

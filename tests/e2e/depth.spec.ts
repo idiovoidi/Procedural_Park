@@ -63,7 +63,7 @@ test('inbreeding is flagged, and a keeper looks after a pen', async ({ page }) =
   expect(setup.inbred).toBe(0) // an outcross to begin with
 
   // Pick Elder and Kid in the breeding panel: the warning appears.
-  await page.click('#tool-belt [data-tool=breed]')
+  await page.click('#park-nav [data-tool=breed]')
   await expect(page.locator('#breeding-panel')).toBeVisible()
   const selects = page.locator('#breeding-panel select')
   await selects.nth(1).selectOption(setup.parent)
@@ -72,11 +72,12 @@ test('inbreeding is flagged, and a keeper looks after a pen', async ({ page }) =
   await expect(page.locator('#breeding-panel .breed-odds')).toContainText('parent and child')
   await page.click('#breeding-panel .close-btn')
 
+  const penName = setup.pen.replace('pen-', 'Pen ')
   // Hire a keeper with real clicks; with no food and nobody feeding, the pen stays fed.
-  await page.click('#tool-belt [data-tool=staff]')
+  await page.click('#park-nav [data-tool=staff]')
   await expect(page.locator('#staff-panel')).toBeVisible()
-  await page.locator('#staff-panel .sp-row', { hasText: setup.pen }).locator('button:has-text("Hire")').click()
-  await expect(page.locator('#staff-panel .sp-row', { hasText: setup.pen })).toContainText('Dismiss', { timeout: 15_000 })
+  await page.locator('#staff-panel .sp-row', { hasText: penName }).locator('button:has-text("Hire")').click()
+  await expect(page.locator('#staff-panel .sp-row', { hasText: penName })).toContainText('Dismiss', { timeout: 15_000 })
 
   const after = await page.evaluate(() => {
     const s = sys()
