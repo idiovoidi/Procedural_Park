@@ -1,9 +1,6 @@
 import * as THREE from 'three'
-import { beforeAll, describe, expect, it } from 'vitest'
-import { stubCanvasDocument } from '../../test-utils/stub-canvas'
+import { describe, expect, it } from 'vitest'
 import { CreatureManager } from './CreatureManager'
-
-beforeAll(stubCanvasDocument)
 
 type Deps = ConstructorParameters<typeof CreatureManager>
 

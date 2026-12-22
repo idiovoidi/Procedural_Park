@@ -1,30 +1,24 @@
 import { GAME_CONFIG } from '@core/constants'
 import { disposeThreeObject } from '@core/utils/disposal'
-import { spawnCreatureAt } from '@systems/creatures/builder'
+import { creatureModelsReady, spawnCreatureAt } from '@systems/creatures/builder'
 import { deriveAnatomy } from '@systems/creatures/genome/derive'
 import { generateGenome } from '@systems/creatures/genome/genome'
 import { createSeededRandom } from '@systems/creatures/genome/random'
 import * as THREE from 'three'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { stubCanvasDocument } from '../../../test-utils/stub-canvas'
-import { getHeadRadii } from './head'
-import { makePalette } from './palette'
+import { isShellFurEnabled, setShellFurEnabled } from './fur-setting'
+import { buildCreatureModel } from './model'
 import {
   createShellFur,
-  furCutFor,
-  furRadius,
   injectShellFur,
-  isShellFurEnabled,
-  setShellFurEnabled,
   shellLayers,
   shellsForDistance,
   wantsShellFur,
 } from './shell-fur'
-import { buildTorso } from './torso'
 
 const FUR = GAME_CONFIG.SHELL_FUR
 
-beforeAll(stubCanvasDocument)
+beforeAll(() => creatureModelsReady)
 afterEach(() => setShellFurEnabled(false))
 
 /** Wild genomes whose creature grows shell fur. */
@@ -47,13 +41,10 @@ describe('shell fur', () => {
     expect(isShellFurEnabled()).toBe(true)
   })
 
-  it('grows only on furry, opaque, soft bodies', () => {
-    const furry = { furTufts: true, archetype: 'terrestrial', torsoShape: 'sculpted' } as const
+  it('grows only on furry, opaque bodies', () => {
+    const furry = { furTufts: true, archetype: 'terrestrial' } as const
     expect(wantsShellFur(furry)).toBe(true)
-    expect(wantsShellFur({ ...furry, torsoShape: 'capsule' })).toBe(true)
     expect(wantsShellFur({ ...furry, furTufts: false })).toBe(false)
-    expect(wantsShellFur({ ...furry, torsoShape: 'box' })).toBe(false)
-    expect(wantsShellFur({ ...furry, torsoShape: 'cloud' })).toBe(false)
     expect(wantsShellFur({ ...furry, archetype: 'ethereal' })).toBe(false)
     expect(wantsShellFur({ ...furry, archetype: 'crystalline' })).toBe(false)
   })
@@ -92,9 +83,8 @@ describe('shell fur', () => {
     }
     injectShellFur(shader)
     expect(shader.vertexShader).toContain('attribute float shellLayer')
-    expect(shader.vertexShader).toContain('transformed += furDir')
-    expect(shader.vertexShader).toContain('uniform vec3 furScale')
-    expect(shader.fragmentShader).toContain('if (vFurCut > 0.5) discard')
+    expect(shader.vertexShader).toContain('shellLayer * furLength * furShare')
+    expect(shader.fragmentShader).toContain('if (vFurShare < 0.05) discard')
     expect(shader.fragmentShader).toContain('discard')
     // The push comes after `transformed` exists, the cut before any colour work.
     expect(shader.vertexShader.indexOf('#include <begin_vertex>')).toBeLessThan(
@@ -105,11 +95,11 @@ describe('shell fur', () => {
 
   it('builds nothing while off, then one instanced mesh on the body when turned on', () => {
     const [seed] = furrySeeds(1)
-    const creature = spawnCreatureAt(new THREE.Scene(), new THREE.Vector3(), generateGenome(seed))
-    const torso = creature.group.children[0]
-    const fur = createShellFur(torso)
-    expect(fur).not.toBeNull()
-    if (!fur) return
+    const genome = generateGenome(seed)
+    const model = buildCreatureModel(genome, deriveAnatomy(genome), (family) =>
+      createSeededRandom(genome.partSeeds[family])
+    )
+    const fur = createShellFur(model)
 
     fur.update(1)
     expect(fur.mesh).toBeNull()
@@ -120,13 +110,16 @@ describe('shell fur', () => {
     expect(mesh).not.toBeNull()
     if (!mesh) return
     const geometry = mesh.geometry as THREE.InstancedBufferGeometry
-    const body = mesh.parent as THREE.Mesh
-    expect(body.isMesh).toBe(true)
+    const body = model.mesh
+    expect(mesh.parent).toBe(body)
     expect(geometry.isInstancedBufferGeometry).toBe(true)
     expect(geometry.instanceCount).toBe(FUR.SHELLS)
     // The shells reuse the body's vertices rather than copying them.
     expect(geometry.getAttribute('position')).toBe(body.geometry.getAttribute('position'))
     expect(mesh.castShadow).toBe(false)
+    // They move with the same bones, and only the skin grows fur, not eyes, claws or horns.
+    expect(mesh.skeleton).toBe(body.skeleton)
+    expect(geometry.index?.count).toBe(model.skinTriangles * 3)
 
     fur.update(FUR.NEAR_M + 1)
     expect(geometry.instanceCount).toBe(FUR.FAR_SHELLS)
@@ -164,80 +157,21 @@ describe('shell fur', () => {
     }
   })
 
-  it('grows no fur from skin inside the skull, so none pokes out through the head', () => {
-    setShellFurEnabled(true)
-    const camera = new THREE.PerspectiveCamera()
-    let checked = 0
-    for (let seed = 0; checked < 6 && seed < 5000; seed++) {
+  it('is long on the body, short on the face and gone at the feet', () => {
+    for (const seed of furrySeeds(4)) {
       const genome = generateGenome(seed)
-      const anatomy = deriveAnatomy(genome)
-      if (!wantsShellFur(anatomy) || !anatomy.hasHead) continue
-      const creature = spawnCreatureAt(new THREE.Scene(), new THREE.Vector3(), genome)
-      camera.position.set(0, 0, 3)
-      creature.update(0.016, 0, camera)
-      const shells = findShells(creature.group)
-      expect(shells, `seed ${seed}`).toBeDefined()
-      if (!shells) continue
-      const body = shells.parent as THREE.Mesh
-      const torso = body.parent as THREE.Object3D
-      const head = creature.group.children[1]
-      const radii = getHeadRadii(anatomy)
-      const toCreature = new THREE.Matrix4().multiplyMatrices(torso.matrix, body.matrix)
-      const position = shells.geometry.getAttribute('position')
-      const cut = shells.geometry.getAttribute('furCut')
-      const v = new THREE.Vector3()
-      let inside = 0
-      for (let i = 0; i < position.count; i++) {
-        v.fromBufferAttribute(position, i).applyMatrix4(toCreature).sub(head.position)
-        const e = (v.x / radii.rx) ** 2 + (v.y / radii.ry) ** 2 + (v.z / radii.rz) ** 2
-        expect(cut.getX(i), `seed ${seed} vertex ${i}`).toBe(e < 1 ? 1 : 0)
-        if (e < 1) inside++
-      }
-      // The body's front meets the head on most creatures, so some skin is always cut
-      if (inside > 0) checked++
-      disposeThreeObject(creature.group)
-    }
-    expect(checked).toBe(6)
-  })
-
-  it('sizes the fur from the body alone, so a neck does not make it longer', () => {
-    const genome = generateGenome(
-      furrySeeds(200).find((s) => deriveAnatomy(generateGenome(s)).torsoShape === 'sculpted') ?? 0
-    )
-    const anatomy = deriveAnatomy(genome)
-    expect(anatomy.torsoShape).toBe('sculpted')
-    setShellFurEnabled(true)
-    const lengths = [true, false].map((hasHead) => {
-      const { object, bounds } = buildTorso(
-        createSeededRandom(genome.partSeeds.body),
-        { ...anatomy, hasHead },
-        makePalette(genome.palette)
+      const { furShare, mesh, floor, size } = buildCreatureModel(
+        genome,
+        deriveAnatomy(genome),
+        (family) => createSeededRandom(genome.partSeeds[family])
       )
-      const fur = createShellFur(object, { bounds })
-      fur?.update(1)
-      const uniforms = (fur?.mesh?.material as THREE.Material).userData.shellFur
-      expect(uniforms.furLength.value).toBeCloseTo(FUR.LENGTH * furRadius(bounds), 9)
-      return uniforms.furLength.value as number
-    })
-    expect(lengths[0]).toBe(lengths[1])
-  })
-
-  it('pushes stretched bodies out by the mesh scale', () => {
-    const torso = new THREE.Group()
-    const body = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 8), new THREE.MeshStandardMaterial())
-    body.scale.set(0.5, 1, 2)
-    torso.add(body)
-    setShellFurEnabled(true)
-    const fur = createShellFur(torso, { bounds: { hx: 0.5, hy: 1, hz: 2, shape: 'ellipsoid' } })
-    fur?.update(1)
-    const uniforms = (fur?.mesh?.material as THREE.Material).userData.shellFur
-    expect(uniforms.furScale.value.toArray()).toEqual([0.5, 1, 2])
-    expect(uniforms.furLength.value).toBeCloseTo(FUR.LENGTH, 9)
-  })
-
-  it('marks no vertex without a skull', () => {
-    const geometry = new THREE.SphereGeometry(1, 6, 6)
-    const cut = furCutFor(geometry.getAttribute('position'), new THREE.Matrix4(), null)
-    expect(cut.every((c) => c === 0)).toBe(true)
+      const position = mesh.geometry.getAttribute('position')
+      expect(Math.max(...furShare), `seed ${seed}`).toBeGreaterThan(0.95)
+      const faces = furShare.filter((share) => share > 0.2 && share < 0.35)
+      expect(faces.length, `seed ${seed}`).toBeGreaterThan(50)
+      for (let v = 0; v < furShare.length; v++) {
+        if (position.getY(v) - floor < 0.05 * size) expect(furShare[v]).toBeLessThan(0.25)
+      }
+    }
   })
 })

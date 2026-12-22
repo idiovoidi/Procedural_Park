@@ -4,7 +4,7 @@ import {
   saveDisplaySettings,
   type TouchSetting,
 } from '@core/settings'
-import { setShellFurEnabled } from '@rendering/models/creature'
+import { setShellFurEnabled } from '@rendering/models/creature/fur-setting'
 import {
   levelForSetting,
   QUALITY_PRESETS,

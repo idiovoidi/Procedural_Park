@@ -141,7 +141,7 @@ export class ResidentManager {
       scene,
       new THREE.Vector3(spot.x, heightAt(spot.x, spot.z), spot.z),
       creature.genome,
-      { groundHeightAt: heightAt }
+      { groundHeightAt: heightAt, later: true }
     )
     instance.group.scale.setScalar(STAGE_SCALE[creature.ageStage])
     instance.group.visible = this.visible

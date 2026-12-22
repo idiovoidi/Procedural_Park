@@ -1,7 +1,6 @@
 import type { InteractionPoint } from '@rendering/scene/environment-interactions'
-import type { PatternType } from '@rendering/textures'
 import type * as THREE from 'three'
-import type { BodyPlanId, Genes, Genome, LimbSet, Locomotion } from './genome/types'
+import type { BodyPlanId, Genes, Genome, LimbSet, Locomotion, PatternType } from './genome/types'
 
 export type CreatureArchetype = 'terrestrial' | 'aerial' | 'aquatic' | 'ethereal' | 'crystalline'
 

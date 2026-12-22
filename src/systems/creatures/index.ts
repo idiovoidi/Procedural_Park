@@ -2,7 +2,7 @@
 // Body parts are built via @rendering/models/creature modules
 
 // Builder functions - uses modular body parts from @rendering/models/creature
-export { spawnCreatureAt, spawnCreatureNearPath } from './builder'
+export { creatureModelsReady, spawnCreatureAt, spawnCreatureNearPath } from './builder'
 // Behavior functions
 export {
   applyBehaviorEffects,

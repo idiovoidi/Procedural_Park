@@ -93,6 +93,13 @@ together as #42.
   Verify: off builds nothing; on, one instanced mesh reuses the body's buffers and thins with
   distance; the shader patch fits three.js's standard shader (`shell-fur.test.ts`).
 
+- [x] **Creatures grown as one skin.** (#63) Every body plan is a skeleton with flesh over it
+  and one continuous skin, replacing joined shapes, sculpted torsos and necks. Details, costs and
+  weak spots are in `docs/design/creatures.md`, "How a body is built".
+  Verify: the skin is one piece on every plan, eyes and colours match the genome, bred and saved
+  genomes all grow, walking feet stay down (`model.test.ts`, `field.test.ts`); a creature is one
+  skinned mesh (`builder.test.ts`); hand test in `docs/playtest/organic-creatures.md`.
+
 - [ ] **Shell fur on by default?** Needs a look on a real graphics card (`docs/playtest/shell-fur.md`):
   if the frame time holds with a few furry creatures close by, tie it to Graphics: High or turn
   it on for everyone; if not, drop it.
