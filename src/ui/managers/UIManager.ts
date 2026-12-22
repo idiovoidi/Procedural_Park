@@ -12,29 +12,33 @@ import type {
   BreedingView,
 } from '../components/breeding-panel'
 import { BuildHud } from '../components/build-hud'
-import { ContractBoardPanel } from '../components/contract-board'
+import type {
+  ContractBoardCallbacks,
+  ContractBoardPanel,
+  ContractBoardView,
+} from '../components/contract-board'
 import { CreatureCollection } from '../components/creature-collection'
 import { CurrencyDisplay } from '../components/currency-display'
 import { FoodInventory } from '../components/food-inventory'
-import { FoodStore } from '../components/food-store'
+import type { FoodStore } from '../components/food-store'
 import { Gallery } from '../components/gallery'
-import { MapPanel } from '../components/map-panel'
+import type { MapPanel, MapPanelCallbacks, MapPanelView } from '../components/map-panel'
 import type { MarketPanel, MarketPanelCallbacks, MarketView } from '../components/market-panel'
 import { MiniMap } from '../components/mini-map'
 import { ParkPrompt, type PromptView } from '../components/park-prompt'
-import { type InventoryItem, PlayerStats } from '../components/player-stats'
+import type { InventoryItem, PlayerStats } from '../components/player-stats'
 import type { RanchBook, RanchBookCallbacks, RanchBookView } from '../components/ranch-book'
-import { SaveLoadMenu } from '../components/save-load-menu'
+import type { SaveLoadMenu } from '../components/save-load-menu'
 import { Settings } from '../components/settings'
-import { Shortcuts } from '../components/shortcuts'
-import { StaffPanel } from '../components/staff-panel'
+import type { Shortcuts } from '../components/shortcuts'
+import type { StaffPanel, StaffPanelCallbacks, StaffPanelView } from '../components/staff-panel'
 import { Toast } from '../components/toast'
 import { ToolBelt } from '../components/tool-belt'
 import { TouchControls } from '../components/touch-controls'
 import type { TradePanel, TradePanelCallbacks, TradePanelView } from '../components/trade-panel'
 import type { WorldMap, WorldMapSource } from '../components/world-map'
 import { icon, isIcon } from '../kit'
-import { LazyBalancePanel, LazyPanel, LazyTabbedPanel } from '../lazy-panel'
+import { LazyBalancePanel, LazyDialog, LazyPanel, LazyTabbedPanel } from '../lazy-panel'
 
 type RanchBookTab = Parameters<RanchBook['openTab']>[0]
 export type LazyRanchBook = LazyTabbedPanel<
@@ -46,6 +50,13 @@ export type LazyRanchBook = LazyTabbedPanel<
 export type LazyMarketPanel = LazyPanel<MarketView, MarketPanelCallbacks, MarketPanel>
 export type LazyTradePanel = LazyPanel<TradePanelView, TradePanelCallbacks, TradePanel>
 export type LazyArenaPanel = LazyPanel<ArenaPanelView, ArenaPanelCallbacks, ArenaPanel>
+export type LazyContractBoard = LazyPanel<
+  ContractBoardView,
+  ContractBoardCallbacks,
+  ContractBoardPanel
+>
+export type LazyMapPanel = LazyPanel<MapPanelView, MapPanelCallbacks, MapPanel>
+export type LazyStaffPanel = LazyPanel<StaffPanelView, StaffPanelCallbacks, StaffPanel>
 export type LazyBreedingPanel = LazyBalancePanel<
   BreedingView,
   BreedingPanelCallbacks,
@@ -56,7 +67,7 @@ export class UIManager {
   private gallery: Gallery
   private settings: Settings
   private toast: Toast
-  private shortcuts: Shortcuts
+  private shortcuts: LazyDialog<Shortcuts>
   private miniMap: MiniMap
   /** The park map (Tab), built on first open: see ensureWorldMap. */
   private worldMap: WorldMap | null = null
@@ -65,22 +76,22 @@ export class UIManager {
   private worldMapWanted = false
   private worldMapSource: WorldMapSource | null = null
   private worldMapToggleCallback: ((open: boolean) => void) | null = null
-  private saveLoadMenu: SaveLoadMenu
-  private playerStats: PlayerStats
+  private saveLoadMenu: LazyDialog<SaveLoadMenu>
+  private playerStats: LazyDialog<PlayerStats>
   private creatureCollection: CreatureCollection
   private foodInventory: FoodInventory
   private currencyDisplay: CurrencyDisplay
-  private foodStore: FoodStore
+  private foodStore: LazyDialog<FoodStore>
   private marketPanel: LazyMarketPanel
   private buildHud: BuildHud
   private breedingPanel: LazyBreedingPanel
   private ranchBook: LazyRanchBook
   private toolBelt: ToolBelt
-  private contractBoard: ContractBoardPanel
-  private mapPanel: MapPanel
+  private contractBoard: LazyContractBoard
+  private mapPanel: LazyMapPanel
   private tradePanel: LazyTradePanel
   private arenaPanel: LazyArenaPanel
-  private staffPanel: StaffPanel
+  private staffPanel: LazyStaffPanel
   private touchControls: TouchControls
   private prompt = new ParkPrompt()
   private creatureInfoShown = true
@@ -96,19 +107,31 @@ export class UIManager {
     this.gallery = new Gallery()
     this.settings = new Settings()
     this.toast = new Toast()
-    this.shortcuts = new Shortcuts()
     this.miniMap = new MiniMap()
-    this.saveLoadMenu = new SaveLoadMenu()
-    this.playerStats = new PlayerStats()
     this.creatureCollection = new CreatureCollection()
     this.foodInventory = new FoodInventory()
     this.currencyDisplay = new CurrencyDisplay()
-    this.foodStore = new FoodStore()
     // The bigger dialogs load on first open (or once the game is idle): see preloadPanels.
     const failed = (what: string) => (error: unknown) => {
       console.error(`Could not load the ${what}:`, error)
       this.toast.show(`⚠️ Could not load the ${what}. Reloading the page should fix it.`)
     }
+    this.shortcuts = new LazyDialog(
+      () => import('../components/shortcuts').then((m) => new m.Shortcuts()),
+      failed('help')
+    )
+    this.saveLoadMenu = new LazyDialog(
+      () => import('../components/save-load-menu').then((m) => new m.SaveLoadMenu()),
+      failed('saves')
+    )
+    this.playerStats = new LazyDialog(
+      () => import('../components/player-stats').then((m) => new m.PlayerStats()),
+      failed('profile')
+    )
+    this.foodStore = new LazyDialog(
+      () => import('../components/food-store').then((m) => new m.FoodStore()),
+      failed('food shop')
+    )
     this.marketPanel = new LazyPanel(
       () => import('../components/market-panel').then((m) => new m.MarketPanel()),
       failed('market')
@@ -123,8 +146,14 @@ export class UIManager {
       failed('Ranch Book')
     )
     this.toolBelt = new ToolBelt()
-    this.contractBoard = new ContractBoardPanel()
-    this.mapPanel = new MapPanel()
+    this.contractBoard = new LazyPanel(
+      () => import('../components/contract-board').then((m) => new m.ContractBoardPanel()),
+      failed('contracts')
+    )
+    this.mapPanel = new LazyPanel(
+      () => import('../components/map-panel').then((m) => new m.MapPanel()),
+      failed('travel menu')
+    )
     this.tradePanel = new LazyPanel(
       () => import('../components/trade-panel').then((m) => new m.TradePanel()),
       failed('trade panel')
@@ -133,7 +162,10 @@ export class UIManager {
       () => import('../components/arena-panel').then((m) => new m.ArenaPanel()),
       failed('arena')
     )
-    this.staffPanel = new StaffPanel()
+    this.staffPanel = new LazyPanel(
+      () => import('../components/staff-panel').then((m) => new m.StaffPanel()),
+      failed('keepers')
+    )
     this.touchControls = new TouchControls()
 
     for (const node of document.querySelectorAll<HTMLElement>('#hud [data-icon]')) {
@@ -172,6 +204,7 @@ export class UIManager {
       })
     onClick('toggleMap', () => this.toggleWorldMap())
     onClick('mini-map', () => this.toggleWorldMap())
+    onClick('toggleShortcuts', () => this.toggleShortcuts())
     onClick('toggleMultiplayer', () => this.toggleMultiplayer())
     onClick('toggleSaveLoad', () => this.toggleSaveLoadMenu())
     onClick('togglePlayerStats', () => this.onTogglePlayerStats?.())
@@ -256,15 +289,11 @@ export class UIManager {
   }
 
   public updatePlayerStats(progress: import('@systems/state').PlayerProgress) {
-    this.playerStats.updateStats(progress)
+    this.playerStats.tell('stats', (d) => d.updateStats(progress))
   }
 
   public setInventory(items: InventoryItem[]) {
-    this.playerStats.setInventory(items)
-  }
-
-  public addInventoryItem(item: InventoryItem) {
-    this.playerStats.addInventoryItem(item)
+    this.playerStats.tell('inventory', (d) => d.setInventory(items))
   }
 
   // Creature Collection methods
@@ -311,7 +340,7 @@ export class UIManager {
     this.saveLoadMenu.toggle()
   }
 
-  public getSaveLoadMenu(): SaveLoadMenu {
+  public getSaveLoadMenu(): LazyDialog<SaveLoadMenu> {
     return this.saveLoadMenu
   }
 
@@ -419,11 +448,22 @@ export class UIManager {
    */
   public preloadPanels(): void {
     void this.ensureWorldMap()
-    void this.marketPanel.ensure()
-    void this.breedingPanel.ensure()
-    void this.ranchBook.ensure()
-    void this.tradePanel.ensure()
-    void this.arenaPanel.ensure()
+    for (const panel of [
+      this.marketPanel,
+      this.breedingPanel,
+      this.ranchBook,
+      this.tradePanel,
+      this.arenaPanel,
+      this.contractBoard,
+      this.mapPanel,
+      this.staffPanel,
+      this.foodStore,
+      this.saveLoadMenu,
+      this.playerStats,
+      this.shortcuts,
+    ]) {
+      void panel.ensure()
+    }
   }
 
   // Mini-map methods
@@ -555,7 +595,7 @@ export class UIManager {
   /**
    * Get food store component
    */
-  public getFoodStore(): FoodStore {
+  public getFoodStore(): LazyDialog<FoodStore> {
     return this.foodStore
   }
 
@@ -615,7 +655,7 @@ export class UIManager {
     return this.touchControls
   }
 
-  public getStaffPanel(): StaffPanel {
+  public getStaffPanel(): LazyStaffPanel {
     return this.staffPanel
   }
 
@@ -627,11 +667,11 @@ export class UIManager {
     return this.tradePanel
   }
 
-  public getMapPanel(): MapPanel {
+  public getMapPanel(): LazyMapPanel {
     return this.mapPanel
   }
 
-  public getContractBoard(): ContractBoardPanel {
+  public getContractBoard(): LazyContractBoard {
     return this.contractBoard
   }
 

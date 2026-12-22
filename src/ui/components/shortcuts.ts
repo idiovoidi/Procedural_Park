@@ -93,10 +93,6 @@ const GROUPS: ReadonlyArray<readonly [title: string, keys: Keys]> = [
 export class Shortcuts extends Dialog {
   constructor() {
     super({ id: 'shortcuts-panel', title: 'Help and keys', icon: 'help', size: 'wide' })
-    document.getElementById('toggleShortcuts')?.addEventListener(
-      'click',
-      this.act(() => this.toggle())
-    )
   }
 
   protected override onOpen(): void {

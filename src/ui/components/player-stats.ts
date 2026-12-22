@@ -77,13 +77,6 @@ export class PlayerStats extends Dialog {
     this.renderInventory()
   }
 
-  public addInventoryItem(item: InventoryItem): void {
-    const existing = this.inventory.find((i) => i.id === item.id)
-    if (existing) existing.quantity += item.quantity
-    else this.inventory.push(item)
-    this.renderInventory()
-  }
-
   private renderInventory(): void {
     if (this.inventory.length === 0) {
       this.bag.replaceChildren(el('p', 'note', 'Nothing yet.'))

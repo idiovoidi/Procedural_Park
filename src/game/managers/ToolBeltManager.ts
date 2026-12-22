@@ -132,7 +132,7 @@ export class ToolBeltManager {
     const active = new Set<string>()
     if (build.isActive()) active.add('build')
     if (ui.getFoodInventory().isOpen()) active.add('bag')
-    if (ui.getFoodStore().isStoreOpen()) active.add('shop')
+    if (ui.getFoodStore().isOpen()) active.add('shop')
     if (ui.getMarketPanel().isOpen()) active.add('market')
     if (ui.getBreedingPanel().isOpen()) active.add('breed')
     if (ui.getRanchBook().isOpen()) active.add('book')

@@ -120,6 +120,13 @@ export class BuildHud {
     this.tag.setAttribute('role', 'status')
     this.root.append(this.tag)
     document.body.append(this.root)
+    // The touch buttons sit on top of the bar, however tall it is on this screen.
+    if ('ResizeObserver' in window) {
+      new ResizeObserver(() => {
+        const height = this.root.offsetHeight
+        if (height) document.documentElement.style.setProperty('--build-bar', `${height}px`)
+      }).observe(this.root)
+    }
   }
 
   public setCallbacks(callbacks: BuildHudCallbacks): void {

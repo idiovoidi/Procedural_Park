@@ -77,8 +77,4 @@ export class FoodStore extends Dialog {
       if (!this.onPurchaseCallback?.(item.id, item.price)) return
     }
   }
-
-  public isStoreOpen(): boolean {
-    return this.isOpen()
-  }
 }

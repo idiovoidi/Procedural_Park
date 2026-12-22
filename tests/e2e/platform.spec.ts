@@ -48,9 +48,8 @@ test.describe('desktop', () => {
     expect(Math.hypot(b.x - a.x, b.z - a.z)).toBeGreaterThan(0.3)
 
     await page.evaluate(() => sys().input.setVirtualLookRate(1, 0))
-    await page.waitForTimeout(1500)
+    await expect.poll(async () => Math.abs((await where()).yaw - b.yaw), { timeout: 20_000 }).toBeGreaterThan(0.02)
     await page.evaluate(() => sys().input.setVirtualLookRate(0, 0))
-    expect(Math.abs((await where()).yaw - b.yaw)).toBeGreaterThan(0.02)
 
     await page.evaluate(() => sys().input.pressAction('market.toggle')) // a controller button
     await expect.poll(() => page.evaluate(() => sys().ui.getMarketPanel().isOpen())).toBe(true)
@@ -151,8 +150,7 @@ test.describe('touch', () => {
       for (let i = 1; i <= 20; i++) fire('pointermove', 400 + i * 8, 150)
       fire('pointerup', 560, 150)
     })
-    await page.waitForTimeout(800)
-    expect(Math.abs((await where()).yaw - b.yaw)).toBeGreaterThan(0.1)
+    await expect.poll(async () => Math.abs((await where()).yaw - b.yaw), { timeout: 20_000 }).toBeGreaterThan(0.1)
 
     // Building from above: a finger drawn across the plot fences a pen.
     await page.evaluate(() => sys().currency.addMoney(500, 'test'))

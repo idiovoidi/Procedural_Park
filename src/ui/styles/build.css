@@ -253,3 +253,10 @@ html.fit-short {
     flex-basis: 100%;
   }
 }
+/* A window this low has room for the ground or the menus, not both: the menus come back with Done. */
+html.fit-short body.building :is(#park-nav, #hud-tools) {
+  display: none;
+}
+html.fit-short .bh-status {
+  transform: translate(18px, calc(-100% - 14px));
+}

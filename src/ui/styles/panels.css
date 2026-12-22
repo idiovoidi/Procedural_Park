@@ -511,6 +511,13 @@ body:not(.building) .tc-btn[data-touch="place"],
 body.building .tc-btn:is([data-touch="crate"], [data-touch="feed"], [data-touch="photo"]) {
   display: none;
 }
+body.building .tc-buttons {
+  top: auto;
+  bottom: calc(var(--build-bar, 150px) + 26px + env(safe-area-inset-bottom));
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  transform: none;
+}
 
 html.fit-narrow {
   .market-modal .row {

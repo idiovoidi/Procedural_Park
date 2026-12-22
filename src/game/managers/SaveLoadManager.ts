@@ -8,6 +8,7 @@ import {
   type WorldState,
   WorldStateManager,
 } from '@systems/state'
+import type { SaveLoadCallbacks } from '@ui/components/save-load-menu'
 import type { GameSystems } from '../SystemsCoordinator'
 import type { PhotoManager } from './PhotoManager'
 
@@ -39,16 +40,19 @@ export class SaveLoadManager {
     this.worldStateManager.setAutoSaveInterval(GAME_CONFIG.AUTO_SAVE_INTERVAL_MS)
 
     // Setup save/load menu
-    const saveLoadMenu = this.systems.ui.getSaveLoadMenu()
-    saveLoadMenu.setWorldStateManager(this.worldStateManager)
-    saveLoadMenu.setCallbacks({
+    const callbacks: SaveLoadCallbacks = {
       onSave: (slotId) => this.handleSave(slotId),
       onLoad: (slotId) => this.handleLoad(slotId),
-      onDelete: (_slotId) => {
+      onDelete: (slotId) => {
+        this.worldStateManager.deleteSave(slotId)
         this.systems.ui.showToast('🗑️ Save deleted')
       },
       onExport: (slotId) => this.handleExport(slotId),
       onImport: (slotId, data) => this.handleImport(slotId, data),
+    }
+    this.systems.ui.getSaveLoadMenu().tell('setup', (menu) => {
+      menu.setWorldStateManager(this.worldStateManager)
+      menu.setCallbacks(callbacks)
     })
 
     // Setup keyboard shortcuts
