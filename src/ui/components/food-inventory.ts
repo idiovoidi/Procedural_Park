@@ -21,7 +21,7 @@ export class FoodInventory extends UIComponentBase {
     container.id = 'food-inventory'
     container.style.display = 'none'
     const title = el('div', 'bag-title', 'Food bag')
-    title.append(el('small', undefined, 'Pick one, then walk up to a creature and press F'))
+    title.append(el('small', undefined, 'Pick one, then feed a creature (F)'))
     this.list = el('div', 'bag-items')
     container.append(title, this.list)
     return container

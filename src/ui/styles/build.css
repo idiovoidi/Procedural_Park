@@ -217,6 +217,24 @@ html:is(.fit-narrow, .fit-short) {
     display: none;
   }
 }
+/* Undo, Remove and Done must never need scrolling to. */
+html.fit-narrow {
+  .bh-top {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+  .bh-tools,
+  .bh-top .tabs {
+    width: 100%;
+  }
+  .bh-top .tabs {
+    order: 2;
+    overflow-x: auto;
+  }
+  .bh-done {
+    margin-left: auto;
+  }
+}
 html.fit-short {
   .bh-foot {
     display: none;
