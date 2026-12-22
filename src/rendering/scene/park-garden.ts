@@ -234,7 +234,7 @@ export class ParkGarden {
       const x = PLAZA_SITE.x + Math.sin(angle) * reach
       const z = PLAZA_SITE.z + Math.cos(angle) * reach
       const near = this.distances(x, z)
-      if (near.path < 0.7 || near.track < 3 || Math.abs(x) < 4.6) continue
+      if (near.path < 0.7 || near.track < 3 || near.solid < 0 || Math.abs(x) < 4.6) continue
       const bed = noise2D(angle * 3.4, 2)
       if (bed < -0.25) continue
       const roll = rand()
@@ -251,7 +251,7 @@ export class ParkGarden {
           ? before(site, -5.9 - rand() * 1.5, wall)
           : before(site, wall * 0.75 - 0.8, (i % 4 === 1 ? 1 : -1) * (7.1 + rand() * 1.4))
         const near = this.distances(p.x, p.z)
-        if (near.path < 0.4 || near.track < 3.4 || near.owned < 1) continue
+        if (near.path < 0.4 || near.track < 3.4 || near.owned < 1 || near.solid < -0.4) continue
         const roll = rand()
         place(roll < 0.4 ? 'bush' : roll < 0.75 ? 'fern' : 'lavender', p.x, p.z, 0.8 + rand() * 0.6)
       }
@@ -281,7 +281,8 @@ export class ParkGarden {
         const from = 0.8 + rand() * 2.6
         const fx = x + Math.cos(angle) * from
         const fz = z + Math.sin(angle) * from
-        if (this.distances(fx, fz).track < 4) continue
+        const by = this.distances(fx, fz)
+        if (by.track < 4 || by.solid < 0.3 || by.owned < 0.5) continue
         place(rand() < 0.65 ? 'fern' : 'bush', fx, fz, 0.7 + rand() * 0.5)
       }
     }
@@ -300,7 +301,9 @@ export class ParkGarden {
           const angle = rand() * TAU
           const bx = x + Math.cos(angle) * 1.3
           const bz = z + Math.sin(angle) * 1.3
-          if (this.distances(bx, bz).track > 5) place('bush', bx, bz, 0.55 + rand() * 0.35)
+          const by = this.distances(bx, bz)
+          if (by.track > 5 && by.solid > 0.5 && by.owned > 0.5)
+            place('bush', bx, bz, 0.55 + rand() * 0.35)
         }
       }
     }

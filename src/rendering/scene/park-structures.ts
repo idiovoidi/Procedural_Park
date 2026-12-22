@@ -2,12 +2,8 @@ import { disposeThreeObject } from '@core/utils'
 import type { LampSpot } from '@rendering/world/lamps'
 import { LAB_SITE, STORE_SITE } from '@systems/layout/park-sites'
 import * as THREE from 'three'
-import { buildBoundaryFence } from './structures/boundary-fence'
-import { buildEntrancePlaza } from './structures/entrance-plaza'
-import { buildExperimentLab, drawLabSignText, type LabSign } from './structures/experiment-lab'
-import { buildFoodStore } from './structures/food-store'
-import { buildMainGate } from './structures/main-gate'
-import { buildRangerStation } from './structures/ranger-station'
+import type { Scenery } from './scenery-loader'
+import type { LabSign } from './structures/experiment-lab'
 import type { Structure } from './structures/structure'
 
 /** How high over the lab's plinth its creature floats. */
@@ -18,6 +14,9 @@ export class ParkStructures {
   private structures: THREE.Group
   private labSign: LabSign | null = null
   private built: Structure[] = []
+  private scenery: Scenery | null = null
+  /** The creature last named on the lab's sign, kept in case the lab isn't up yet. */
+  private labCreature: string | null = null
 
   constructor(scene: THREE.Scene) {
     this.scene = scene
@@ -26,17 +25,20 @@ export class ParkStructures {
     this.scene.add(this.structures)
   }
 
-  public buildAll(heightAt: (x: number, z: number) => number) {
-    const lab = buildExperimentLab()
+  /** Put the buildings up, once the scenery has downloaded. */
+  public buildAll(scenery: Scenery, heightAt: (x: number, z: number) => number) {
+    this.scenery = scenery
+    const lab = scenery.buildExperimentLab()
     this.labSign = lab.sign
+    if (this.labCreature !== null) this.updateLabSign(this.labCreature)
     this.built = [
-      buildMainGate(),
-      buildEntrancePlaza(),
-      buildRangerStation(),
-      buildFoodStore(),
+      scenery.buildMainGate(),
+      scenery.buildEntrancePlaza(),
+      scenery.buildRangerStation(),
+      scenery.buildFoodStore(),
       lab.structure,
     ]
-    this.structures.add(...this.built.map((s) => s.group), buildBoundaryFence(heightAt))
+    this.structures.add(...this.built.map((s) => s.group), scenery.buildBoundaryFence(heightAt))
   }
 
   /** Every lamp on the buildings, in world space. */
@@ -58,7 +60,8 @@ export class ParkStructures {
   }
 
   public updateLabSign(creatureName: string) {
-    if (this.labSign) drawLabSignText(this.labSign, creatureName)
+    this.labCreature = creatureName
+    if (this.labSign) this.scenery?.drawLabSignText(this.labSign, creatureName)
   }
 
   public getFoodStorePosition(): THREE.Vector3 {

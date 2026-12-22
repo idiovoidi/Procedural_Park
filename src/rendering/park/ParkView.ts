@@ -9,14 +9,12 @@
  */
 
 import { GAME_CONFIG } from '@core/constants'
+import { getScenery, type Scenery, whenScenery } from '@rendering/scene/scenery-loader'
 import type { GroundMap } from '@rendering/world/ground-map'
-import { propGeometry } from '@rendering/world/plant-library'
-import { plantMaterial } from '@rendering/world/plant-material'
-import { surfaceMaterial } from '@rendering/world/surface-material'
 import type { Shape } from '@systems/layout/footprint'
 import type { PenGrid, PropKind } from '@systems/park'
 import * as THREE from 'three'
-import { buildFencePiece, buildPropPiece, buildRoofFrame, type FencePiece } from './pieces'
+import type { FencePiece } from './pieces'
 import { buildTile, type TileKind, tileMaterial } from './tiles'
 
 const CELL = GAME_CONFIG.PARK.CELL_SIZE_M
@@ -62,6 +60,7 @@ export class ParkView {
   private readonly geometries = new Map<string, THREE.BufferGeometry>()
   private readonly unsubscribe: () => void
   private trimmed = ''
+  private disposed = false
 
   private readonly pen = new THREE.MeshBasicMaterial({
     color: 0x8fe08a,
@@ -90,7 +89,7 @@ export class ParkView {
     this.group.name = 'ParkView'
     scene.add(this.group)
     this.unsubscribe = grid.onEdit(() => this.sync())
-    this.sync()
+    whenScenery(() => this.refreshGround())
   }
 
   /** Number of pieces currently drawn (for tests and debugging). */
@@ -99,27 +98,31 @@ export class ParkView {
   }
 
   /** What a kind of piece is drawn with. */
-  private look(name: string): Look {
+  private look(name: string, scenery: Scenery): Look {
     const [group, kind] = name.split(':')
     switch (group) {
       case 'fence':
         return {
-          geometry: () => buildFencePiece(kind as FencePiece),
-          material: surfaceMaterial,
+          geometry: () => scenery.buildFencePiece(kind as FencePiece),
+          material: scenery.surfaceMaterial,
           shadow: true,
         }
       case 'prop':
         if (kind === 'plant') {
-          return { geometry: () => propGeometry('bush', 0), material: plantMaterial, shadow: true }
+          return {
+            geometry: () => scenery.propGeometry('bush', 0),
+            material: scenery.plantMaterial,
+            shadow: true,
+          }
         }
         return {
-          geometry: () => buildPropPiece(kind as PropKind),
-          material: surfaceMaterial,
+          geometry: () => scenery.buildPropPiece(kind as PropKind),
+          material: scenery.surfaceMaterial,
           shadow: true,
         }
       case 'roof':
         return kind === 'frame'
-          ? { geometry: buildRoofFrame, material: surfaceMaterial, shadow: true }
+          ? { geometry: scenery.buildRoofFrame, material: scenery.surfaceMaterial, shadow: true }
           : {
               geometry: () => new THREE.PlaneGeometry(CELL, CELL).rotateX(-Math.PI / 2),
               material: () => this.pane,
@@ -151,6 +154,9 @@ export class ParkView {
   }
 
   private sync(): void {
+    // Until the pieces have downloaded there is nothing to draw them with
+    const scenery = getScenery()
+    if (!scenery || this.disposed) return
     const wanted = new Map<string, Spot[]>()
     const want = (name: string, spot: Spot) => {
       const spots = wanted.get(name)
@@ -229,7 +235,7 @@ export class ParkView {
     for (const [name, layer] of this.layers) {
       if (!wanted.has(name)) this.drop(name, layer)
     }
-    for (const [name, spots] of wanted) this.draw(name, spots)
+    for (const [name, spots] of wanted) this.draw(name, spots, scenery)
     this.trim(trims)
   }
 
@@ -239,13 +245,13 @@ export class ParkView {
     this.sync()
   }
 
-  private draw(name: string, spots: Spot[]): void {
+  private draw(name: string, spots: Spot[], scenery: Scenery): void {
     const key = JSON.stringify(spots)
     const before = this.layers.get(name)
     if (before?.key === key) return
     if (before) this.drop(name, before)
 
-    const look = this.look(name)
+    const look = this.look(name, scenery)
     let geometry = this.geometries.get(name)
     if (!geometry) {
       geometry = look.geometry()
@@ -287,6 +293,7 @@ export class ParkView {
   }
 
   public dispose(): void {
+    this.disposed = true
     this.unsubscribe()
     for (const [name, layer] of this.layers) this.drop(name, layer)
     this.group.removeFromParent()

@@ -6,6 +6,7 @@ import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { layGround, ParkGarden } from './park-garden'
 import { ParkStructures } from './park-structures'
+import * as scenery from './scenery'
 import { buildTrainTrack } from './structures/train-track'
 
 const heightAt = createHeightSampler(42)
@@ -85,7 +86,8 @@ describe('park structures', () => {
   it('stand on the park floor, each drawn in a handful of pieces', () => {
     const scene = new THREE.Scene()
     const park = new ParkStructures(scene)
-    park.buildAll(heightAt)
+    park.updateLabSign('Early bird')
+    park.buildAll(scenery, heightAt)
     let meshes = 0
     scene.updateMatrixWorld(true)
     scene.traverse((o) => {

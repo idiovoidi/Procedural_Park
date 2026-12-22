@@ -1,9 +1,10 @@
+import { whenScenery } from '@rendering/scene/scenery-loader'
 import { GroundMap } from '@rendering/world/ground-map'
 import { buildLand } from '@rendering/world/land'
 import type { Scatter } from '@rendering/world/scatter'
 import { themeFor, type WorldTheme } from '@rendering/world/themes'
 import { buildWater } from '@rendering/world/water'
-import { buildLandmarks, growWilds, type WildsContext } from '@rendering/world/wilds'
+import type { WildsContext } from '@rendering/world/wilds'
 import * as THREE from 'three'
 import { generateBiomeMap } from './biome-generator'
 import { noise2D } from './noise-utils'
@@ -22,9 +23,12 @@ const WATER_SPAN = 2.6
 interface Land {
   group: THREE.Group
   ground: GroundMap
-  wilds: Scatter
+  /** Null until the scenery has downloaded. */
+  wilds: Scatter | null
   heightAt: (x: number, z: number) => number
   biomes: BiomeType[][]
+  /** Thrown away, so nothing more should grow on it. */
+  gone: boolean
 }
 
 export class TerrainSystem {
@@ -76,16 +80,16 @@ export class TerrainSystem {
       heightAt,
       biomeAt: (x, z) => this.lookup(biomes, x, z),
     }
-    const wilds = growWilds(context)
     const group = new THREE.Group()
     group.name = 'Terrain'
-    group.add(
-      buildLand(this.mapSize, heightAt),
-      buildWater(this.mapSize * WATER_SPAN, theme.water),
-      wilds.build(),
-      buildLandmarks(context)
-    )
-    return { group, ground, wilds, heightAt, biomes }
+    group.add(buildLand(this.mapSize, heightAt), buildWater(this.mapSize * WATER_SPAN, theme.water))
+    const land: Land = { group, ground, wilds: null, heightAt, biomes, gone: false }
+    whenScenery((scenery) => {
+      if (land.gone) return
+      land.wilds = scenery.growWilds(context)
+      group.add(land.wilds.build(), scenery.buildLandmarks(context))
+    })
+    return land
   }
 
   /** The colour, stoniness and grass of any spot: neighbouring biomes fade into each other. */
@@ -133,7 +137,8 @@ export class TerrainSystem {
   }
 
   private discard(land: Land): void {
-    land.wilds.dispose()
+    land.gone = true
+    land.wilds?.dispose()
     for (const child of [...land.group.children]) {
       // The land and the water have materials of their own; everything else shares
       if (child instanceof THREE.Mesh) child.material.dispose()
@@ -159,9 +164,15 @@ export class TerrainSystem {
     return this.current?.ground ?? null
   }
 
+  /** The height function of the map on screen, which stays that map's after the player leaves. */
+  public getHeightSampler(): (x: number, z: number) => number {
+    const land = this.current
+    return (x, z) => land?.heightAt(x, z) ?? 0
+  }
+
   /** Skip drawing plants too far off to see. Call once a frame. */
   public follow(eye: THREE.Vector3): void {
-    this.current?.wilds.cull(eye)
+    this.current?.wilds?.cull(eye)
   }
 
   /** Heights at the centre of each biome cell, indexed [x][z]. */

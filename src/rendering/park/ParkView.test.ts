@@ -1,8 +1,11 @@
 import { GroundMap } from '@rendering/world/ground-map'
 import { PenGrid, type PropKind } from '@systems/park'
 import * as THREE from 'three'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { sceneryReady } from '../scene/scenery-loader'
 import { ParkView } from './ParkView'
+
+beforeAll(() => sceneryReady)
 
 const KINDS: PropKind[] = [
   'toy',
