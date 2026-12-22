@@ -12,8 +12,7 @@ import type { TradePanelView } from '@ui/components/trade-panel'
 import type { GameSystems } from '../SystemsCoordinator'
 import { VisitManager } from './VisitManager'
 
-const describe = (g: Genome): string =>
-  `${g.archetype} · ${g.size} · ${getRarityTier(g.rarity).name}`
+const describe = (g: Genome): string => `${g.archetype}, ${g.size}, ${getRarityTier(g.rarity).name}`
 
 /**
  * SocialManager
@@ -206,7 +205,7 @@ export class SocialManager {
       mine: roster.list().map((c) => ({
         id: c.id,
         name: c.name,
-        description: `${describe(c.genome)} · ${c.ageStage}`,
+        description: `${describe(c.genome)}, ${c.ageStage}`,
         canBreed: this.canBreedTogether(c.id),
         blocked: offered.has(c.id)
           ? 'already offered'

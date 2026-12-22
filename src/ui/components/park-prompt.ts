@@ -53,7 +53,7 @@ export class ParkPrompt {
     }
 
     const title = el('div', 'pp-title', view.name)
-    const sub = el('small', undefined, `${view.distance} m`)
+    const sub = el('small', undefined, `${view.distance} m,`)
     sub.append(' ', el('span', `rarity-${view.rarity}`, view.rarity))
     title.append(sub)
     const nodes: HTMLElement[] = [title]

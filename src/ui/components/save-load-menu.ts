@@ -61,7 +61,7 @@ export class SaveLoadMenu extends Dialog {
 
   private slotRow(id: string, name: string, meta?: SaveSlotMetadata): HTMLElement {
     const save = button(meta ? 'Save over it' : 'Save here', {
-      kind: meta ? undefined : 'main',
+      kind: id === QUICK && !meta ? 'main' : undefined,
       onClick: this.act(() => {
         this.callbacks?.onSave(id)
         this.refresh()
@@ -73,7 +73,6 @@ export class SaveLoadMenu extends Dialog {
       name,
       `${formatSaveDate(meta.saveDate)}, ${formatPlayTime(meta.playTime)} played, ${meta.photoCount} photos`,
       button('Load', {
-        kind: 'main',
         onClick: this.act(() => {
           if (!confirm('Load this save? Anything since your last save is lost.')) return
           this.callbacks?.onLoad(id)

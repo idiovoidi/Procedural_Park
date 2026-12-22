@@ -231,7 +231,8 @@ body.build-above #crosshair {
 body:has(.modal-overlay:not(.hidden)) #hud {
   z-index: 1600;
 }
-body:has(.modal-overlay:not(.hidden)) #hud > :not(#toast) {
+body:has(.modal-overlay:not(.hidden)) #hud > :not(#toast),
+body:has(.modal-overlay:not(.hidden)) :is(#tool-belt, #pen-inspector, #park-prompt, #build-hud) {
   visibility: hidden;
 }
 

@@ -51,11 +51,13 @@ export class FoodStore extends Dialog {
       ...this.items.map((item) => {
         const buy = (count: number) => {
           const cost = item.price * count
-          const node = button(count === 1 ? `Buy 🪙 ${cost}` : `Buy ${count}: 🪙 ${cost}`, {
-            kind: count === 1 ? 'main' : undefined,
-            disabled: this.balance < cost,
-            onClick: this.act(() => this.buy(item, count)),
-          })
+          const node = button(
+            `Buy ${count === 1 ? '' : `${count} `}🪙 ${cost.toLocaleString('en-US')}`,
+            {
+              disabled: this.balance < cost,
+              onClick: this.act(() => this.buy(item, count)),
+            }
+          )
           this.buttons.push({ node, cost })
           return node
         }

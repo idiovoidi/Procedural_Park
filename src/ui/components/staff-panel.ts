@@ -70,7 +70,7 @@ export class StaffPanel extends Dialog {
           penLabel(p.penId),
           `${lives}${status}`,
           button(p.keeper ? 'Dismiss' : 'Hire', {
-            kind: p.keeper ? 'quiet' : 'main',
+            kind: p.keeper ? 'quiet' : undefined,
             disabled: !p.keeper && view.balance < view.hireCost,
             onClick: this.act(() =>
               p.keeper ? this.callbacks.onDismiss(p.penId) : this.callbacks.onHire(p.penId)

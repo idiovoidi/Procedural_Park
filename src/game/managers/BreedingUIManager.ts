@@ -244,7 +244,7 @@ export class BreedingUIManager {
   ): string[] {
     const odds = describeOffspring(a, b)
     const list = (items: Array<{ label: string; chance: number }>) =>
-      items.map((o) => `${pct(o.chance)} ${o.label}`).join(' · ')
+      items.map((o) => `${pct(o.chance)} ${o.label}`).join(', ')
 
     const lines = [
       `Body: ${list(odds.body)}`,
@@ -259,7 +259,7 @@ export class BreedingUIManager {
         `Parts: ${odds.parts
           .slice(0, 6)
           .map((p) => `${p.label} ${pct(p.chance)}`)
-          .join(' · ')}`
+          .join(', ')}`
       )
     }
     lines.push(

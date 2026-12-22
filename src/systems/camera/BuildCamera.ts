@@ -47,10 +47,17 @@ export class BuildCamera {
     this.keepInside()
   }
 
-  /** Start from where the player is looking, over the point they are nearest. */
+  /** Swoop up from the player's eyes to the point nearest `x`, `z` that is well inside the zone. */
   public start(camera: THREE.Camera, x: number, z: number, yaw: number, animate: boolean): void {
-    this.target = { x, z, yaw, distance: this.target.distance }
-    this.keepInside()
+    const inset = V.MARGIN_M + V.START_INSET_M
+    const near = (v: number, min: number, max: number) =>
+      max - min > 2 * inset ? clamp(v, min + inset, max - inset) : (min + max) / 2
+    this.target = {
+      x: near(x, this.limits.minX, this.limits.maxX),
+      z: near(z, this.limits.minZ, this.limits.maxZ),
+      yaw,
+      distance: this.target.distance,
+    }
     this.at = { ...this.target }
     this.fromPosition.copy(camera.position)
     this.fromRotation.copy(camera.quaternion)
@@ -99,12 +106,16 @@ export class BuildCamera {
     const far = (this.at.distance - V.MIN_DISTANCE_M) / (V.MAX_DISTANCE_M - V.MIN_DISTANCE_M)
     const tilt = ((V.NEAR_TILT_DEG + (V.FAR_TILT_DEG - V.NEAR_TILT_DEG) * far) * Math.PI) / 180
     const back = Math.cos(tilt) * this.at.distance
+    // The build bar covers the bottom of the screen, so aim a little short of the point.
+    const short = V.AIM_SHORT * this.at.distance
+    const x = this.at.x + Math.sin(this.at.yaw) * short
+    const z = this.at.z + Math.cos(this.at.yaw) * short
     camera.position.set(
-      this.at.x + Math.sin(this.at.yaw) * back,
+      x + Math.sin(this.at.yaw) * back,
       groundY + Math.sin(tilt) * this.at.distance,
-      this.at.z + Math.cos(this.at.yaw) * back
+      z + Math.cos(this.at.yaw) * back
     )
-    camera.lookAt(this.at.x, groundY, this.at.z)
+    camera.lookAt(x, groundY, z)
 
     if (this.swoop > 0) {
       this.swoop = Math.max(0, this.swoop - dt / V.SWOOP_S)

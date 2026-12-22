@@ -10,7 +10,7 @@ export interface MapRowView {
   id: string
   name: string
   description: string
-  /** What the founders there are like, e.g. "mostly aquatic · rarer founders". */
+  /** What the founders there are like, e.g. "mostly aquatic, rarer founders". */
   note: string
   state: 'here' | 'open' | 'locked'
   /** Why it cannot be unlocked yet (empty when it can be). */
@@ -70,7 +70,6 @@ export class MapPanel extends Dialog {
     if (m.state === 'open') {
       actions.push(
         button(m.id === 'hub' ? 'Return home' : 'Travel', {
-          kind: 'main',
           onClick: this.act(() => this.callbacks.onTravel(m.id)),
         })
       )

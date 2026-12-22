@@ -342,6 +342,7 @@ const PROBLEM_WORDS: Record<RequirementKey, (detail: string) => string> = {
   water: (d) => `Not enough water: ${d}`,
   enclosure: (d) => d,
   enrichment: () => 'Wants more toys, shelters or plants',
-  biome: (d) => `Wrong ground: only ${d}`,
+  biome: (d) =>
+    `Wrong ground: ${d.replace(/^0% .*/, 'none of it suits').replace('preferred ground', 'of it suits')}`,
   company: () => "Some of them can't share a pen",
 }

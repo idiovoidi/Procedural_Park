@@ -14,10 +14,10 @@ const swatch = (g: Genome): string =>
   `hsl(${Math.round(g.palette.baseHue * 360)} ${Math.round(g.palette.saturation * 100)}% ${Math.round(g.palette.lightness * 100)}%)`
 
 const FOUND: Record<CodexEntry['foundBy'], string> = {
-  photographed: 'photographed',
-  captured: 'captured',
-  bred: 'bred',
-  shared: 'shared by a friend',
+  photographed: 'Photographed',
+  captured: 'Captured',
+  bred: 'Bred',
+  shared: 'Shared by a friend',
 }
 
 /**
@@ -188,7 +188,7 @@ export class RanchBookManager {
         const h = profile.habitat
         details.push(`Eats: ${diet.join(', ')}`)
         details.push(
-          `Needs: ${h.areaM2} m², ${h.enclosure} enclosure${h.water !== 'none' ? `, ${h.water} water` : ''}, prefers ${h.biomes.join(', ')}`
+          `Needs: ${h.areaM2} m², ${h.enclosure} enclosure${h.water !== 'none' ? `, ${h.water} water` : ''}, prefers ${h.biomes.map((b) => b.replaceAll('_', ' ')).join(' or ')}`
         )
         details.push(
           `Makes ${profile.resource} (${profile.baseOutputPerCycle} per cycle), ${profile.rarity.name} value ×${profile.rarity.multiplier}, ${e.best.genome.temperament}`

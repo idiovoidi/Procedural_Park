@@ -127,7 +127,7 @@ export class MarketUIManager {
       creatures: roster.list().map((c) => ({
         id: c.id,
         name: c.name,
-        description: `${c.genome.archetype} · ${getRarityTier(c.genome.rarity).name} · ${c.ageStage} · makes ${RESOURCE_BY_ARCHETYPE[c.genome.archetype]}`,
+        description: `${c.genome.archetype}, ${getRarityTier(c.genome.rarity).name}, ${c.ageStage}, makes ${RESOURCE_BY_ARCHETYPE[c.genome.archetype]}`,
         value: creatureValue(c),
       })),
       autoSell: {

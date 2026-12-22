@@ -384,78 +384,10 @@ export class Game {
   private togglePlayerStats(): void {
     this.systems.ui.togglePlayerStats()
 
-    // Update stats when opening
     const progress = this.saveLoad.getPlayerProgress()
     this.systems.ui.updatePlayerStats(progress)
 
-    // Update inventory with sample items (photos as collectibles)
-    const inventoryItems: import('@ui/components').InventoryItem[] = [
-      {
-        id: 'camera',
-        name: 'Camera',
-        icon: '📷',
-        description: 'Your trusty camera for capturing wildlife',
-        quantity: 1,
-        rarity: 'legendary',
-      },
-      {
-        id: 'photos',
-        name: 'Photos',
-        icon: '🖼️',
-        description: 'Photos you have taken',
-        quantity: progress.photoCount,
-        rarity: 'common',
-      },
-    ]
-
-    // Add food items to inventory
-    const foodItems = this.systems.food.getInventory()
-    foodItems.forEach((food) => {
-      inventoryItems.push({
-        id: food.id,
-        name: food.name,
-        icon: food.icon,
-        description: food.description,
-        quantity: food.quantity,
-        rarity: food.rarity,
-      })
-    })
-
-    // Add rarity-based collectibles
-    if (progress.rarityTiers.legendary > 0) {
-      inventoryItems.push({
-        id: 'legendary_badge',
-        name: 'Legendary',
-        icon: '👑',
-        description: 'Photographed a legendary creature',
-        quantity: progress.rarityTiers.legendary,
-        rarity: 'legendary',
-      })
-    }
-
-    if (progress.rarityTiers.epic > 0) {
-      inventoryItems.push({
-        id: 'epic_badge',
-        name: 'Epic',
-        icon: '💎',
-        description: 'Photographed an epic creature',
-        quantity: progress.rarityTiers.epic,
-        rarity: 'epic',
-      })
-    }
-
-    if (progress.rarityTiers.rare > 0) {
-      inventoryItems.push({
-        id: 'rare_badge',
-        name: 'Rare',
-        icon: '💠',
-        description: 'Photographed a rare creature',
-        quantity: progress.rarityTiers.rare,
-        rarity: 'rare',
-      })
-    }
-
-    this.systems.ui.setInventory(inventoryItems)
+    this.systems.ui.setInventory(this.systems.food.getInventory().map((food) => ({ ...food })))
   }
 
   /**
@@ -497,7 +429,7 @@ export class Game {
     panel.id = 'state-debug-panel'
     panel.style.cssText = `
       position: fixed;
-      top: 10px;
+      top: 70px;
       left: 10px;
       background: rgba(0, 0, 0, 0.85);
       color: #4ade80;

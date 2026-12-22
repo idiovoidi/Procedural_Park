@@ -8,7 +8,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  width: min(860px, calc(100vw - 20px));
+  width: min(960px, calc(100vw - 20px));
   padding: 10px 12px;
   transform: translateX(-50%);
   border-radius: var(--radius);
@@ -166,7 +166,7 @@
 /* The bar is centred with a transform, which would trap the tag's fixed position. */
 #build-hud {
   transform: none;
-  left: max(10px, calc(50vw - 430px));
+  left: max(10px, calc(50vw - 480px));
 }
 
 body.build-above canvas {

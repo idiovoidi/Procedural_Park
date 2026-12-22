@@ -160,7 +160,7 @@ export class TradePanel extends Dialog {
           `${p.name} wants to breed together`,
           p.candidates.length > 0
             ? p.description
-            : `${p.description} · none of your adults in a den pen are free`,
+            : `${p.description}, none of your adults in a den pen are free`,
           ...actions
         )
       )

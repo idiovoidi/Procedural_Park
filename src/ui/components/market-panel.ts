@@ -25,7 +25,7 @@ export interface MarketResourceRow {
 export interface MarketCreatureRow {
   id: string
   name: string
-  /** e.g. "aerial · rare · adult" */
+  /** e.g. "aerial, rare, adult" */
   description: string
   value: number
 }

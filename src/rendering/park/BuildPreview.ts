@@ -19,6 +19,7 @@ const FLAT: ReadonlySet<BuildTarget['tool']> = new Set(['pond', 'ground'])
 const ROOF_Y = 3.4
 /** Lines sit just above the ground, clear of laid tiles and most of the grass. */
 const LINE_Y = 0.14
+const EDGE_WIDTH_M = 0.16
 
 type HeightAt = (x: number, z: number) => number
 
@@ -26,7 +27,7 @@ export class BuildPreview {
   private readonly group = new THREE.Group()
   private readonly heightAt: HeightAt
   private readonly solid: THREE.InstancedMesh
-  private readonly edge: THREE.LineLoop
+  private readonly edge: THREE.Mesh
   private readonly grid: THREE.LineSegments
   private readonly matrix = new THREE.Matrix4()
   private readonly color = new THREE.Color()
@@ -54,8 +55,20 @@ export class BuildPreview {
 
     const line = (opacity: number, color: number) =>
       new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false })
-    this.edge = new THREE.LineLoop(new THREE.BufferGeometry(), line(0.95, 0xf6c945))
-    this.grid = new THREE.LineSegments(new THREE.BufferGeometry(), line(0.3, 0xf3eedb))
+    // A ribbon rather than a line: one-pixel lines vanish into the grass from above.
+    this.edge = new THREE.Mesh(
+      new THREE.BufferGeometry(),
+      new THREE.MeshBasicMaterial({
+        color: 0xf6c945,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.9,
+        depthWrite: false,
+        fog: false,
+        toneMapped: false,
+      })
+    )
+    this.grid = new THREE.LineSegments(new THREE.BufferGeometry(), line(0.5, 0xf3eedb))
     this.edge.renderOrder = 4
     this.grid.renderOrder = 3
     this.group.add(this.edge, this.grid, this.solid)
@@ -78,9 +91,7 @@ export class BuildPreview {
   public setBounds(bounds: GridBounds): void {
     const at = (x: number, z: number) => new THREE.Vector3(x, this.heightAt(x, z) + LINE_Y, z)
     this.edge.geometry.dispose()
-    this.edge.geometry = new THREE.BufferGeometry().setFromPoints(
-      zoneOutline(bounds, CELL / 2).map((p) => at(p.x, p.z))
-    )
+    this.edge.geometry = ribbon(zoneOutline(bounds, CELL / 2).map((p) => at(p.x, p.z)))
     const lines: THREE.Vector3[] = []
     for (let z = bounds.minZ; z <= bounds.maxZ + 1; z++) {
       for (let x = bounds.minX; x <= bounds.maxX + 1; x++) {
@@ -156,4 +167,22 @@ export class BuildPreview {
     }
     this.solid.dispose()
   }
+}
+
+/** A flat strip along a closed loop of points. */
+function ribbon(points: THREE.Vector3[]): THREE.BufferGeometry {
+  const quads: number[] = []
+  points.forEach((a, i) => {
+    const b = points[(i + 1) % points.length]
+    const length = Math.hypot(b.x - a.x, b.z - a.z)
+    if (length === 0) return
+    const nx = ((b.z - a.z) / length) * (EDGE_WIDTH_M / 2)
+    const nz = (-(b.x - a.x) / length) * (EDGE_WIDTH_M / 2)
+    const corner = (p: THREE.Vector3, side: 1 | -1) => [p.x + nx * side, p.y, p.z + nz * side]
+    quads.push(...corner(a, 1), ...corner(b, 1), ...corner(b, -1))
+    quads.push(...corner(a, 1), ...corner(b, -1), ...corner(a, -1))
+  })
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(quads, 3))
+  return geometry
 }

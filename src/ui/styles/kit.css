@@ -20,6 +20,10 @@
   border-radius: 50%;
   background: radial-gradient(circle at 50% 50%, #f9d86a 0 34%, #c98f1e 36% 48%, #f6c945 50%);
 }
+/* On the yellow button the coin needs its own edge. */
+.btn.main .coin {
+  box-shadow: 0 0 0 1.5px var(--on-marker);
+}
 
 kbd {
   display: inline-block;
@@ -128,6 +132,9 @@ input[type="checkbox"] {
     inset 0 0 0 6px var(--line-strong),
     var(--shadow);
   padding: 6px;
+}
+.board:focus {
+  outline: none;
 }
 .board.narrow {
   width: min(520px, 100%);

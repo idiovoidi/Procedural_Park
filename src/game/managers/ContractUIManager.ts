@@ -58,7 +58,7 @@ export class ContractUIManager {
         candidates: contracts.getCandidates(c.id).map((creature) => ({
           id: creature.id,
           name: creature.name,
-          description: `${creature.genome.archetype} · ${creature.genome.size} · ${getRarityTier(creature.genome.rarity).name}`,
+          description: `${creature.genome.archetype}, ${creature.genome.size}, ${getRarityTier(creature.genome.rarity).name}`,
         })),
       })),
     }

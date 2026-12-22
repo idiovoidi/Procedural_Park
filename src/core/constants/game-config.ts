@@ -532,6 +532,10 @@ export const GAME_CONFIG = {
         WALK_FOV_DEG: 70,
         /** How far past the build zone the camera may look. */
         MARGIN_M: 6,
+        /** Opening the view from above, how far inside the zone it starts. */
+        START_INSET_M: 6,
+        /** How far short of its focus the camera aims, as a share of its distance (the bar is below). */
+        AIM_SHORT: 0.12,
         SWOOP_S: 0.45,
         EASE_PER_S: 12,
         /** Keys and sticks: share of the viewing distance crossed per second, turns, zoom. */

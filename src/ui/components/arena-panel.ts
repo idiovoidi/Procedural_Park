@@ -11,7 +11,7 @@ export interface ArenaFighterRow {
   name: string
   description: string
   selected: boolean
-  /** Combat summary, e.g. "HP 80 · hits 2 · gore". */
+  /** Combat summary, e.g. "HP 80, hits 2, gore". */
   combat: string
   disabled: boolean
 }
@@ -93,7 +93,7 @@ export class ArenaPanel extends Dialog {
         row(
           f.selected ? 'ap-row selected' : 'ap-row',
           f.name,
-          `${f.description} · ${f.combat}`,
+          `${f.description}, ${f.combat}`,
           act(
             f.selected ? 'Remove' : 'Pick',
             () => this.callbacks.onToggle(f.id),
