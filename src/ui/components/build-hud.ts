@@ -67,6 +67,9 @@ const HELP_TOUCH: ReadonlyArray<[string, string]> = [
   ['Two fingers', 'move, zoom and turn'],
 ]
 
+/** Room (px) the tag needs between its anchor and the bar. */
+const TAG_CLEARANCE = 64
+
 export class BuildHud {
   private root: HTMLDivElement
   private tag: HTMLDivElement
@@ -213,7 +216,9 @@ export class BuildHud {
     // The bar is scaled by the interface size, and the pointer's position is not.
     const place = (v: number) => `calc(${Math.round(v)}px / var(--ui-scale, 1))`
     this.tag.style.left = at ? place(at.x) : '50%'
-    this.tag.style.top = at ? place(at.y) : '50%'
+    // Never over the bar: it would hide the buttons there.
+    const low = this.root.getBoundingClientRect().top - TAG_CLEARANCE
+    this.tag.style.top = at ? place(Math.min(at.y, low)) : '50%'
   }
 
   public show(): void {

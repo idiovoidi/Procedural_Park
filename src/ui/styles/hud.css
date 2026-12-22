@@ -634,3 +634,18 @@ html.fit-short {
     padding: 6px 12px;
   }
 }
+
+/* The build bar takes the pen board's corner, so the board moves up under the top bar. */
+body.building #pen-inspector {
+  top: calc(var(--hud-top, 48px) + 20px);
+  bottom: auto;
+  max-height: calc(
+    (100vh / var(--ui-scale, 1)) -
+    var(--hud-top, 48px) -
+    var(--build-bar, 150px) -
+    60px
+  );
+}
+html:is(.fit-small, .fit-short) body.building #pen-inspector {
+  visibility: hidden;
+}

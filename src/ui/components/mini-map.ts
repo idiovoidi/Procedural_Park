@@ -61,7 +61,7 @@ export class MiniMap {
 
   private clear() {
     if (!this.miniMapCtx) return
-    this.miniMapCtx.fillStyle = '#1a1a2e'
+    this.miniMapCtx.fillStyle = BIOME_COLORS.default
     this.miniMapCtx.fillRect(0, 0, GAME_CONFIG.MINIMAP_SIZE, GAME_CONFIG.MINIMAP_SIZE)
   }
 
@@ -104,17 +104,25 @@ export class MiniMap {
     this.playerDot.style.top = `${Math.round(y)}px`
   }
 
+  /** One pixel a sample, drawn up smoothly, so the land reads as patches instead of squares. */
   private drawBiomes(biomes: Map<string, string>, bounds: MapBounds, mapSize: number) {
-    if (!this.miniMapCtx) return
-    const cell = Math.ceil(
-      (GAME_CONFIG.MINIMAP_BIOME_SAMPLE_STEP / (bounds.maxX - bounds.minX)) * mapSize
-    )
+    const { min, max } = GAME_CONFIG.MINIMAP_BIOME_SAMPLE_RANGE
+    const step = GAME_CONFIG.MINIMAP_BIOME_SAMPLE_STEP
+    const side = Math.floor((max - min) / step) + 1
+    const small = document.createElement('canvas')
+    small.width = side
+    small.height = side
+    const ctx = small.getContext('2d')
+    if (!this.miniMapCtx || !ctx) return
     for (const [position, biome] of biomes) {
       const [x, z] = position.split(',').map(Number)
-      const p = toMiniMap({ x, z }, bounds, mapSize)
-      this.miniMapCtx.fillStyle = BIOME_COLORS[biome] || BIOME_COLORS.default
-      this.miniMapCtx.fillRect(p.x - cell / 2, p.y - cell / 2, cell, cell)
+      ctx.fillStyle = BIOME_COLORS[biome] || BIOME_COLORS.default
+      ctx.fillRect(Math.round((x - min) / step), Math.round((z - min) / step), 1, 1)
     }
+    const from = toMiniMap({ x: min - step / 2, z: min - step / 2 }, bounds, mapSize)
+    const to = toMiniMap({ x: max + step / 2, z: max + step / 2 }, bounds, mapSize)
+    this.miniMapCtx.imageSmoothingEnabled = true
+    this.miniMapCtx.drawImage(small, from.x, from.y, to.x - from.x, to.y - from.y)
   }
 
   private drawPath(
@@ -124,15 +132,21 @@ export class MiniMap {
   ) {
     if (!this.miniMapCtx || pathPoints.length < 2) return
 
-    this.miniMapCtx.strokeStyle = '#6cf'
-    this.miniMapCtx.lineWidth = 2
     this.miniMapCtx.beginPath()
     pathPoints.forEach((point, i) => {
       const p = toMiniMap(point, bounds, mapSize)
       if (i === 0) this.miniMapCtx?.moveTo(p.x, p.y)
       else this.miniMapCtx?.lineTo(p.x, p.y)
     })
-    this.miniMapCtx.stroke()
+    // A dark line under a pale one reads over every kind of ground.
+    for (const [colour, width] of [
+      ['#142419', 5],
+      ['#f3eedb', 2],
+    ] as const) {
+      this.miniMapCtx.strokeStyle = colour
+      this.miniMapCtx.lineWidth = width
+      this.miniMapCtx.stroke()
+    }
   }
 }
 
