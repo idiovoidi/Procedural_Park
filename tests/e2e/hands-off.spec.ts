@@ -82,7 +82,7 @@ test('a stocked pen runs hands-off and sells by itself', async ({ page }) => {
   expect(result.starving).toBe(0)
   expect(result.earned).toBeGreaterThan(0)
 
-  await page.click('#tool-belt [data-tool=market]')
-  await expect(page.locator('#market-panel')).toContainText('Auto-sell floor')
+  await page.click('#park-nav [data-tool=market]')
+  await expect(page.locator('#market-panel')).toContainText('Auto-sell valve')
   expect(errors.filter((e) => !/favicon|WebGL|GPU stall/i.test(e))).toEqual([])
 })

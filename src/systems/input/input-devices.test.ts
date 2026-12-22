@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { applyDeadzone, BUTTON_ACTIONS, DEADZONE, mapPad, type PadState, readPad } from './gamepad'
+import {
+  applyDeadzone,
+  BUILD_BUTTON_ACTIONS,
+  BUTTON_ACTIONS,
+  DEADZONE,
+  mapPad,
+  type PadState,
+  readPad,
+} from './gamepad'
 import { lookDelta, VirtualStick } from './joystick'
 
 const pad = (over: Partial<PadState> = {}): PadState => ({
@@ -64,6 +72,15 @@ describe('mapPad', () => {
     }
     expect(mapPad(pad({ buttons: press(10) }), pad()).sprint).toBe(true)
     expect(mapPad(pad(), pad()).sprint).toBe(false)
+  })
+
+  it('gives build mode its own buttons', () => {
+    for (const [index, action] of Object.entries(BUILD_BUTTON_ACTIONS)) {
+      const down = pad({ buttons: press(Number(index)) })
+      expect(mapPad(down, pad(), BUILD_BUTTON_ACTIONS).pressed).toEqual([action])
+    }
+    // Feeding is nothing to do with the hammer in hand.
+    expect(mapPad(pad({ buttons: press(7) }), pad(), BUILD_BUTTON_ACTIONS).pressed).toEqual([])
   })
 
   it('handles pads with fewer axes or buttons than the standard layout', () => {

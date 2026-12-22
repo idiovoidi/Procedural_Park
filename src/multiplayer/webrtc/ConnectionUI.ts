@@ -312,7 +312,7 @@ export class ConnectionUI {
       const words = {
         disconnected: 'Offline',
         connecting: 'Connecting',
-        connected: 'Online with a friend',
+        connected: 'Connected to a friend',
         error: 'Connection failed',
       }
       text.textContent = words[status.state]
