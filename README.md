@@ -104,10 +104,11 @@ Press **H** in game for the full list.
 - **Tab** - Park map (the mini-map in the corner is always on)
 
 ### Ranching
-- **J** - Build mode (**1-9, 0** or mouse wheel pick a tool, including ponds, ground and buying land)
+- **J** - Build mode, seen from above or on foot (**C**): drag out a whole pen, **1-7** pick a piece,
+  **Ctrl+Z / Ctrl+Y** undo and redo, right-click removes
 - **F** - Feed the nearest creature: wild ones learn to trust you, your own fill up and cheer up
 - **B** - Food inventory
-- **O** - Food store
+- **O** - Food shop
 - **L** - Put down bait
 - **Y** - Crate a trusting creature
 - **Q** - Collect output from pens
@@ -115,8 +116,11 @@ Press **H** in game for the full list.
 - **U** - Market
 - **K** - Ranch Book: roster, codex and your park tier
 
-The tool belt at the bottom of the screen also opens the Contract Board, Maps (expeditions),
-Friends (trading and visits), Arena and Keepers. Hire the breeders' assistant in the Breeding den.
+- **1 to 5** - Contracts, Keepers, Travel (expeditions), Friends (trading and visits), Arena
+- **6** - Fill a pen's troughs from your bag
+
+The menus are along the top of the screen and what you do by hand is on the belt at the bottom.
+Hire the breeders' assistant in the Breeding den.
 
 ### Photos
 - **T** - Take photo
@@ -152,7 +156,7 @@ Procedural_Park/
 │   │                    #   capture, roster, breeding, codex, contracts, maps, progression,
 │   │                    #   staff, arena, social, economy, balance, savegame, camera, input, ...
 │   ├── rendering/       # Scene, models, park visuals, shaders, textures
-│   ├── ui/              # Panels and HUD (ui/components) and their managers
+│   ├── ui/              # Shared parts (ui/kit, ui/styles), panels and HUD (ui/components)
 │   ├── multiplayer/     # WebRTC, state sync, peer avatars
 │   └── main.ts          # Entry point
 ├── tests/               # Vitest setup and Playwright browser tests (tests/e2e)
