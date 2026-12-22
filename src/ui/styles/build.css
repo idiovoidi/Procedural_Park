@@ -1,0 +1,244 @@
+/* Build mode: the bar of pieces, and the tag that follows the pointer. */
+
+#build-hud {
+  position: fixed;
+  left: 50%;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(860px, calc(100vw - 20px));
+  padding: 10px 12px;
+  transform: translateX(-50%);
+  border-radius: var(--radius);
+  background: var(--hud);
+  box-shadow: var(--shadow);
+}
+
+.bh-top,
+.bh-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 14px;
+}
+.bh-tools {
+  display: flex;
+  gap: 5px;
+}
+.bh-tools .btn {
+  padding: 4px 10px;
+}
+.bh-tools .btn.active {
+  border-color: var(--warn);
+  background: var(--warn);
+  color: var(--on-marker);
+}
+
+.bh-pieces {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+}
+.bh-piece {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 96px;
+  max-width: 170px;
+  padding: 9px 6px 8px;
+  border: 2px solid transparent;
+  border-radius: var(--radius-small);
+  background: var(--pine-raised);
+  color: var(--bone);
+  line-height: 1.15;
+  cursor: pointer;
+}
+.bh-piece .icon {
+  width: 28px;
+  height: 28px;
+  stroke-width: 1.8;
+}
+.bh-piece:hover {
+  background: var(--pine-high);
+}
+.bh-piece.active {
+  border-color: var(--marker);
+  background: var(--pine-high);
+}
+.bh-piece.active .icon {
+  color: var(--marker);
+}
+.bh-label {
+  font-weight: 700;
+}
+.bh-cost {
+  color: var(--lichen);
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.bh-piece.dear .bh-cost {
+  color: var(--bad);
+}
+.bh-piece.locked {
+  color: var(--lichen);
+}
+.bh-key {
+  position: absolute;
+  top: 4px;
+  left: 8px;
+  color: var(--lichen);
+  font-size: 12px;
+  font-weight: 700;
+}
+/* A swatch under the ground pieces, so they can be told apart at a glance. */
+.bh-piece[data-piece^="ground:"] .icon {
+  color: var(--swatch, var(--bone));
+}
+[data-piece="ground:wetland"] {
+  --swatch: #8fb27a;
+}
+[data-piece="ground:forest"] {
+  --swatch: #7fae5e;
+}
+[data-piece="ground:rocky"] {
+  --swatch: #c3bdb3;
+}
+[data-piece="ground:crystal_cave"] {
+  --swatch: #c3a4f5;
+}
+[data-piece="ground:floating_islands"] {
+  --swatch: #cfe6f2;
+}
+[data-piece="ground:meadow"] {
+  --swatch: #b5dc6c;
+}
+[data-piece="pond"] .icon {
+  color: var(--water);
+}
+
+.bh-foot {
+  color: var(--lichen);
+  font-size: 14px;
+}
+.bh-about {
+  flex: 1 1 340px;
+}
+.bh-about b {
+  color: var(--bone);
+}
+.bh-stock {
+  color: var(--bone);
+  font-weight: 600;
+}
+.bh-help {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+
+.bh-status {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 5;
+  width: max-content;
+  max-width: 260px;
+  padding: 5px 11px;
+  transform: translate(18px, 18px);
+  border-radius: var(--radius-small);
+  background: var(--pine-deep);
+  color: var(--bone);
+  box-shadow: var(--shadow);
+  font-size: 15px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.bh-status.bad {
+  color: var(--bad);
+}
+/* The bar is centred with a transform, which would trap the tag's fixed position. */
+#build-hud {
+  transform: none;
+  left: max(10px, calc(50vw - 430px));
+}
+
+body.build-above canvas {
+  cursor: crosshair;
+}
+body.build-above #touch-controls {
+  display: none;
+}
+body.building #sprint-indicator {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  .bh-tools .btn span {
+    display: none;
+  }
+  .bh-tools .bh-done span {
+    display: inline;
+  }
+  body.building #mini-map {
+    display: none;
+  }
+}
+@media (max-width: 700px), (max-height: 520px) {
+  #build-hud {
+    gap: 5px;
+    padding: 7px 8px;
+  }
+  .bh-help {
+    display: none;
+  }
+  .bh-foot {
+    font-size: 13px;
+  }
+  .bh-about {
+    flex-basis: 100%;
+  }
+  .bh-top {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .tab {
+    padding: 4px 9px;
+  }
+  .bh-piece {
+    min-width: 82px;
+    padding: 6px 4px 5px;
+    font-size: 13.5px;
+  }
+  .bh-piece .icon {
+    width: 22px;
+    height: 22px;
+  }
+  .bh-key {
+    display: none;
+  }
+}
+@media (max-height: 520px) {
+  .bh-foot {
+    display: none;
+  }
+  .bh-piece {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0 6px;
+  }
+  .bh-piece .icon {
+    width: 18px;
+    height: 18px;
+  }
+  .bh-cost {
+    flex-basis: 100%;
+  }
+}

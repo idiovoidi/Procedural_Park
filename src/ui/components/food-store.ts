@@ -1,10 +1,9 @@
-import { FOOD_STORE_CSS } from './food-store-styles'
 /**
- * Food Store Component
- * Shop interface for purchasing food items
+ * Food shop
+ * Buy food for the bag, one or ten at a time.
  */
 
-import type { UICallbacks } from '@core/types'
+import { balanceTag, button, Dialog, el, row } from '../kit'
 
 export interface StoreItem {
   id: string
@@ -15,206 +14,69 @@ export interface StoreItem {
   rarity: 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary'
 }
 
-export class FoodStore {
-  private container: HTMLDivElement
-  private isOpen: boolean = false
-  private audioCallbacks: UICallbacks = {}
+const BULK = 10
+
+export class FoodStore extends Dialog {
+  private balanceTag = balanceTag()
   private onPurchaseCallback: ((itemId: string, price: number) => boolean) | null = null
-  private currentBalance: number = 0
+  private balance = 0
+  private items: StoreItem[] = []
+  private buttons: Array<{ node: HTMLButtonElement; cost: number }> = []
 
   constructor() {
-    this.container = this.createContainer()
-    document.body.appendChild(this.container)
+    super({ id: 'food-store', title: 'Food shop', icon: 'shop' })
+    this.headerSide.append(this.balanceTag.node)
   }
 
-  private createContainer(): HTMLDivElement {
-    const container = document.createElement('div')
-    container.id = 'food-store'
-    container.className = 'modal-overlay'
-    container.style.display = 'none'
-
-    container.innerHTML = `
-      <div class="food-store-modal">
-        <div class="food-store-header">
-          <h2>🏪 Food Store</h2>
-          <div class="store-balance">
-            <span class="balance-label">Your Balance:</span>
-            <span class="balance-amount">🪙 0</span>
-          </div>
-          <button class="close-btn" id="closeFoodStore">✕</button>
-        </div>
-        <div class="food-store-content">
-          <div class="store-items" id="storeItems"></div>
-        </div>
-      </div>
-    `
-
-    this.addStyles()
-    this.setupEventListeners(container)
-
-    return container
-  }
-
-  private addStyles(): void {
-    if (document.getElementById('food-store-styles')) return
-
-    const style = document.createElement('style')
-    style.id = 'food-store-styles'
-    style.textContent = FOOD_STORE_CSS
-    document.head.appendChild(style)
-  }
-
-  private setupEventListeners(container: HTMLDivElement): void {
-    const closeBtn = container.querySelector('#closeFoodStore')
-    closeBtn?.addEventListener('click', () => {
-      this.audioCallbacks.onClick?.()
-      this.close()
-    })
-
-    // Close on overlay click
-    container.addEventListener('click', (e) => {
-      if (e.target === container) {
-        this.close()
-      }
-    })
-  }
-
-  /**
-   * Set audio callbacks
-   */
-  public setAudioCallbacks(callbacks: UICallbacks): void {
-    this.audioCallbacks = callbacks
-  }
-
-  /**
-   * Set purchase callback
-   */
   public setOnPurchase(callback: (itemId: string, price: number) => boolean): void {
     this.onPurchaseCallback = callback
   }
 
-  /**
-   * Update player balance display
-   */
+  /** Update the balance, and which items it covers. */
   public updateBalance(balance: number): void {
-    this.currentBalance = balance
-    const balanceEl = this.container.querySelector('.balance-amount')
-    if (balanceEl) {
-      balanceEl.textContent = `🪙 ${balance}`
-    }
+    this.balance = balance
+    this.balanceTag.set(balance)
+    for (const { node, cost } of this.buttons) node.disabled = balance < cost
   }
 
-  /**
-   * Load store items
-   */
   public loadItems(items: StoreItem[]): void {
-    const itemsContainer = this.container.querySelector('#storeItems')
-    if (!itemsContainer) return
-
+    this.items = items
+    this.buttons = []
     if (items.length === 0) {
-      itemsContainer.innerHTML = '<div class="store-empty">No items available</div>'
+      this.body.replaceChildren(el('p', 'note', 'The shop has nothing in today.'))
       return
     }
-
-    itemsContainer.innerHTML = items
-      .map((item) => {
-        const canAfford = this.currentBalance >= item.price
-        const affordClass = canAfford ? 'affordable' : 'expensive'
-
-        return `
-          <div class="store-item ${affordClass}" data-item-id="${item.id}" data-price="${item.price}">
-            <div class="store-item-icon">${item.icon}</div>
-            <div class="store-item-rarity rarity-${item.rarity}">${item.rarity}</div>
-            <div class="store-item-name">${item.name}</div>
-            <div class="store-item-description">${item.description}</div>
-            <div class="store-item-price">🪙 ${item.price}</div>
-          </div>
-        `
-      })
-      .join('')
-
-    // Add click handlers to items
-    itemsContainer.querySelectorAll('.store-item').forEach((el) => {
-      el.addEventListener('click', () => {
-        const itemId = el.getAttribute('data-item-id')
-        const price = parseInt(el.getAttribute('data-price') || '0', 10)
-        if (itemId) {
-          this.handlePurchase(itemId, price)
+    this.body.replaceChildren(
+      el('p', 'note', 'Feed wild creatures to win their trust, and stock your troughs with it.'),
+      ...this.items.map((item) => {
+        const buy = (count: number) => {
+          const cost = item.price * count
+          const node = button(count === 1 ? `Buy 🪙 ${cost}` : `Buy ${count}: 🪙 ${cost}`, {
+            kind: count === 1 ? 'main' : undefined,
+            disabled: this.balance < cost,
+            onClick: this.act(() => this.buy(item, count)),
+          })
+          this.buttons.push({ node, cost })
+          return node
         }
+        const node = row('store-item', item.name, item.description, buy(1), buy(BULK))
+        node.dataset.itemId = item.id
+        node.prepend(el('span', 'pic', item.icon))
+        node
+          .querySelector('.row-name')
+          ?.append(el('span', `kind rarity-${item.rarity}`, item.rarity))
+        return node
       })
-    })
+    )
   }
 
-  /**
-   * Handle item purchase
-   */
-  private handlePurchase(itemId: string, price: number): void {
-    if (!this.onPurchaseCallback) return
-
-    this.audioCallbacks.onClick?.()
-
-    const success = this.onPurchaseCallback(itemId, price)
-
-    if (success) {
-      // Refresh items to update affordability
-      const items = this.getCurrentItems()
-      this.loadItems(items)
+  private buy(item: StoreItem, count: number): void {
+    for (let i = 0; i < count; i++) {
+      if (!this.onPurchaseCallback?.(item.id, item.price)) return
     }
   }
 
-  /**
-   * Get current items from DOM
-   */
-  private getCurrentItems(): StoreItem[] {
-    const items: StoreItem[] = []
-    const itemElements = this.container.querySelectorAll('.store-item')
-
-    itemElements.forEach((el) => {
-      const id = el.getAttribute('data-item-id') || ''
-      const price = parseInt(el.getAttribute('data-price') || '0', 10)
-      const icon = el.querySelector('.store-item-icon')?.textContent || ''
-      const name = el.querySelector('.store-item-name')?.textContent || ''
-      const description = el.querySelector('.store-item-description')?.textContent || ''
-      const rarityEl = el.querySelector('.store-item-rarity')
-      const rarity = (rarityEl?.textContent || 'common') as StoreItem['rarity']
-
-      items.push({ id, name, icon, description, price, rarity })
-    })
-
-    return items
-  }
-
-  /**
-   * Open the store
-   */
-  public open(): void {
-    this.isOpen = true
-    this.container.style.display = 'flex'
-  }
-
-  /**
-   * Close the store
-   */
-  public close(): void {
-    this.isOpen = false
-    this.container.style.display = 'none'
-  }
-
-  /**
-   * Toggle store visibility
-   */
-  public toggle(): void {
-    if (this.isOpen) {
-      this.close()
-    } else {
-      this.open()
-    }
-  }
-
-  /**
-   * Check if store is open
-   */
   public isStoreOpen(): boolean {
-    return this.isOpen
+    return this.isOpen()
   }
 }

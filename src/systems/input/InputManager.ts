@@ -10,6 +10,9 @@ export class InputManager {
   private bindings: InputBinding[] = []
   private callbacks: Map<InputAction, Set<InputCallback>> = new Map()
   private canvas: HTMLCanvasElement | null = null
+  /** Build mode is on (in either view): a controller's buttons build instead of acting. */
+  private building = false
+  private padConnected = false
   private lastMousePosition = { x: 0, y: 0 }
 
   /**
@@ -107,38 +110,43 @@ export class InputManager {
     this.addBinding({
       action: 'ui.toggleCollection',
       key: 'k',
-      contexts: ['game', 'ui'],
+      contexts: ['game', 'ui', 'build'],
       priority: 3,
     })
     this.addBinding({
       action: 'ui.toggleSettings',
       key: 'Escape',
-      contexts: ['game', 'ui'],
+      contexts: ['game', 'ui', 'build'],
       priority: 3,
     })
     this.addBinding({
       action: 'ui.toggleShortcuts',
       key: 'h',
-      contexts: ['game', 'ui'],
+      contexts: ['game', 'ui', 'build'],
       priority: 3,
     })
     this.addBinding({
       action: 'ui.toggleMultiplayer',
       key: 'm',
-      contexts: ['game', 'ui'],
+      contexts: ['game', 'ui', 'build'],
       priority: 3,
     })
     this.addBinding({
       action: 'ui.togglePlayerStats',
       key: 'i',
-      contexts: ['game', 'ui'],
+      contexts: ['game', 'ui', 'build'],
       priority: 3,
     })
-    this.addBinding({ action: 'ui.timeOfDay', key: 'n', contexts: ['game'], priority: 2 })
-    this.addBinding({ action: 'ui.toggleMap', key: 'Tab', contexts: ['game', 'ui'], priority: 3 })
+    this.addBinding({ action: 'ui.timeOfDay', key: 'n', contexts: ['game', 'build'], priority: 2 })
+    this.addBinding({
+      action: 'ui.toggleMap',
+      key: 'Tab',
+      contexts: ['game', 'ui', 'build'],
+      priority: 3,
+    })
 
     // Shader actions
-    this.addBinding({ action: 'shader.toggle', key: 'v', contexts: ['game'], priority: 2 })
+    this.addBinding({ action: 'shader.toggle', key: 'v', contexts: ['game', 'build'], priority: 2 })
     this.addBinding({
       action: 'shader.adjustThresholdDown',
       key: '[',
@@ -170,10 +178,20 @@ export class InputManager {
     // Food actions
     this.addBinding({ action: 'food.toggleInventory', key: 'b', contexts: ['game'], priority: 2 })
     this.addBinding({ action: 'food.feedCreature', key: 'f', contexts: ['game'], priority: 2 })
-    this.addBinding({ action: 'food.toggleStore', key: 'o', contexts: ['game'], priority: 2 })
-    this.addBinding({ action: 'market.toggle', key: 'u', contexts: ['game'], priority: 2 })
-    this.addBinding({ action: 'build.toggle', key: 'j', contexts: ['game'], priority: 2 })
-    this.addBinding({ action: 'breeding.toggle', key: 'z', contexts: ['game'], priority: 2 })
+    this.addBinding({
+      action: 'food.toggleStore',
+      key: 'o',
+      contexts: ['game', 'build'],
+      priority: 2,
+    })
+    this.addBinding({ action: 'market.toggle', key: 'u', contexts: ['game', 'build'], priority: 2 })
+    this.addBinding({ action: 'build.toggle', key: 'j', contexts: ['game', 'build'], priority: 2 })
+    this.addBinding({
+      action: 'breeding.toggle',
+      key: 'z',
+      contexts: ['game', 'build'],
+      priority: 2,
+    })
     this.addBinding({ action: 'capture.crate', key: 'y', contexts: ['game'], priority: 2 })
     this.addBinding({ action: 'capture.lure', key: 'l', contexts: ['game'], priority: 2 })
     this.addBinding({ action: 'production.collect', key: 'q', contexts: ['game'], priority: 2 })
@@ -342,6 +360,22 @@ export class InputManager {
 
   public setContext(context: InputContext) {
     this.state.currentContext = context
+  }
+
+  public setBuilding(building: boolean) {
+    this.building = building
+  }
+
+  public setPadConnected(connected: boolean) {
+    this.padConnected = connected
+  }
+
+  public isPadConnected(): boolean {
+    return this.padConnected
+  }
+
+  public isBuilding(): boolean {
+    return this.building
   }
 
   public setUIBlocking(blocking: boolean) {

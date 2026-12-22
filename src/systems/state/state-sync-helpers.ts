@@ -26,7 +26,7 @@ export class CameraStateSync {
    * Push camera state to state manager
    */
   public pushToState(): void {
-    const pos = this.camera.camera.position
+    const pos = this.camera.getPlayerPosition()
     const updates: Partial<CameraState> = {
       position: { x: pos.x, y: pos.y, z: pos.z },
     }

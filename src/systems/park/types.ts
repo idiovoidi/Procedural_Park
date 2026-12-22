@@ -57,6 +57,14 @@ export type PropKind =
   | 'valve'
   | 'farm'
   | 'den'
+/** Everything on one cell: what undo stores and puts back. */
+export interface CellState {
+  ground: BiomeType
+  water: WaterLevel
+  roof: boolean
+  props: PropKind[]
+}
+
 export const ENRICHMENT_PROPS: readonly PropKind[] = ['toy', 'shelter', 'plant']
 
 /** How well a pen holds a creature, lowest to highest. A higher level satisfies a lower need. */

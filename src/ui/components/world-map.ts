@@ -7,6 +7,7 @@ import {
   signedDistance,
 } from '@systems/layout/footprint'
 import type { WorldLayout } from '@systems/layout/WorldLayout'
+import { icon } from '../kit'
 
 /** Everything the map needs to know about the world, supplied by the game. */
 export interface WorldMapSource {
@@ -45,30 +46,6 @@ const TERRAIN_RES = 256
 const MIN_SCALE = 1.2
 const MAX_SCALE = 14
 
-const CSS = `
-#world-map { position: fixed; inset: 0; z-index: 10000; background: rgba(8, 12, 16, 0.97);
-  display: flex; flex-direction: column; font-family: inherit; color: #e8eef2; }
-#world-map.hidden { display: none; }
-#world-map .wm-bar { display: flex; align-items: center; gap: 16px; padding: 10px 18px;
-  background: rgba(20, 28, 36, 0.9); border-bottom: 1px solid rgba(255,255,255,0.12); }
-#world-map .wm-title { font-weight: 700; font-size: 16px; }
-#world-map .wm-hint { opacity: 0.65; font-size: 12px; flex: 1; }
-#world-map .wm-status { font-size: 12px; opacity: 0.85; min-width: 170px; text-align: right; }
-#world-map .wm-close { background: none; border: 1px solid rgba(255,255,255,0.3); color: inherit;
-  border-radius: 6px; padding: 4px 10px; cursor: pointer; font-size: 16px; }
-#world-map .wm-stage { position: relative; flex: 1; min-height: 0; }
-#world-map canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; }
-#world-map canvas.dragging { cursor: grabbing; }
-#world-map .wm-legend { position: absolute; left: 14px; bottom: 14px; display: flex; flex-direction: column;
-  gap: 4px; padding: 8px 10px; background: rgba(20,28,36,0.85); border-radius: 8px; font-size: 12px;
-  pointer-events: none; }
-#world-map .wm-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px;
-  vertical-align: -2px; border: 1px solid rgba(255,255,255,0.4); }
-#world-map .wm-warn { position: absolute; right: 14px; top: 14px; max-width: 260px; padding: 8px 10px;
-  background: rgba(150, 30, 30, 0.88); border-radius: 8px; font-size: 12px; pointer-events: none; }
-#world-map .wm-warn.hidden { display: none; }
-`
-
 /**
  * WorldMap
  * A full-screen, top-down view of the whole park: terrain, every structure footprint, the
@@ -98,19 +75,15 @@ export class WorldMap {
   private onOpenChange: ((open: boolean) => void) | null = null
 
   constructor() {
-    const style = document.createElement('style')
-    style.textContent = CSS
-    document.head.appendChild(style)
-
     this.root = document.createElement('div')
     this.root.id = 'world-map'
     this.root.className = 'hidden'
     this.root.innerHTML = `
       <div class="wm-bar">
-        <span class="wm-title">🗺️ Park map</span>
-        <span class="wm-hint">Drag to pan · Scroll to zoom · Double-click to recentre · Tab or Esc to close</span>
+        <h2 class="wm-title">Park map</h2>
+        <span class="wm-hint">Drag to move, scroll to zoom, double-click to see it all</span>
         <span class="wm-status"></span>
-        <button class="wm-close" title="Close (Tab)">✕</button>
+        <button type="button" class="wm-close close-btn" title="Close (Tab)" aria-label="Close"></button>
       </div>
       <div class="wm-stage">
         <canvas></canvas>
@@ -123,9 +96,11 @@ export class WorldMap {
     this.ctx = this.canvas.getContext('2d')
     this.statusEl = this.root.querySelector('.wm-status') as HTMLSpanElement
     this.warnEl = this.root.querySelector('.wm-warn') as HTMLDivElement
+    this.root.querySelector('.wm-title')?.before(icon('map', 'board-icon'))
+    this.root.querySelector('.wm-close')?.append(icon('close'))
     this.buildLegend()
     this.bindEvents()
-    // The HUD's 🗺️ button is wired in UIManager, which builds this map on first open.
+    // The HUD's map button is wired in UIManager, which builds this map on first open.
   }
 
   public setSource(source: WorldMapSource): void {
@@ -183,7 +158,7 @@ export class WorldMap {
       ['#a06ad0', 'Landmarks'],
       ['#2b2b2f', 'Railway'],
       ['#efe3b0', 'Station'],
-      ['rgba(102,204,255,0.4)', 'Build zone'],
+      ['rgba(102,204,255,0.4)', 'Where you can build'],
     ]
     const legend = this.root.querySelector('.wm-legend') as HTMLDivElement
     legend.innerHTML = items
@@ -276,7 +251,7 @@ export class WorldMap {
     this.warnEl.textContent =
       clashes.length === 0
         ? ''
-        : `⚠️ Overlap: ${clashes.map((c) => `${c.a.label} / ${c.b.label}`).join('; ')}`
+        : `Overlap: ${clashes.map((c) => `${c.a.label} / ${c.b.label}`).join('; ')}`
   }
 
   // ---- coordinates ----
@@ -312,7 +287,7 @@ export class WorldMap {
     const h = this.canvas.clientHeight
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    ctx.fillStyle = '#0b1218'
+    ctx.fillStyle = '#101d16'
     ctx.fillRect(0, 0, w, h)
 
     this.drawTerrain(ctx, source)
@@ -398,7 +373,7 @@ export class WorldMap {
     const major = 50
     const topLeft = this.toWorld(0, 0)
     const bottomRight = this.toWorld(w, h)
-    ctx.font = '10px sans-serif'
+    ctx.font = '600 12px "National Park", sans-serif'
     ctx.textBaseline = 'top'
     const line = (step: number, alpha: number, labels: boolean) => {
       ctx.strokeStyle = `rgba(255,255,255,${alpha})`

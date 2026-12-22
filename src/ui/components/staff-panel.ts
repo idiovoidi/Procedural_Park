@@ -3,7 +3,8 @@
  * Modal listing the pens with their keeper (or none), with Hire and Dismiss buttons. Pure view.
  */
 
-import type { UICallbacks } from '@core/types'
+import { penLabel } from '@systems/park'
+import { button, Dialog, el, row } from '../kit'
 
 export interface StaffPenRow {
   penId: string
@@ -24,92 +25,26 @@ export interface StaffPanelCallbacks {
   onDismiss: (penId: string) => void
 }
 
-const STYLE = `
-  #staff-panel .sp-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.08); }
-  #staff-panel .sp-sub, #staff-panel .sp-none { color: #9aa3b8; font-size: 12px; }
-  #staff-panel .sp-warn { color: #ffb36b; font-size: 12px; }
-  #staff-panel .sp-name { font-weight: bold; }
-`
-
-function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className?: string,
-  text?: string
-): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag)
-  if (className) node.className = className
-  if (text !== undefined) node.textContent = text
-  return node
-}
-
-export class StaffPanel {
-  private container: HTMLDivElement
-  private body: HTMLDivElement
-  private open_ = false
-  private audio: UICallbacks = {}
+export class StaffPanel extends Dialog {
   private callbacks: StaffPanelCallbacks = { onHire: () => {}, onDismiss: () => {} }
   private lastView: StaffPanelView | null = null
   private signature = ''
 
   constructor() {
-    this.container = el('div', 'modal-overlay')
-    this.container.id = 'staff-panel'
-    this.container.style.display = 'none'
-    const modal = el('div', 'market-modal')
-    const header = el('div', 'market-header')
-    header.append(el('h2', undefined, '🧑‍🌾 Keepers'))
-    const close = el('button', 'close-btn', '✕')
-    close.addEventListener('click', () => {
-      this.audio.onClick?.()
-      this.close()
-    })
-    header.append(close)
-    this.body = el('div', 'market-body')
-    modal.append(header, this.body)
-    this.container.append(modal)
-    this.container.addEventListener('click', (e) => {
-      if (e.target === this.container) this.close()
-    })
-    if (!document.getElementById('staff-panel-styles')) {
-      const style = document.createElement('style')
-      style.id = 'staff-panel-styles'
-      style.textContent = STYLE
-      document.head.appendChild(style)
-    }
-    document.body.appendChild(this.container)
-  }
-
-  public setAudioCallbacks(callbacks: UICallbacks): void {
-    this.audio = callbacks
+    super({ id: 'staff-panel', title: 'Keepers', icon: 'staff' })
   }
 
   public setCallbacks(callbacks: StaffPanelCallbacks): void {
     this.callbacks = callbacks
   }
 
-  public isOpen(): boolean {
-    return this.open_
-  }
-
-  public open(): void {
-    this.open_ = true
-    this.container.style.display = 'flex'
+  protected override onOpen(): void {
     if (this.lastView) this.render(this.lastView)
-  }
-
-  public close(): void {
-    this.open_ = false
-    this.container.style.display = 'none'
-  }
-
-  public toggle(): void {
-    if (this.open_) this.close()
-    else this.open()
   }
 
   public render(view: StaffPanelView): void {
     this.lastView = view
-    if (!this.open_) return
+    if (!this.isOpen()) return
     const signature = JSON.stringify(view)
     if (signature === this.signature) return
     this.signature = signature
@@ -117,28 +52,32 @@ export class StaffPanel {
     const nodes: HTMLElement[] = [
       el(
         'p',
-        'sp-none',
-        `A keeper (🪙 ${view.hireCost} to hire, 🪙 ${view.wage} a minute) restocks the troughs from your bag or by buying food, empties the bin and cheers the creatures up. You still decide everything else.`
+        'note',
+        `A keeper looks after one pen: fills its troughs from your bag or by buying food, empties the bin and cheers the creatures up. 🪙 ${view.hireCost} to hire, then 🪙 ${view.wage} a minute.`
       ),
     ]
-    if (view.pens.length === 0) nodes.push(el('p', 'sp-none', 'Build a closed pen first.'))
+    if (view.pens.length === 0) nodes.push(el('p', 'note', 'Build a closed pen first.'))
     for (const p of view.pens) {
-      const row = el('div', 'sp-row')
-      const left = el('div')
-      left.append(
-        el('div', 'sp-name', p.penId),
-        el('div', 'sp-sub', `${p.residents} creature${p.residents === 1 ? '' : 's'}`)
+      const lives = `${p.residents} creature${p.residents === 1 ? '' : 's'}`
+      const status = !p.keeper
+        ? ''
+        : p.unpaid
+          ? ', keeper unpaid and not working'
+          : ', has a keeper'
+      nodes.push(
+        row(
+          'sp-row',
+          penLabel(p.penId),
+          `${lives}${status}`,
+          button(p.keeper ? 'Dismiss' : 'Hire', {
+            kind: p.keeper ? 'quiet' : 'main',
+            disabled: !p.keeper && view.balance < view.hireCost,
+            onClick: this.act(() =>
+              p.keeper ? this.callbacks.onDismiss(p.penId) : this.callbacks.onHire(p.penId)
+            ),
+          })
+        )
       )
-      if (p.keeper && p.unpaid) left.append(el('div', 'sp-warn', 'Keeper unpaid: not working'))
-      const button = el('button', 'market-btn', p.keeper ? 'Dismiss' : 'Hire')
-      button.disabled = !p.keeper && view.balance < view.hireCost
-      button.addEventListener('click', () => {
-        this.audio.onClick?.()
-        if (p.keeper) this.callbacks.onDismiss(p.penId)
-        else this.callbacks.onHire(p.penId)
-      })
-      row.append(left, button)
-      nodes.push(row)
     }
     this.body.replaceChildren(...nodes)
   }

@@ -1,128 +1,214 @@
 /**
  * Build HUD
- * Toolbar shown while build mode is on: one slot per tool (with its number key and price)
- * and a status line describing what the current aim would do. Pure view: all text is set
- * with textContent.
+ * The bar shown while building. Tabs of pieces, each with a picture, its price and its number
+ * key; a line on what the piece in hand is for; and undo, redo, remove, the view switch and Done
+ * always in the same place. A tag beside the pointer says what a click would do and cost.
+ * Pure view: all text is set as text.
  */
 
-export interface BuildHudTool {
+import { button, el, type IconName, icon, isIcon, keyCap, setText } from '../kit'
+
+export interface BuildHudItem {
   id: string
-  /** Key that selects it ("1".."9", "0"). */
-  key: string
+  /** Name of the icon to draw. */
+  icon: string
   label: string
-  /** Price as shown under the label, e.g. "🪙 20 + 2 fibre"; empty for no price. */
+  /** Price as shown under the label, e.g. "🪙 20 + 2 fibre". */
   cost: string
+  /** False when the player can't pay for one right now. */
+  affordable: boolean
+  /** Why it can't be built yet ("Opens at the Curator tier"), or null. */
+  lock: string | null
 }
 
-const STYLE = `
-  #build-hud {
-    position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%);
-    z-index: 900; display: none; flex-direction: column; align-items: center; gap: 8px;
-    font-family: system-ui, sans-serif; pointer-events: none;
-  }
-  #build-hud .bh-status {
-    background: rgba(15, 18, 28, 0.88); color: #e8e8e8; padding: 6px 14px;
-    border-radius: 8px; font-size: 14px; border: 1px solid rgba(255,255,255,0.15);
-  }
-  #build-hud .bh-status.bad { color: #ff9a9a; border-color: rgba(255,120,120,0.5); }
-  #build-hud .bh-status.good { color: #9af0b0; border-color: rgba(120,255,160,0.4); }
-  #build-hud .bh-bar { display: flex; gap: 6px; }
-  #build-hud .bh-slot {
-    pointer-events: auto; cursor: pointer;
-    min-width: 66px; padding: 6px 8px; text-align: center; border-radius: 8px;
-    background: rgba(15, 18, 28, 0.85); color: #cfd3e0; font-size: 12px;
-    border: 2px solid rgba(255,255,255,0.12);
-  }
-  #build-hud .bh-slot.active { border-color: #ffd700; color: #fff; background: rgba(60, 50, 10, 0.9); }
-  #build-hud .bh-key { display: block; font-weight: bold; color: #ffd700; font-size: 13px; }
-  #build-hud .bh-cost { display: block; color: #ffd700; opacity: 0.85; }
-  #build-hud .bh-hint { color: #9aa3b8; font-size: 12px; }
-  /* Small screens (phones in landscape): wrap the tools, shrink them and drop the hint. */
-  @media (max-height: 480px), (max-width: 700px) {
-    #build-hud { bottom: 108px; max-width: 94vw; gap: 4px; }
-    #build-hud .bh-bar { flex-wrap: wrap; justify-content: center; gap: 3px; }
-    #build-hud .bh-slot { min-width: 40px; padding: 2px 4px; font-size: 10px; }
-    #build-hud .bh-key, #build-hud .bh-cost { font-size: 10px; }
-    #build-hud .bh-hint { display: none; }
-    #build-hud .bh-status { font-size: 12px; padding: 4px 10px; }
-  }
-  /* With touch controls on, leave the right edge to their buttons. */
-  body.touch-mode #build-hud { max-width: calc(100vw - 230px); left: calc(50% - 100px); }
-`
+export interface BuildHudView {
+  tabs: ReadonlyArray<{ id: string; label: string }>
+  /** The tab on show and its pieces. */
+  tab: string
+  items: readonly BuildHudItem[]
+  /** The piece in hand, or "remove". */
+  active: string
+  title: string
+  about: string
+  /** What the player carries of the materials the piece needs, e.g. "You have 24 fibre." */
+  stock: string
+  canUndo: boolean
+  canRedo: boolean
+  above: boolean
+}
+
+export interface BuildHudCallbacks {
+  onSelect: (itemId: string) => void
+  onTab: (tabId: string) => void
+  onRemove: () => void
+  onUndo: () => void
+  onRedo: () => void
+  onToggleView: () => void
+  onDone: () => void
+}
+
+export type StatusTone = 'good' | 'bad' | 'neutral'
+
+const HELP_ABOVE: ReadonlyArray<[string, string]> = [
+  ['WASD', 'move'],
+  ['Q E', 'turn'],
+  ['Wheel', 'zoom'],
+  ['Right-click', 'remove'],
+  ['C', 'build on foot'],
+]
+const HELP_WALK: ReadonlyArray<[string, string]> = [
+  ['Click', 'build'],
+  ['Right-click', 'remove'],
+  ['Wheel', 'change piece'],
+  ['C', 'view from above'],
+]
+const HELP_TOUCH: ReadonlyArray<[string, string]> = [
+  ['Tap or drag', 'build'],
+  ['Two fingers', 'move, zoom and turn'],
+]
 
 export class BuildHud {
   private root: HTMLDivElement
-  private bar: HTMLDivElement
-  private status: HTMLDivElement
-  private slots = new Map<string, HTMLDivElement>()
+  private tag: HTMLDivElement
+  private tabs = el('div', 'tabs')
+  private pieces = el('div', 'bh-pieces')
+  private about = el('div', 'bh-about')
+  private help = el('div', 'bh-help')
+  private undo: HTMLButtonElement
+  private redo: HTMLButtonElement
+  private remove: HTMLButtonElement
+  private viewSwitch: HTMLButtonElement
+  private callbacks: BuildHudCallbacks | null = null
+  private lastView = ''
   private lastStatus = ''
-  private onSelect: (toolId: string) => void = () => {}
+  private touch = false
 
   constructor() {
-    this.root = document.createElement('div')
+    this.root = el('div')
     this.root.id = 'build-hud'
+    this.root.style.display = 'none'
 
-    this.status = document.createElement('div')
-    this.status.className = 'bh-status'
-    this.bar = document.createElement('div')
-    this.bar.className = 'bh-bar'
-    const hint = document.createElement('div')
-    hint.className = 'bh-hint'
-    hint.textContent =
-      'Click to build · right-click to remove · 1-9/0 or mouse wheel to switch · J to leave'
-
-    this.root.append(this.status, this.bar, hint)
-    document.body.appendChild(this.root)
-
-    if (!document.getElementById('build-hud-styles')) {
-      const style = document.createElement('style')
-      style.id = 'build-hud-styles'
-      style.textContent = STYLE
-      document.head.appendChild(style)
+    const tool = (name: IconName, label: string, key: string, act: () => void) => {
+      const node = button(label, {
+        icon: name,
+        kind: 'quiet',
+        title: key ? `${label} (${key})` : label,
+        onClick: act,
+      })
+      node.setAttribute('aria-label', label)
+      return node
     }
+    this.undo = tool('undo', 'Undo', 'Ctrl+Z', () => this.callbacks?.onUndo())
+    this.redo = tool('redo', 'Redo', 'Ctrl+Y', () => this.callbacks?.onRedo())
+    this.remove = tool('remove', 'Remove', 'X', () => this.callbacks?.onRemove())
+    this.remove.dataset.tool = 'remove'
+    this.viewSwitch = tool('walk', 'On foot', 'C', () => this.callbacks?.onToggleView())
+    const done = button('Done', { kind: 'main', title: 'Leave build mode (J)' })
+    done.classList.add('bh-done')
+    done.addEventListener('click', () => this.callbacks?.onDone())
+
+    const top = el('div', 'bh-top')
+    const tools = el('div', 'bh-tools')
+    tools.append(this.undo, this.redo, this.remove, this.viewSwitch, done)
+    top.append(this.tabs, tools)
+    const foot = el('div', 'bh-foot')
+    foot.append(this.about, this.help)
+    this.root.append(top, this.pieces, foot)
+
+    this.tag = el('div', 'bh-status')
+    this.tag.id = 'build-tag'
+    this.tag.setAttribute('role', 'status')
+    this.root.append(this.tag)
+    document.body.append(this.root)
   }
 
-  /** Called when the player clicks a tool slot. */
-  public setOnSelect(callback: (toolId: string) => void): void {
-    this.onSelect = callback
+  public setCallbacks(callbacks: BuildHudCallbacks): void {
+    this.callbacks = callbacks
   }
 
-  public setTools(tools: BuildHudTool[]): void {
-    this.bar.replaceChildren()
-    this.slots.clear()
-    for (const tool of tools) {
-      const slot = document.createElement('div')
-      slot.className = 'bh-slot'
-      const key = document.createElement('span')
-      key.className = 'bh-key'
-      key.textContent = tool.key
-      const label = document.createElement('span')
-      label.textContent = tool.label
-      const cost = document.createElement('span')
-      cost.className = 'bh-cost'
-      cost.textContent = tool.cost
-      slot.append(key, label, cost)
-      slot.addEventListener('click', () => this.onSelect(tool.id))
-      this.bar.append(slot)
-      this.slots.set(tool.id, slot)
-    }
+  public setTouch(touch: boolean): void {
+    this.touch = touch
+    this.lastView = ''
   }
 
-  public setActive(toolId: string): void {
-    for (const [id, slot] of this.slots) slot.classList.toggle('active', id === toolId)
+  public render(view: BuildHudView): void {
+    const signature = JSON.stringify(view)
+    if (signature === this.lastView) return
+    this.lastView = signature
+
+    this.tabs.replaceChildren(
+      ...view.tabs.map((t, i) => {
+        const node = el('button', t.id === view.tab ? 'tab active' : 'tab', t.label)
+        node.type = 'button'
+        node.dataset.tab = t.id
+        node.title = `${t.label} (Shift+${i + 1})`
+        node.setAttribute('aria-pressed', String(t.id === view.tab))
+        node.addEventListener('click', () => this.callbacks?.onTab(t.id))
+        return node
+      })
+    )
+
+    this.pieces.replaceChildren(
+      ...view.items.map((item, i) => {
+        const node = el('button', 'bh-piece')
+        node.type = 'button'
+        node.dataset.piece = item.id
+        node.classList.toggle('active', item.id === view.active)
+        node.classList.toggle('locked', item.lock !== null)
+        node.classList.toggle('dear', !item.affordable && item.lock === null)
+        node.setAttribute('aria-pressed', String(item.id === view.active))
+        if (item.lock) node.title = item.lock
+        node.append(
+          el('span', 'bh-key', String(i + 1)),
+          icon(item.lock ? 'lock' : isIcon(item.icon) ? item.icon : 'build'),
+          el('span', 'bh-label', item.label),
+          el('span', 'bh-cost', item.cost)
+        )
+        node.addEventListener('click', () => this.callbacks?.onSelect(item.id))
+        return node
+      })
+    )
+
+    this.about.replaceChildren(el('b', undefined, view.title), ` ${view.about}`)
+    if (view.stock) this.about.append(' ', el('span', 'bh-stock', view.stock))
+
+    const help = this.touch ? HELP_TOUCH : view.above ? HELP_ABOVE : HELP_WALK
+    this.help.replaceChildren(
+      ...help.map(([key, what]) => {
+        const node = el('span')
+        node.append(keyCap(key), ` ${what}`)
+        return node
+      })
+    )
+
+    this.undo.disabled = !view.canUndo
+    this.redo.disabled = !view.canRedo
+    this.remove.classList.toggle('active', view.active === 'remove')
+    this.remove.setAttribute('aria-pressed', String(view.active === 'remove'))
+    this.viewSwitch.replaceChildren(
+      icon(view.above ? 'walk' : 'above'),
+      el('span', undefined, view.above ? 'On foot' : 'From above')
+    )
   }
 
-  /** Update the status line; ignores repeats so it can be called every frame. */
-  public setStatus(text: string, tone: 'good' | 'bad' | 'neutral'): void {
+  /** What a click would do right now; empty hides the tag. Ignores repeats, so call it freely. */
+  public setStatus(text: string, tone: StatusTone): void {
     const signature = `${tone}|${text}`
     if (signature === this.lastStatus) return
     this.lastStatus = signature
-    this.status.textContent = text
-    this.status.className = `bh-status ${tone === 'neutral' ? '' : tone}`.trim()
+    setText(this.tag, text)
+    this.tag.className = `bh-status ${tone}`
+    this.tag.classList.toggle('hidden', text === '')
+  }
+
+  /** Put the tag beside the pointer, or back under the crosshair with null. */
+  public moveStatus(at: { x: number; y: number } | null): void {
+    this.tag.style.left = at ? `${Math.round(at.x)}px` : '50%'
+    this.tag.style.top = at ? `${Math.round(at.y)}px` : '50%'
   }
 
   public show(): void {
-    this.root.style.display = 'flex'
+    this.root.style.display = ''
   }
 
   public hide(): void {

@@ -2,6 +2,7 @@ import { GAME_CONFIG } from '@core/constants'
 import { describeOffspring, sampleOffspring } from '@systems/breeding'
 import { generateSpeciesName } from '@systems/creatures/genome'
 import { getRarityTier } from '@systems/economy'
+import { penLabel } from '@systems/park'
 import { describeRelation, relatedness } from '@systems/roster'
 import { assistantTargets, targetId } from '@systems/staff'
 import type { BreedingAssistantView, BreedingView } from '@ui/components/breeding-panel'
@@ -73,8 +74,8 @@ export class BreedingUIManager {
     currency.onBalanceChange(refresh)
     this.systems.assistant.onChange(refresh)
     // Progress bars: once a second while open.
-    simClock.onTick((tick) => {
-      if (panel.isOpen() && tick % 1 === 0) this.refresh()
+    simClock.onTick(() => {
+      if (panel.isOpen()) this.refresh()
     })
   }
 
@@ -173,7 +174,7 @@ export class BreedingUIManager {
       const residents = roster.getByPen(id).length
       return {
         penId: id,
-        label: `${id}: ${status.free}/${status.dens} den free, ${residents} creature${residents === 1 ? '' : 's'}`,
+        label: `${penLabel(id)}: ${status.free} of ${status.dens} den${status.dens === 1 ? '' : 's'} free, ${residents} creature${residents === 1 ? '' : 's'}`,
       }
     })
 
@@ -209,7 +210,7 @@ export class BreedingUIManager {
       }
       samples = sampleOffspring(a.genome, b.genome).map((g) => ({
         name: generateSpeciesName(g),
-        detail: `${g.archetype} · ${g.size} · ${getRarityTier(g.rarity).name}`,
+        detail: `${g.archetype}, ${g.size}, ${getRarityTier(g.rarity).name}`,
       }))
     }
 

@@ -18,6 +18,7 @@ import {
   DisplaySettingsManager,
   ExpeditionManager,
   FoodSystemManager,
+  HudManager,
   MapUIManager,
   MarketUIManager,
   PhotoManager,
@@ -45,6 +46,7 @@ export class Game {
   private social!: SocialManager
   private arenaUI!: ArenaUIManager
   private staffUI!: StaffUIManager
+  private hud!: HudManager
   private touch!: TouchManager
   private display!: DisplaySettingsManager
   private saveLoad!: SaveLoadManager
@@ -93,6 +95,7 @@ export class Game {
       this.arenaUI = new ArenaUIManager(this.systems, () => this.social)
       this.staffUI = new StaffUIManager(this.systems)
       this.toolBelt = new ToolBeltManager(this.systems, {
+        bag: () => this.food.toggleInventory(),
         feed: () => this.food.feedNearestCreature(),
         lure: () => this.systems.capture.placeLure(),
         crate: () => this.systems.capture.tryCapture(),
@@ -170,6 +173,8 @@ export class Game {
       // Bring back the ranch from the last session, if there was one
       this.saveLoad.restoreOnStartup()
       this.applyTimeOfDay(this.systems.simClock.getTick(), false)
+      this.hud = new HudManager(this.systems)
+      this.hud.initialize()
 
       // Hide loading screen and transition to playing state
       setTimeout(() => {
@@ -232,13 +237,7 @@ export class Game {
       this.systems.multiplayer.toggleUI()
     }
 
-    ui.onToggleBuild = () => {
-      this.systems.build.toggle()
-    }
-
-    ui.onToggleBreeding = () => {
-      this.breedingUI.toggle()
-    }
+    ui.onTogglePlayerStats = () => this.togglePlayerStats()
 
     ui.onToggleRanchBook = () => {
       this.ranchBook.toggle()

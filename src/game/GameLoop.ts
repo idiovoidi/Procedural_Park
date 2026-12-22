@@ -153,7 +153,7 @@ export class GameLoop {
    */
   private updateMiniMap(): void {
     const { ui, camera } = this.systems
-    const pos = camera.camera.position
+    const pos = camera.getPlayerPosition()
     ui.updateMiniMapPlayerPosition(pos.x, pos.z)
   }
 

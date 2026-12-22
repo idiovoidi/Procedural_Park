@@ -1,0 +1,547 @@
+/* What single menus add to the shared parts in kit.css. */
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.board .section-head h3 {
+  margin: 0;
+}
+
+.pic {
+  width: 34px;
+  flex: none;
+  font-size: 27px;
+  line-height: 1;
+  text-align: center;
+}
+.kind {
+  margin-left: 9px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 18px;
+}
+.form {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px 12px;
+}
+.form label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-weight: 700;
+}
+.form label:first-child {
+  grid-column: 1 / -1;
+}
+.form select {
+  width: 100%;
+  font-weight: 500;
+}
+.form + .note {
+  margin-top: 12px;
+}
+.bars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 5px;
+  color: var(--lichen);
+  font-size: 14px;
+}
+.bars > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.board ul {
+  margin: 0 0 14px;
+  padding-left: 20px;
+}
+
+/* Market */
+.market-resource .price {
+  min-width: 88px;
+  text-align: right;
+}
+
+/* Contracts */
+.contract .price {
+  font-size: 18px;
+}
+
+/* Breeding den */
+.samples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sample {
+  display: grid;
+  flex: 1 1 170px;
+  padding: 9px 12px;
+  border-radius: var(--radius-small);
+  background: var(--pine-raised);
+}
+.sample span {
+  color: var(--lichen);
+  font-size: 14px;
+}
+.breed-odds {
+  margin-bottom: 12px;
+}
+
+/* Ranch book */
+.swatch {
+  align-self: flex-start;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  flex: none;
+  border: 2px solid rgba(243, 238, 219, 0.55);
+  border-radius: 50%;
+}
+.rb-rename {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.rb-rename:hover {
+  text-decoration: underline;
+}
+.rb-row select {
+  width: 200px;
+}
+.rb-row .row-side {
+  flex-direction: column;
+  align-items: flex-end;
+}
+.rb-fact {
+  font-size: 14px;
+}
+.rb-hint {
+  color: var(--marker);
+  font-size: 14px;
+}
+.park-rank {
+  margin: 0 0 4px;
+  font-size: 22px;
+  font-weight: 700;
+}
+.goal {
+  display: grid;
+  grid-template-columns: 150px 1fr 170px;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.goal .meter {
+  width: 100%;
+  height: 10px;
+}
+.goal .price {
+  text-align: right;
+}
+
+/* Arena */
+.ap-report {
+  margin-bottom: 14px;
+}
+.win {
+  color: var(--good);
+  font-weight: 700;
+}
+.loss {
+  color: var(--bad);
+  font-weight: 700;
+}
+.even {
+  font-weight: 700;
+}
+
+/* Settings */
+.setting label {
+  cursor: pointer;
+}
+.setting-value {
+  min-width: 74px;
+  text-align: right;
+  font-weight: 600;
+}
+
+/* Help */
+.key-groups {
+  columns: 3 260px;
+  column-gap: 32px;
+}
+.key-groups section {
+  break-inside: avoid;
+  margin-bottom: 18px;
+}
+.board .key-groups h3 {
+  margin: 0 0 6px;
+}
+.key-groups dl {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  gap: 5px 12px;
+  margin: 0;
+}
+.key-groups dd {
+  margin: 0;
+}
+
+/* Photos and saved cards */
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+}
+.photo {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 10px;
+  padding: 6px 6px 8px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: var(--pine-raised);
+  color: var(--bone);
+  text-align: left;
+  cursor: pointer;
+}
+.photo:hover {
+  background: var(--pine-high);
+}
+.photo img,
+.saved-card img {
+  grid-column: 1 / -1;
+  width: 100%;
+  border-radius: 4px;
+}
+.photo span {
+  padding-left: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.photo b {
+  padding-right: 4px;
+}
+.photo-large {
+  display: block;
+  max-width: 100%;
+  max-height: 62vh;
+  margin: 0 auto;
+  border-radius: 4px;
+}
+.photo-caption {
+  margin: 10px 0 0;
+  text-align: center;
+  font-weight: 700;
+}
+.saved-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 8px 10px;
+  border-radius: var(--radius-small);
+  background: var(--pine-raised);
+}
+.saved-card .row-side {
+  justify-content: flex-start;
+  gap: 5px;
+  margin-top: auto;
+}
+.saved-card .btn {
+  padding: 4px 9px;
+}
+
+/* Saves */
+.storage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+}
+.storage .btn {
+  margin-left: auto;
+}
+
+/* Profile */
+.profile {
+  display: grid;
+  grid-template-columns: 250px 1fr;
+  gap: 24px;
+}
+.profile canvas {
+  /* biome-ignore lint/complexity/noImportantStyles: three.js writes the drawing size inline */
+  width: 100% !important;
+  /* biome-ignore lint/complexity/noImportantStyles: three.js writes the drawing size inline */
+  height: auto !important;
+  border-radius: var(--radius-small);
+}
+.facts {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px 14px;
+  margin: 12px 0 0;
+}
+.facts dt {
+  color: var(--lichen);
+}
+.facts dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.profile-main h3:first-child {
+  margin-top: 0;
+}
+.tier-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tier-count {
+  display: grid;
+  flex: 1 1 88px;
+  padding: 8px 12px;
+  border-radius: var(--radius-small);
+  background: var(--pine-raised);
+}
+.tier-count b {
+  font-size: 21px;
+  line-height: 1.2;
+}
+.tier-count span {
+  font-size: 14px;
+  font-weight: 600;
+}
+.bag-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(94px, 1fr));
+  gap: 6px;
+}
+.bag-item {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 9px 5px;
+  border-radius: var(--radius-small);
+  background: var(--pine-raised);
+  font-size: 14px;
+  text-align: center;
+}
+.bag-item b {
+  position: absolute;
+  top: 4px;
+  right: 8px;
+}
+
+/* Park map: the whole window */
+#world-map {
+  position: fixed;
+  inset: 0;
+  z-index: 1550;
+  display: flex;
+  flex-direction: column;
+  background: var(--pine-deep);
+}
+.wm-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px 10px 18px;
+  background: var(--pine);
+}
+.wm-bar h2 {
+  margin: 0;
+  font-size: 22px;
+}
+.wm-hint {
+  flex: 1;
+  color: var(--lichen);
+}
+.wm-status {
+  color: var(--lichen);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.wm-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.wm-stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+.wm-stage canvas.dragging {
+  cursor: grabbing;
+}
+.wm-legend,
+.wm-warn {
+  position: absolute;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--hud);
+  font-size: 14px;
+  pointer-events: none;
+}
+.wm-legend {
+  left: 14px;
+  bottom: 14px;
+  display: grid;
+  gap: 4px;
+}
+.wm-legend i {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  margin-right: 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  vertical-align: -2px;
+}
+.wm-warn {
+  top: 14px;
+  right: 14px;
+  max-width: 260px;
+  color: var(--warn);
+}
+
+/* Touch */
+#touch-controls {
+  position: fixed;
+  inset: 0;
+  z-index: 700;
+  display: none;
+  pointer-events: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#touch-controls.on {
+  display: block;
+}
+.tc-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  pointer-events: auto;
+  touch-action: none;
+}
+.tc-move {
+  left: 0;
+  width: 45%;
+}
+.tc-look {
+  right: 0;
+  width: 55%;
+}
+.tc-ring,
+.tc-knob {
+  position: absolute;
+  display: none;
+  border: 2px solid rgba(243, 238, 219, 0.6);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.tc-ring {
+  width: 120px;
+  height: 120px;
+  margin: -60px 0 0 -60px;
+  background: rgba(20, 36, 27, 0.25);
+}
+.tc-knob {
+  width: 52px;
+  height: 52px;
+  margin: -26px 0 0 -26px;
+  background: rgba(243, 238, 219, 0.45);
+}
+.tc-buttons {
+  position: absolute;
+  right: calc(12px + env(safe-area-inset-right));
+  top: 50%;
+  display: grid;
+  grid-template-columns: repeat(2, 52px);
+  gap: 9px;
+  transform: translateY(-50%);
+  pointer-events: auto;
+}
+.tc-btn {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 2px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--hud);
+  color: var(--bone);
+  font-size: 20px;
+  touch-action: none;
+}
+.tc-btn:active,
+.tc-btn.down {
+  background: var(--marker);
+  color: var(--on-marker);
+}
+/* Placing by crosshair is for build mode; the rest is for walking about. */
+body:not(.building) .tc-btn[data-touch="place"],
+body.building .tc-btn:is([data-touch="crate"], [data-touch="feed"], [data-touch="photo"]) {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .market-modal .row {
+    flex-wrap: wrap;
+  }
+  .market-modal .row-words {
+    flex: 1 1 200px;
+  }
+  .rb-row .row-side {
+    flex-direction: row;
+  }
+  .form,
+  .profile {
+    grid-template-columns: 1fr;
+  }
+  .profile-side {
+    display: grid;
+    grid-template-columns: 130px 1fr;
+    gap: 16px;
+  }
+  .goal {
+    grid-template-columns: 1fr auto;
+  }
+  .goal .meter {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .wm-hint {
+    display: none;
+  }
+  .wm-status {
+    flex: 1;
+  }
+}

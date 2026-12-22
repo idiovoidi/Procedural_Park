@@ -21,6 +21,7 @@ import { Gallery } from '../components/gallery'
 import { MapPanel } from '../components/map-panel'
 import type { MarketPanel, MarketPanelCallbacks, MarketView } from '../components/market-panel'
 import { MiniMap } from '../components/mini-map'
+import { ParkPrompt, type PromptView } from '../components/park-prompt'
 import { type InventoryItem, PlayerStats } from '../components/player-stats'
 import type { RanchBook, RanchBookCallbacks, RanchBookView } from '../components/ranch-book'
 import { SaveLoadMenu } from '../components/save-load-menu'
@@ -32,6 +33,7 @@ import { ToolBelt } from '../components/tool-belt'
 import { TouchControls } from '../components/touch-controls'
 import type { TradePanel, TradePanelCallbacks, TradePanelView } from '../components/trade-panel'
 import type { WorldMap, WorldMapSource } from '../components/world-map'
+import { icon, isIcon } from '../kit'
 import { LazyBalancePanel, LazyPanel, LazyTabbedPanel } from '../lazy-panel'
 
 type RanchBookTab = Parameters<RanchBook['openTab']>[0]
@@ -80,15 +82,8 @@ export class UIManager {
   private arenaPanel: LazyArenaPanel
   private staffPanel: StaffPanel
   private touchControls: TouchControls
-  private toggleBreedingBtn: HTMLButtonElement
-  private toggleMarketBtn: HTMLButtonElement
-  private toggleBuildBtn: HTMLButtonElement
-  private toggleMultiplayerBtn: HTMLButtonElement
-  private toggleFoodInventoryBtn: HTMLButtonElement
-  private restartRideBtn: HTMLButtonElement
-  private toggleSaveLoadBtn: HTMLButtonElement
-  private togglePlayerStatsBtn: HTMLButtonElement
-  private toggleCollectionBtn: HTMLButtonElement
+  private prompt = new ParkPrompt()
+  private creatureInfoShown = true
   private audioCallbacks: UICallbacks = {}
   /** The shader debug panel, built on first open (its code loads then, see ensureShaderDebugUI). */
   private shaderDebugUI: ShaderDebugUI | null = null
@@ -96,7 +91,6 @@ export class UIManager {
   /** What the panel shows; kept while it isn't built so it opens up to date. */
   private shaderDebugConfig: ShaderConfig | null = null
   private shaderAutoPerformance: boolean | null = null
-  private shaderStatusIndicator: HTMLDivElement | null = null
 
   constructor() {
     this.gallery = new Gallery()
@@ -142,26 +136,12 @@ export class UIManager {
     this.staffPanel = new StaffPanel()
     this.touchControls = new TouchControls()
 
-    this.toggleMultiplayerBtn = document.getElementById('toggleMultiplayer') as HTMLButtonElement
-    this.toggleMarketBtn = document.getElementById('toggleMarket') as HTMLButtonElement
-    this.toggleBuildBtn = document.getElementById('toggleBuild') as HTMLButtonElement
-    this.toggleBreedingBtn = document.getElementById('toggleBreeding') as HTMLButtonElement
-    this.toggleFoodInventoryBtn = document.getElementById(
-      'toggleFoodInventory'
-    ) as HTMLButtonElement
-    this.restartRideBtn = document.getElementById('restartRide') as HTMLButtonElement
-    this.toggleSaveLoadBtn = document.getElementById('toggleSaveLoad') as HTMLButtonElement
-    this.togglePlayerStatsBtn = document.getElementById('togglePlayerStats') as HTMLButtonElement
-    this.toggleCollectionBtn = document.getElementById('toggleCollection') as HTMLButtonElement
-
-    if (!this.toggleSaveLoadBtn) {
-      console.error('toggleSaveLoad button not found in DOM!')
-    } else {
-      log.debug('toggleSaveLoad button found:', this.toggleSaveLoadBtn)
+    for (const node of document.querySelectorAll<HTMLElement>('#hud [data-icon]')) {
+      const name = node.dataset.icon ?? ''
+      if (isIcon(name)) node.append(icon(name))
+      if (node.title) node.setAttribute('aria-label', node.title)
     }
-
     this.setupEventListeners()
-    this.createShaderStatusIndicator()
   }
 
   public setAudioCallbacks(callbacks: UICallbacks) {
@@ -185,79 +165,30 @@ export class UIManager {
   }
 
   private setupEventListeners() {
-    this.toggleBreedingBtn?.addEventListener('click', () => {
-      this.audioCallbacks.onClick?.()
-      this.onToggleBreeding?.()
-    })
-
-    this.toggleBuildBtn?.addEventListener('click', () => {
-      this.audioCallbacks.onClick?.()
-      this.onToggleBuild?.()
-    })
-
-    document.getElementById('toggleMap')?.addEventListener('click', () => this.toggleWorldMap())
-
-    this.toggleMarketBtn?.addEventListener('click', () => {
-      this.audioCallbacks.onClick?.()
-      this.marketPanel.toggle()
-    })
-
-    this.toggleMultiplayerBtn?.addEventListener('click', () => {
-      this.audioCallbacks.onClick?.()
-      this.toggleMultiplayer()
-    })
-
-    // Setup save/load button
-    if (this.toggleSaveLoadBtn) {
-      log.debug('Adding click listener to save/load button')
-      this.toggleSaveLoadBtn.addEventListener('click', () => {
-        log.debug('Save/load button clicked!')
+    const onClick = (id: string, action: () => void) =>
+      document.getElementById(id)?.addEventListener('click', () => {
         this.audioCallbacks.onClick?.()
-        this.toggleSaveLoadMenu()
+        action()
       })
-    } else {
-      console.error('Cannot add listener: toggleSaveLoadBtn is null')
-    }
-
-    // Setup player stats button
-    if (this.togglePlayerStatsBtn) {
-      this.togglePlayerStatsBtn.addEventListener('click', () => {
-        this.audioCallbacks.onClick?.()
-        this.togglePlayerStats()
-      })
-    }
-
-    // Setup collection button
-    if (this.toggleCollectionBtn) {
-      this.toggleCollectionBtn.addEventListener('click', () => {
-        this.audioCallbacks.onClick?.()
-        this.toggleCollection()
-      })
-    }
-
-    // Setup food inventory button
-    if (this.toggleFoodInventoryBtn) {
-      this.toggleFoodInventoryBtn.addEventListener('click', () => {
-        this.audioCallbacks.onClick?.()
-        this.toggleFoodInventory()
-      })
-    }
-
-    // Setup restart button
-    this.restartRideBtn?.addEventListener('click', () => {
-      this.onRestartRide?.()
-    })
+    onClick('toggleMap', () => this.toggleWorldMap())
+    onClick('mini-map', () => this.toggleWorldMap())
+    onClick('toggleMultiplayer', () => this.toggleMultiplayer())
+    onClick('toggleSaveLoad', () => this.toggleSaveLoadMenu())
+    onClick('togglePlayerStats', () => this.onTogglePlayerStats?.())
 
     // Wire up settings callbacks
     this.settings.onRideSpeedChange = (speed) => this.onRideSpeedChange?.(speed)
-    this.settings.onClearGallery = () => this.onClearGallery?.()
+    this.settings.onRestartRide = () => this.onRestartRide?.()
+    this.gallery.onClear = () => this.onClearGallery?.()
+    this.gallery.onSavedCards = () => this.creatureCollection.open()
     this.settings.onTimeOfDay = () => this.onTimeOfDay?.()
     this.settings.onShaderConfigChange = (config) => this.onShaderConfigChange?.(config)
     this.settings.onShaderToggle = (enabled) => this.onShaderToggle?.(enabled)
     this.settings.onShaderPresetLoad = (preset) => this.onShaderPresetLoad?.(preset)
     this.settings.onAutoPerformanceToggle = (enabled) => this.onAutoPerformanceToggle?.(enabled)
-    this.settings.onShowCreatureInfoChange = (enabled) =>
-      this.toast.setShowCreatureInfoEnabled(enabled)
+    this.settings.onShowCreatureInfoChange = (enabled) => {
+      this.creatureInfoShown = enabled
+    }
     this.settings.onShaderSettingsClick = () => this.toggleShaderDebugUI()
     // F4 opens the shader debug panel, which loads on first use.
     document.addEventListener('keydown', (e) => {
@@ -277,8 +208,7 @@ export class UIManager {
   public onShaderPresetLoad?: SettingsCallbacks['onShaderPresetLoad']
   public onAutoPerformanceToggle?: SettingsCallbacks['onAutoPerformanceToggle']
   public onToggleMultiplayer?: () => void
-  public onToggleBuild?: () => void
-  public onToggleBreeding?: () => void
+  public onTogglePlayerStats?: () => void
   public onToggleRanchBook?: () => void
   public onToggleSaveLoad?: () => void
 
@@ -289,12 +219,10 @@ export class UIManager {
 
   public addPhotoToGallery(dataUrl: string, score: number, creatureName?: string) {
     this.gallery.addPhoto(dataUrl, score, creatureName)
-    this.toast.addPhoto(score)
   }
 
   public clearGallery() {
     this.gallery.clear()
-    this.toast.clearStats()
   }
 
   // Settings methods
@@ -302,7 +230,7 @@ export class UIManager {
     this.settings.toggle()
   }
 
-  /** Say the time of day (N), exactly as the 🕗 button does. */
+  /** Say the time of day (N), exactly as the clock on the park sign does. */
   public showTimeOfDay(): void {
     this.settings.showTimeOfDay()
   }
@@ -380,7 +308,6 @@ export class UIManager {
 
   // Save/Load methods
   public toggleSaveLoadMenu() {
-    log.debug('toggleSaveLoadMenu called')
     this.saveLoadMenu.toggle()
   }
 
@@ -397,12 +324,19 @@ export class UIManager {
     this.toast.showScore(score)
   }
 
-  public showCreatureInfo(name: string, distance: number, rarity: number) {
-    this.toast.showCreatureInfo(name, distance, rarity)
+  /** The line above the tool belt, or null for none. */
+  public showPrompt(view: PromptView | null) {
+    this.prompt.show(view)
   }
 
-  public hideCreatureInfo() {
-    this.toast.hideCreatureInfo()
+  /** Whether the player wants the creature ahead of them named (Settings). */
+  public isCreatureInfoShown(): boolean {
+    return this.creatureInfoShown
+  }
+
+  /** The time on the park sign. */
+  public setClock(time: string, night: boolean) {
+    this.currencyDisplay.setClock(time, night)
   }
 
   public showLoading(text?: string) {
@@ -414,11 +348,11 @@ export class UIManager {
   }
 
   public getPhotoCount(): number {
-    return this.toast.getPhotoCount()
+    return this.gallery.getPhotoCount()
   }
 
   public getTotalScore(): number {
-    return this.toast.getTotalScore()
+    return this.gallery.getTotalScore()
   }
 
   // Sprint indicator methods
@@ -592,174 +526,6 @@ export class UIManager {
       this.shaderDebugUI = null
     }
     this.shaderDebugConfig = null
-  }
-
-  // Create shader status indicator
-  private createShaderStatusIndicator(): void {
-    const indicator = document.createElement('div')
-    indicator.id = 'shader-status-indicator'
-    indicator.style.cssText = `
-      position: fixed;
-      top: 120px;
-      right: 20px;
-      background: rgba(0, 0, 0, 0.8);
-      color: white;
-      padding: 8px 12px;
-      border-radius: 16px;
-      font-size: 12px;
-      font-weight: bold;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      z-index: 999;
-      transition: all 0.3s ease;
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      backdrop-filter: blur(4px);
-    `
-
-    indicator.innerHTML = `
-      <span class="status-icon">🎨</span>
-      <span class="status-text">Shader: ON</span>
-    `
-
-    document.body.appendChild(indicator)
-    this.shaderStatusIndicator = indicator
-  }
-
-  // Update shader status indicator
-  public updateShaderStatus(status: {
-    enabled: boolean
-    hasErrors: boolean
-    isTransitioning: boolean
-    qualityLevel: string
-  }): void {
-    if (!this.shaderStatusIndicator) return
-
-    const iconEl = this.shaderStatusIndicator.querySelector('.status-icon') as HTMLSpanElement
-    const textEl = this.shaderStatusIndicator.querySelector('.status-text') as HTMLSpanElement
-
-    if (status.hasErrors) {
-      iconEl.textContent = '⚠️'
-      textEl.textContent = 'Shader: ERROR'
-      this.shaderStatusIndicator.style.background = 'rgba(220, 38, 38, 0.8)'
-      this.shaderStatusIndicator.style.borderColor = 'rgba(220, 38, 38, 0.5)'
-    } else if (status.isTransitioning) {
-      iconEl.textContent = '🔄'
-      textEl.textContent = status.enabled ? 'Shader: ENABLING...' : 'Shader: DISABLING...'
-      this.shaderStatusIndicator.style.background = 'rgba(59, 130, 246, 0.8)'
-      this.shaderStatusIndicator.style.borderColor = 'rgba(59, 130, 246, 0.5)'
-    } else if (status.enabled) {
-      iconEl.textContent = '🎨'
-      textEl.textContent = `Shader: ON (${status.qualityLevel.toUpperCase()})`
-      this.shaderStatusIndicator.style.background = 'rgba(34, 197, 94, 0.8)'
-      this.shaderStatusIndicator.style.borderColor = 'rgba(34, 197, 94, 0.5)'
-    } else {
-      iconEl.textContent = '🚫'
-      textEl.textContent = 'Shader: OFF'
-      this.shaderStatusIndicator.style.background = 'rgba(107, 114, 128, 0.8)'
-      this.shaderStatusIndicator.style.borderColor = 'rgba(107, 114, 128, 0.5)'
-    }
-  }
-
-  // Show shader notification toast
-  public showShaderNotification(
-    message: string,
-    type: 'info' | 'success' | 'warning' | 'error' = 'info'
-  ): void {
-    const colors = {
-      info: '#3b82f6',
-      success: '#22c55e',
-      warning: '#f59e0b',
-      error: '#dc2626',
-    }
-
-    const icons = {
-      info: 'ℹ️',
-      success: '✅',
-      warning: '⚠️',
-      error: '❌',
-    }
-
-    // Create notification element
-    const notification = document.createElement('div')
-    notification.style.cssText = `
-      position: fixed;
-      top: 160px;
-      right: 20px;
-      background: ${colors[type]};
-      color: white;
-      padding: 12px 16px;
-      border-radius: 8px;
-      font-size: 14px;
-      font-weight: 500;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      z-index: 1001;
-      max-width: 300px;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-      animation: slideInRight 0.3s ease-out;
-    `
-
-    notification.innerHTML = `
-      <span>${icons[type]}</span>
-      <span>${message}</span>
-    `
-
-    // Add animation styles
-    if (!document.getElementById('shader-notification-styles')) {
-      const style = document.createElement('style')
-      style.id = 'shader-notification-styles'
-      style.textContent = `
-        @keyframes slideInRight {
-          from {
-            transform: translateX(100%);
-            opacity: 0;
-          }
-          to {
-            transform: translateX(0);
-            opacity: 1;
-          }
-        }
-        @keyframes slideOutRight {
-          from {
-            transform: translateX(0);
-            opacity: 1;
-          }
-          to {
-            transform: translateX(100%);
-            opacity: 0;
-          }
-        }
-      `
-      document.head.appendChild(style)
-    }
-
-    document.body.appendChild(notification)
-
-    // Auto-remove after 4 seconds
-    setTimeout(() => {
-      notification.style.animation = 'slideOutRight 0.3s ease-in'
-      setTimeout(() => {
-        if (notification.parentNode) {
-          document.body.removeChild(notification)
-        }
-      }, 300)
-    }, 4000)
-  }
-
-  // Hide shader status indicator
-  public hideShaderStatusIndicator(): void {
-    if (this.shaderStatusIndicator) {
-      this.shaderStatusIndicator.style.display = 'none'
-    }
-  }
-
-  // Show shader status indicator
-  public showShaderStatusIndicator(): void {
-    if (this.shaderStatusIndicator) {
-      this.shaderStatusIndicator.style.display = 'flex'
-    }
   }
 
   /**

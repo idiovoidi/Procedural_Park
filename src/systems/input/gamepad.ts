@@ -8,6 +8,8 @@
  *   left stick move · right stick look · stick click sprint · A jump · X photo · Y build
  *   LT feed · RT crate · LB bait · RB collect · D-pad up market · down breeding den ·
  *   left Ranch Book · right camera mode · Start settings · Back map
+ *
+ * Build mode has its own buttons (BUILD_BUTTON_ACTIONS).
  */
 
 import type { InputAction } from './types'
@@ -51,6 +53,19 @@ export const BUTTON_ACTIONS: Readonly<Record<number, InputAction>> = {
   15: 'camera.toggleMode',
 }
 
+/** The same buttons in build mode: A places, B removes, X undoes, LB and RB change piece. */
+export const BUILD_BUTTON_ACTIONS: Readonly<Record<number, InputAction>> = {
+  0: 'build.place',
+  1: 'build.remove',
+  2: 'build.undo',
+  3: 'build.toggle',
+  4: 'build.previousTool',
+  5: 'build.nextTool',
+  8: 'ui.toggleMap',
+  9: 'ui.toggleSettings',
+  15: 'build.toggleView',
+}
+
 const SPRINT_BUTTON = 10 // left stick click
 
 /** Radial dead zone: inside it nothing, outside it rescaled so movement starts from zero. */
@@ -66,12 +81,16 @@ const axis = (axes: readonly number[], i: number): number => {
   return typeof v === 'number' && Number.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0
 }
 
-export function mapPad(state: PadState, prev: PadState | null): PadOutput {
+export function mapPad(
+  state: PadState,
+  prev: PadState | null,
+  actions: Readonly<Record<number, InputAction>> = BUTTON_ACTIONS
+): PadOutput {
   const [moveX, moveYDown] = applyDeadzone(axis(state.axes, 0), axis(state.axes, 1))
   const [lookX, lookYDown] = applyDeadzone(axis(state.axes, 2), axis(state.axes, 3))
 
   const pressed: InputAction[] = []
-  for (const [index, action] of Object.entries(BUTTON_ACTIONS)) {
+  for (const [index, action] of Object.entries(actions)) {
     const i = Number(index)
     if (state.buttons[i] && !prev?.buttons[i]) pressed.push(action)
   }

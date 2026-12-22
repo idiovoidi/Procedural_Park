@@ -1,109 +1,55 @@
 /**
- * Currency Display Component
- * Shows player's current money balance
+ * The park sign, top left: the coins, the park's tier (click it to see what the next one needs)
+ * and the time of day.
  */
 
+import { icon, setText } from '../kit'
+
 export class CurrencyDisplay {
-  private container: HTMLDivElement
-  private balanceElement: HTMLSpanElement
-  private iconElement: HTMLSpanElement
-  private tierElement: HTMLSpanElement
+  private balanceElement: HTMLElement
+  private tierElement: HTMLElement
+  private clock: HTMLElement | null
+  private balance: number | null = null
+  private night: boolean | null = null
+  private flash: ReturnType<typeof setTimeout> | null = null
 
   constructor() {
-    this.container = this.createContainer()
-    this.iconElement = this.container.querySelector('.currency-icon') as HTMLSpanElement
-    this.balanceElement = this.container.querySelector('.currency-balance') as HTMLSpanElement
-    this.tierElement = this.container.querySelector('.currency-tier') as HTMLSpanElement
-    document.body.appendChild(this.container)
+    this.balanceElement = document.getElementById('currency-display') as HTMLElement
+    this.tierElement = document.getElementById('park-tier') as HTMLElement
+    this.clock = document.getElementById('dayNightToggle')
   }
 
-  private createContainer(): HTMLDivElement {
-    const container = document.createElement('div')
-    container.id = 'currency-display'
-    container.innerHTML = `
-      <span class="currency-icon">🪙</span>
-      <span class="currency-balance">100</span>
-      <span class="currency-tier" style="font-size: 12px; color: #cfe8ff; border-left: 1px solid rgba(255, 255, 255, 0.3); padding-left: 8px;">Settler</span>
-    `
-    container.style.cssText = `
-      position: fixed;
-      top: 20px;
-      right: 20px;
-      background: rgba(0, 0, 0, 0.8);
-      color: #ffd700;
-      padding: 12px 20px;
-      border-radius: 25px;
-      font-family: 'Courier New', monospace;
-      font-size: 18px;
-      font-weight: bold;
-      z-index: 1000;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      border: 2px solid rgba(255, 215, 0, 0.3);
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
-      transition: transform 0.2s ease;
-    `
-
-    // Add hover effect
-    container.addEventListener('mouseenter', () => {
-      container.style.transform = 'scale(1.05)'
-    })
-    container.addEventListener('mouseleave', () => {
-      container.style.transform = 'scale(1)'
-    })
-
-    return container
-  }
-
-  /**
-   * Update the displayed balance
-   */
+  /** Update the displayed balance, tinting it for a moment to show which way it went. */
   public updateBalance(amount: number): void {
-    this.balanceElement.textContent = amount.toString()
-    this.animateChange()
+    const before = this.balance
+    this.balance = amount
+    setText(this.balanceElement, `🪙 ${amount.toLocaleString('en-US')}`)
+    if (before === null || before === amount) return
+    this.balanceElement.classList.toggle('up', amount > before)
+    this.balanceElement.classList.toggle('down', amount < before)
+    if (this.flash) clearTimeout(this.flash)
+    this.flash = setTimeout(() => this.balanceElement.classList.remove('up', 'down'), 700)
   }
 
-  /** Show the park tier (GDD 15.1); the hint says what the next tier needs, on hover. */
   /** Called when the player clicks the tier (to show what the next tier needs). */
   public onTierClick(callback: () => void): void {
-    this.tierElement.style.cursor = 'pointer'
     this.tierElement.addEventListener('click', callback)
   }
 
+  /** Show the park tier (GDD 15.1); the hint says what the next tier needs, on hover. */
   public setTier(name: string, hint: string): void {
     this.tierElement.textContent = name
     this.tierElement.title = hint
   }
 
-  /**
-   * Animate balance change
-   */
-  private animateChange(): void {
-    this.container.style.transform = 'scale(1.15)'
-    setTimeout(() => {
-      this.container.style.transform = 'scale(1)'
-    }, 200)
-  }
-
-  /**
-   * Show the display
-   */
-  public show(): void {
-    this.container.style.display = 'flex'
-  }
-
-  /**
-   * Hide the display
-   */
-  public hide(): void {
-    this.container.style.display = 'none'
-  }
-
-  /**
-   * Set custom icon
-   */
-  public setIcon(icon: string): void {
-    this.iconElement.textContent = icon
+  /** Show the time ("08:40") beside a sun or a moon. */
+  public setClock(time: string, night: boolean): void {
+    if (!this.clock) return
+    const text = this.clock.querySelector('.clock')
+    if (text && text.textContent !== time) text.textContent = time
+    if (night === this.night) return
+    this.night = night
+    this.clock.querySelector('.icon')?.remove()
+    this.clock.prepend(icon(night ? 'moon' : 'sun'))
   }
 }

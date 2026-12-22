@@ -1,9 +1,12 @@
-/* biome-ignore-all lint/complexity/noImportantStyles: accessibility overrides must beat each component's own styles */
+/* biome-ignore-all lint/complexity/noImportantStyles: reduced motion and screen-reader text must beat each component's own styles */
 /* Accessibility and display settings (M7). Driven by classes and variables set on <html>. */
 
 /* Interface size: scales the panels, belt and HUD (not the 3D view). */
 html[data-ui-scale] .market-modal,
+html[data-ui-scale] #hud-top,
 html[data-ui-scale] #tool-belt,
+html[data-ui-scale] #food-inventory,
+html[data-ui-scale] #park-prompt,
 html[data-ui-scale] #pen-inspector,
 html[data-ui-scale] #build-hud,
 html[data-ui-scale] #toast,
@@ -13,7 +16,7 @@ html[data-ui-scale] #touch-controls .tc-buttons {
 
 /* Keyboard focus is always visible, never just a colour change. */
 :focus-visible {
-  outline: 3px solid #ffd700;
+  outline: 3px solid var(--marker);
   outline-offset: 2px;
 }
 
@@ -27,38 +30,36 @@ html.reduce-motion *::after {
   scroll-behavior: auto !important;
 }
 
-/* High contrast: solid dark panels, white text, strong borders. */
-html.high-contrast .market-modal,
+/* High contrast: solid black behind white text, and strong borders. */
+html.high-contrast {
+  --pine: #000;
+  --pine-raised: #000;
+  --pine-high: #333;
+  --pine-deep: #000;
+  --hud: #000;
+  --line: #fff;
+  --line-strong: #fff;
+  --bone: #fff;
+  --lichen: #fff;
+  --marker: #ffd700;
+  --on-marker: #000;
+}
+html.high-contrast .board,
+html.high-contrast .row,
+html.high-contrast #park-sign,
+html.high-contrast #park-nav,
+html.high-contrast #hud-tools,
+html.high-contrast #tool-belt,
+html.high-contrast #park-prompt,
+html.high-contrast #food-inventory,
 html.high-contrast #pen-inspector,
-html.high-contrast #build-hud .bh-status,
-html.high-contrast #tool-belt .tb-slot,
-html.high-contrast #touch-controls .tc-btn,
+html.high-contrast #build-hud,
+html.high-contrast .bh-piece:not(.active),
+html.high-contrast .bh-status,
+html.high-contrast .tc-btn,
 html.high-contrast #toast {
-  background: #000 !important;
-  color: #fff !important;
-  border: 2px solid #fff !important;
-  box-shadow: none !important;
-}
-html.high-contrast .market-modal *,
-html.high-contrast #pen-inspector * {
-  color: #fff !important;
-}
-html.high-contrast #tool-belt .tb-slot.active {
-  background: #ffd700 !important;
-  color: #000 !important;
-  border-color: #000 !important;
-}
-html.high-contrast #tool-belt .tb-slot.active * {
-  color: #000 !important;
-}
-html.high-contrast .market-btn {
-  background: #fff !important;
-  color: #000 !important;
-  border: 2px solid #000 !important;
-}
-html.high-contrast .market-btn:disabled {
-  background: #444 !important;
-  color: #ddd !important;
+  border: 2px solid #fff;
+  box-shadow: none;
 }
 
 /* Visually hidden but available to screen readers. */

@@ -48,6 +48,12 @@ export type InputAction =
   | 'market.toggle'
   // Build actions
   | 'build.toggle'
+  | 'build.place'
+  | 'build.remove'
+  | 'build.previousTool'
+  | 'build.nextTool'
+  | 'build.undo'
+  | 'build.toggleView'
   | 'breeding.toggle'
   // Capture actions
   | 'capture.crate'
@@ -55,7 +61,7 @@ export type InputAction =
   // Production actions
   | 'production.collect'
 
-export type InputContext = 'game' | 'ui' | 'menu'
+export type InputContext = 'game' | 'ui' | 'menu' | 'build'
 
 export interface InputBinding {
   action: InputAction

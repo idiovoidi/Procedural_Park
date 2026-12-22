@@ -1,4 +1,4 @@
-import { HALF_PI } from '@core/constants'
+import { GAME_CONFIG, HALF_PI } from '@core/constants'
 import { getPooledVector3, memoizedCos, memoizedSin, releaseVector3 } from '@core/utils'
 import type { InputManager } from '@systems/input'
 import {
@@ -13,6 +13,9 @@ import {
 } from '@systems/track/track-path'
 import * as THREE from 'three'
 import type { CameraMode } from './types'
+
+/** Field of view on foot and on the train. */
+const WALK_FOV_DEG = GAME_CONFIG.ECONOMY.BUILD.VIEW.WALK_FOV_DEG
 
 /** Look speed at full right-stick tilt, in radians per second. */
 const STICK_LOOK_RATE = 2.4
@@ -61,6 +64,8 @@ export class CameraController {
 
   private inputManager: InputManager | null = null
   private inputSuspended = false
+  /** While set, something else poses the camera (build mode's view from above). */
+  private viewDriver: ((camera: THREE.PerspectiveCamera, dt: number) => void) | null = null
   private canvas: HTMLCanvasElement | null = null
 
   private handleResize = () => {
@@ -83,13 +88,19 @@ export class CameraController {
   }
 
   private handleClick = () => {
+    if (this.viewDriver) return // the mouse is a cursor in the view from above
     if (this.mode === 'freeroam' && this.inputManager && !this.inputManager.isPointerLocked()) {
       this.inputManager.requestPointerLock()
     }
   }
 
   constructor(curve: THREE.CatmullRomCurve3, inputManager?: InputManager) {
-    this.camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 600)
+    this.camera = new THREE.PerspectiveCamera(
+      WALK_FOV_DEG,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      600
+    )
     this.camera.position.set(0, 1.6, 5)
     this.curve = curve
 
@@ -141,7 +152,35 @@ export class CameraController {
     canvas.addEventListener('click', this.handleClick)
   }
 
+  /**
+   * Hand the camera to something else (or take it back with null). The player stays standing where
+   * they were; the walking view returns there.
+   */
+  public setViewDriver(
+    driver: ((camera: THREE.PerspectiveCamera, dt: number) => void) | null
+  ): void {
+    this.viewDriver = driver
+    if (!driver && this.camera.fov !== WALK_FOV_DEG) {
+      this.camera.fov = WALK_FOV_DEG
+      this.camera.updateProjectionMatrix()
+    }
+  }
+
+  /** Where the player is: the camera, except while the view is from above. */
+  public getPlayerPosition(): THREE.Vector3 {
+    return this.viewDriver ? this.freeRoamPosition : this.camera.position
+  }
+
+  /** The way the player faces on foot, in radians. */
+  public getYaw(): number {
+    return this.yaw
+  }
+
   public update(dtSeconds: number) {
+    if (this.viewDriver) {
+      this.viewDriver(this.camera, dtSeconds)
+      return
+    }
     // Update movement state from input manager
     if (this.inputManager) {
       this.updateFromInputManager()
@@ -440,7 +479,7 @@ export class CameraController {
 
   public jump() {
     // Only allow jumping in free roam mode and when on ground
-    if (this.mode === 'freeroam' && !this.isJumping) {
+    if (this.mode === 'freeroam' && !this.isJumping && !this.viewDriver) {
       this.isJumping = true
       this.jumpVelocity = this.jumpSpeed
     }

@@ -1,6 +1,6 @@
 import { GAME_CONFIG } from '@core/constants'
-import type { UICallbacks } from '@core/types'
 import type { ShaderConfig } from '@rendering/shaders'
+import { button, Dialog, el } from '../kit'
 
 /** The ride speed one +/- key press moves to, kept inside the slider's range. */
 export function nextRideSpeed(current: number, direction: 1 | -1): number {
@@ -10,80 +10,106 @@ export function nextRideSpeed(current: number, direction: 1 | -1): number {
   return Math.round(clamped * 1000) / 1000
 }
 
-export class Settings {
-  private settingsPanel: HTMLDivElement
-  private toggleSettingsBtn: HTMLButtonElement
-  private audioCallbacks: UICallbacks = {}
+type Choice = readonly [value: string, label: string]
 
-  // Callback functions
+const QUALITY: readonly Choice[] = [
+  ['auto', 'Auto (keeps it smooth)'],
+  ['high', 'High'],
+  ['medium', 'Medium'],
+  ['low', 'Low'],
+]
+const SIZES: readonly Choice[] = [
+  ['0.85', 'Small'],
+  ['1', 'Normal'],
+  ['1.15', 'Large'],
+  ['1.3', 'Larger'],
+  ['1.5', 'Largest'],
+]
+const TOUCH: readonly Choice[] = [
+  ['auto', 'Auto'],
+  ['on', 'On'],
+  ['off', 'Off'],
+]
+
+/** Settings. DisplaySettingsManager binds the display controls by their ids. */
+export class Settings extends Dialog {
+  private slider: HTMLInputElement
+  private speedLabel: HTMLSpanElement
+
   public onRideSpeedChange?: (speed: number) => void
-  public onClearGallery?: () => void
-  /** The 🕗 button (and N): tell the player the time of day. */
+  public onRestartRide?: () => void
+  /** The clock on the park sign (and N): tell the player the time of day. */
   public onTimeOfDay?: () => void
   public onShaderConfigChange?: (config: Partial<ShaderConfig>) => void
   public onShaderToggle?: (enabled: boolean) => void
   public onShaderPresetLoad?: (preset: ShaderConfig) => void
   public onAutoPerformanceToggle?: (enabled: boolean) => void
+  public onShowCreatureInfoChange?: (enabled: boolean) => void
+  public onShaderSettingsClick?: () => void
 
   constructor() {
-    this.settingsPanel = document.getElementById('settings-panel') as HTMLDivElement
-    this.toggleSettingsBtn = document.getElementById('toggleSettings') as HTMLButtonElement
+    super({ id: 'settings-panel', title: 'Settings', icon: 'settings', size: 'narrow' })
 
-    this.setupEventListeners()
+    this.slider = el('input')
+    this.slider.type = 'range'
+    this.slider.id = 'rideSpeed'
+    this.slider.min = String(GAME_CONFIG.RIDE_SPEED_MIN)
+    this.slider.max = String(GAME_CONFIG.RIDE_SPEED_MAX)
+    this.slider.step = String(GAME_CONFIG.RIDE_SPEED_KEY_STEP)
+    this.slider.value = String(GAME_CONFIG.CAMERA_SPEED_DEFAULT)
+    this.speedLabel = el('span', 'setting-value')
+    this.speedLabel.id = 'rideSpeedValue'
+    this.showSpeed(GAME_CONFIG.CAMERA_SPEED_DEFAULT)
+    this.slider.addEventListener('input', () => {
+      const speed = Number.parseFloat(this.slider.value)
+      this.showSpeed(speed)
+      this.onRideSpeedChange?.(speed)
+    })
+
+    const info = toggle('showCreatureInfo', true)
+    info.addEventListener('change', () => this.onShowCreatureInfoChange?.(info.checked))
+    const filter = button('Retro filter', {
+      onClick: this.act(() => this.onShaderSettingsClick?.()),
+    })
+    filter.id = 'shaderSettings'
+
+    this.body.append(
+      el('h3', undefined, 'Reading and seeing'),
+      setting('uiScaleSelect', 'Text and button size', '', choices('uiScaleSelect', SIZES)),
+      setting('highContrast', 'High contrast', '', toggle('highContrast')),
+      setting('reducedMotion', 'Reduce motion and flicker', '', toggle('reducedMotion')),
+      setting('showCreatureInfo', 'Name the creature ahead of you', '', info),
+      el('h3', undefined, 'Playing'),
+      setting('touchSelect', 'Touch controls', '', choices('touchSelect', TOUCH)),
+      setting('rideSpeed', 'Train speed', '', this.slider, this.speedLabel),
+      setting(
+        '',
+        'Train',
+        'Sends the train back to the start of the track (R)',
+        button('Restart the ride', { onClick: this.act(() => this.onRestartRide?.()) })
+      ),
+      el('h3', undefined, 'Graphics'),
+      setting('qualitySelect', 'Detail', '', choices('qualitySelect', QUALITY)),
+      setting(
+        'shellFur',
+        'Layered fur (trial)',
+        'Furry creatures grow layered fur up close. Heavier on the graphics card.',
+        toggle('shellFur')
+      ),
+      setting('', 'Filter', 'The old-television look. V turns it on and off.', filter)
+    )
+
+    document.getElementById('toggleSettings')?.addEventListener(
+      'click',
+      this.act(() => this.toggle())
+    )
+    document.getElementById('dayNightToggle')?.addEventListener(
+      'click',
+      this.act(() => this.showTimeOfDay())
+    )
   }
 
-  public setAudioCallbacks(callbacks: UICallbacks) {
-    this.audioCallbacks = callbacks
-  }
-
-  private handleSettingsClick() {
-    this.audioCallbacks.onClick?.()
-    this.toggle()
-  }
-
-  private setupEventListeners() {
-    this.toggleSettingsBtn?.addEventListener('click', () => this.handleSettingsClick())
-    this.settingsPanel
-      .querySelector('.close-btn')
-      ?.addEventListener('click', () => this.handleSettingsClick())
-
-    // Settings controls
-    const rideSpeedSlider = document.getElementById('rideSpeed') as HTMLInputElement
-    const rideSpeedValue = document.getElementById('rideSpeedValue') as HTMLSpanElement
-    const showCreatureInfoCheckbox = document.getElementById('showCreatureInfo') as HTMLInputElement
-    const clearGalleryBtn = document.getElementById('clearGallery') as HTMLButtonElement
-
-    rideSpeedSlider?.addEventListener('input', (e) => {
-      const value = parseFloat((e.target as HTMLInputElement).value)
-      this.onRideSpeedChange?.(value)
-      if (rideSpeedValue) rideSpeedValue.textContent = this.getRideSpeedLabel(value)
-    })
-
-    showCreatureInfoCheckbox?.addEventListener('change', (e) => {
-      const enabled = (e.target as HTMLInputElement).checked
-      this.onShowCreatureInfoChange?.(enabled)
-    })
-
-    clearGalleryBtn?.addEventListener('click', () => {
-      this.onClearGallery?.()
-    })
-
-    // Shader settings button
-    const shaderSettingsBtn = document.getElementById('shaderSettings') as HTMLButtonElement
-    shaderSettingsBtn?.addEventListener('click', () => {
-      this.audioCallbacks.onClick?.()
-      this.onShaderSettingsClick?.()
-    })
-
-    // Time of day button (day and night follow the park clock)
-    const timeBtn = document.getElementById('dayNightToggle') as HTMLButtonElement
-    timeBtn?.addEventListener('click', () => {
-      this.showTimeOfDay()
-      this.audioCallbacks.onClick?.()
-    })
-  }
-
-  /** Say what time of day it is, as the 🕗 button does (also bound to N). */
+  /** Say what time of day it is, as the clock on the park sign does (also bound to N). */
   public showTimeOfDay(): void {
     this.onTimeOfDay?.()
   }
@@ -93,30 +119,55 @@ export class Settings {
    * (bound to + and -). Returns the new speed's label.
    */
   public stepRideSpeed(direction: 1 | -1): string {
-    const slider = document.getElementById('rideSpeed') as HTMLInputElement | null
-    const label = document.getElementById('rideSpeedValue') as HTMLSpanElement | null
-    const current = slider ? parseFloat(slider.value) : GAME_CONFIG.CAMERA_SPEED_DEFAULT
-    const speed = nextRideSpeed(current, direction)
-    if (slider) slider.value = String(speed)
-    const text = this.getRideSpeedLabel(speed)
-    if (label) label.textContent = text
+    const speed = nextRideSpeed(Number.parseFloat(this.slider.value), direction)
+    this.slider.value = String(speed)
     this.onRideSpeedChange?.(speed)
-    return text
+    return this.showSpeed(speed)
   }
 
-  // Additional callbacks
-  public onShowCreatureInfoChange?: (enabled: boolean) => void
-  public onShaderSettingsClick?: () => void
-
-  public toggle() {
-    this.settingsPanel.classList.toggle('hidden')
+  private showSpeed(speed: number): string {
+    const label = this.getRideSpeedLabel(speed)
+    this.speedLabel.textContent = label
+    return label
   }
 
   private getRideSpeedLabel(speed: number): string {
-    if (speed <= GAME_CONFIG.CAMERA_SPEED_VERY_SLOW) return 'Very Slow'
+    if (speed <= GAME_CONFIG.CAMERA_SPEED_VERY_SLOW) return 'Very slow'
     if (speed <= GAME_CONFIG.CAMERA_SPEED_DEFAULT) return 'Slow'
     if (speed <= GAME_CONFIG.CAMERA_SPEED_NORMAL) return 'Normal'
     if (speed <= GAME_CONFIG.CAMERA_SPEED_FAST) return 'Fast'
-    return 'Very Fast'
+    return 'Very fast'
   }
+}
+
+function toggle(id: string, on = false): HTMLInputElement {
+  const node = el('input')
+  node.type = 'checkbox'
+  node.id = id
+  node.checked = on
+  return node
+}
+
+function choices(id: string, options: readonly Choice[]): HTMLSelectElement {
+  const node = el('select')
+  node.id = id
+  node.append(...options.map(([value, label]) => new Option(label, value)))
+  return node
+}
+
+function setting(
+  id: string,
+  name: string,
+  detail: string,
+  ...controls: HTMLElement[]
+): HTMLDivElement {
+  const node = el('div', 'row setting')
+  const words = el('label', 'row-words')
+  if (id) words.htmlFor = id
+  words.append(el('div', 'row-name', name))
+  if (detail) words.append(el('div', 'row-detail', detail))
+  const side = el('div', 'row-side')
+  side.append(...controls)
+  node.append(words, side)
+  return node
 }

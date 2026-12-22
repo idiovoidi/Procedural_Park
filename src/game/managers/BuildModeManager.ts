@@ -1,39 +1,45 @@
 import { GAME_CONFIG } from '@core/constants'
+import { BuildPreview } from '@rendering/park/BuildPreview'
 import { ParkView } from '@rendering/park/ParkView'
 import {
   aimAtGround,
-  BUILD_TOOLS,
   BuildController,
+  type BuildPlan,
   type BuildResult,
   type BuildTarget,
   type BuildTool,
+  CATALOG,
+  CATALOG_ITEMS,
+  type CatalogItem,
+  catalogItemFor,
   costLabel,
   describeMaterials,
-  GROUND_LABELS,
-  TOOL_LABELS,
+  isDragTool,
+  type Point,
+  tabOf,
 } from '@systems/build'
-import { zoneOutline } from '@systems/build/zoneOutline'
-import type { CameraController } from '@systems/camera'
+import { BuildCamera, type CameraController } from '@systems/camera'
 import type { CurrencyManager } from '@systems/currency'
+import type { InputManager } from '@systems/input'
 import { buildZoneFootprint } from '@systems/layout/park-sites'
 import type { WorldLayout } from '@systems/layout/WorldLayout'
 import type { PenGrid } from '@systems/park'
 import type { ResourceInventory } from '@systems/production'
+import type { StatusTone } from '@ui/components/build-hud'
 import type { UIManager } from '@ui/managers'
 import * as THREE from 'three'
+import { BuildInput, type ScreenPoint } from './BuildInput'
 
-const { MAX_REACH_M } = GAME_CONFIG.ECONOMY.BUILD
+const { MAX_REACH_M, VIEW } = GAME_CONFIG.ECONOMY.BUILD
 const CELL = GAME_CONFIG.PARK.CELL_SIZE_M
-
 const BUILD_ZONE_ID = 'build-zone'
-const GHOST_COLORS = { place: 0x44ff88, invalid: 0xff4455, remove: 0xffaa33 }
-
-/** Digit key for each tool slot: 1..9, then 0. Tools past the tenth have no key (click them). */
-const slotKey = (index: number): string => (index < 10 ? String((index + 1) % 10) : '')
+/** Remembers which view the player builds in. */
+const VIEW_KEY = 'pp.build-view'
 
 interface Dependencies {
   scene: THREE.Scene
   camera: CameraController
+  input: InputManager
   park: PenGrid
   currency: CurrencyManager
   /** Carried resources; some pieces cost materials from it as well as coins. */
@@ -46,23 +52,35 @@ interface Dependencies {
 
 /**
  * BuildModeManager
- * Lets the player build the hub in first person: aim with the crosshair, see a coloured
- * ghost of what would be built, click to build and right-click to remove. The rules live in
- * BuildController; this class only turns camera, keys and clicks into calls to it, and draws
- * the ghost. The built park itself is drawn by ParkView, which is always on.
+ * Lets the player build the hub, from above (a free pointer over the whole plot) or on foot (the
+ * crosshair). In both, press, drag and release lays out a run of fence, a whole pen or an area of
+ * ground, and a tap builds one piece. The rules live in BuildController, the input in BuildInput
+ * and the ghost in BuildPreview; this class joins them up. ParkView, which is always on, draws
+ * what is built.
  */
 export class BuildModeManager {
   private readonly deps: Dependencies
   private readonly controller: BuildController
   private readonly view: ParkView
+  private readonly preview: BuildPreview
+  private readonly buildCamera = new BuildCamera()
+  private readonly input: BuildInput
   private hubOpen = true
   /** On touch screens nothing can capture the pointer; the Build button places instead. */
   private touchMode = false
-  private readonly ghost: THREE.Mesh
-  /** Faint line round the build zone, shown only in build mode. */
-  private readonly zoneLine: THREE.LineLoop
   private active = false
+  private above = true
+  /** The tab on show, which can differ from the piece in hand's. */
+  private tab = CATALOG[0].id
+  /** Where the pointer is over the view from above; null when it is elsewhere. */
+  private pointer: ScreenPoint | null = null
+  /** Where the current drag began on the ground. */
+  private dragFrom: Point | null = null
+  private cursor: Point | null = null
   private lastTarget: BuildTarget | null = null
+  /** The tool to go back to when Remove is put down again. */
+  private beforeRemove: BuildTool = 'fence'
+  private readonly raycaster = new THREE.Raycaster()
 
   constructor(deps: Dependencies) {
     this.deps = deps
@@ -75,85 +93,102 @@ export class BuildModeManager {
       },
       deps.resources
     )
-    this.zoneLine = new THREE.LineLoop(
-      new THREE.BufferGeometry(),
-      new THREE.LineBasicMaterial({ color: 0xfff3c4, transparent: true, opacity: 0.55 })
-    )
-    this.zoneLine.visible = false
-    this.zoneLine.renderOrder = 1
-    deps.scene.add(this.zoneLine)
-    this.syncBuildZone()
+    this.preview = new BuildPreview(deps.scene, deps.heightAt)
+    this.syncBuildZone(true)
     deps.park.onEdit(() => this.syncBuildZone())
     this.view = new ParkView(deps.scene, deps.park, deps.heightAt)
+    this.above = readViewChoice()
 
-    this.ghost = new THREE.Mesh(
-      new THREE.BoxGeometry(1, 1, 1),
-      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false })
-    )
-    this.ghost.visible = false
-    this.ghost.renderOrder = 2
-    deps.scene.add(this.ghost)
-
-    const hud = deps.ui.getBuildHud()
-    this.refreshHudTools()
-    // Land gets dearer with each strip bought: keep the Buy land slot's price current.
-    let landCost = this.controller.toolCost('land')
-    deps.park.onEdit(() => {
-      const next = this.controller.toolCost('land')
-      if (next !== landCost) {
-        landCost = next
-        this.refreshHudTools()
-      }
+    deps.ui.getBuildHud().setCallbacks({
+      onSelect: (id) => this.selectItem(CATALOG_ITEMS.find((i) => i.id === id)),
+      onTab: (id) => this.showTab(id),
+      onRemove: () => this.toggleRemove(),
+      onUndo: () => this.undo(),
+      onRedo: () => this.redo(),
+      onToggleView: () => this.toggleView(),
+      onDone: () => this.disable(),
     })
-    hud.setOnSelect((id) => this.selectTool(id as BuildTool))
+    // Prices, stock and unlocks move while building, and land gets dearer with each strip.
+    const refresh = () => this.refreshHud()
+    deps.currency.onBalanceChange(refresh)
+    deps.resources.onChange(refresh)
+    deps.park.onEdit(refresh)
 
-    window.addEventListener('keydown', this.onKeyDown)
-    window.addEventListener('mousedown', this.onMouseDown)
-    window.addEventListener('contextmenu', this.onContextMenu)
-    window.addEventListener('wheel', this.onWheel, { passive: true })
-  }
-
-  /** Lists the tools in the build HUD; the Ground slot names the ground type it lays. */
-  private refreshHudTools(): void {
-    const hud = this.deps.ui.getBuildHud()
-    hud.setTools(
-      BUILD_TOOLS.map((tool, i) => ({
-        id: tool,
-        key: slotKey(i),
-        label:
-          tool === 'ground'
-            ? `Ground: ${GROUND_LABELS[this.controller.getGroundType()]}`
-            : `${TOOL_LABELS[tool]}${this.controller.toolLock(tool) ? ' 🔒' : ''}`,
-        cost: costLabel(this.controller.toolCost(tool), this.controller.toolMaterials(tool)),
-      }))
-    )
-    hud.setActive(this.controller.getTool())
-  }
-
-  /** Keeps the map's build-zone outline in step with the grid as the zone grows. */
-  private syncBuildZone(): void {
-    const next = buildZoneFootprint(this.deps.park.getBounds())
-    const current = this.deps.layout.get(BUILD_ZONE_ID)?.shape
-    if (JSON.stringify(current) !== JSON.stringify(next.shape)) {
-      this.deps.layout.add(next)
-      this.drawZoneLine()
-    } else if (!this.zoneLine.geometry.getAttribute('position')) {
-      this.drawZoneLine()
+    this.input = new BuildInput({
+      isAbove: () => this.above,
+      onPress: () => {
+        this.track()
+        this.dragFrom = this.cursor
+      },
+      onRelease: () => this.release(),
+      onCancel: () => {
+        const dragging = this.dragFrom !== null
+        this.dragFrom = null
+        return dragging
+      },
+      onRemoveAt: () => this.removeAtCursor(),
+      onPointer: (at) => {
+        this.pointer = at
+      },
+      onTurn: (radians) => this.buildCamera.turn(radians),
+      onZoom: (factor) => this.buildCamera.zoom(factor),
+      onPan: (dx, dy) => {
+        const scale = this.buildCamera.metresPerPixel(window.innerHeight)
+        this.buildCamera.move(-dx * scale, dy * scale)
+      },
+      onStep: (direction) => this.stepPiece(direction),
+      onPick: (index) => this.selectItem(CATALOG.find((t) => t.id === this.tab)?.items[index]),
+      onTab: (index) => CATALOG[index] && this.showTab(CATALOG[index].id, true),
+      onRemoveTool: () => this.toggleRemove(),
+      onUndo: () => this.undo(),
+      onRedo: () => this.redo(),
+      onToggleView: () => this.toggleView(),
+      onLeave: () => this.disable(),
+    })
+    // A controller's buttons arrive as named actions.
+    const whenBuilding = (act: () => void) => () => {
+      if (this.active) act()
     }
+    deps.input.on(
+      'build.place',
+      whenBuilding(() => this.placeAtAim())
+    )
+    deps.input.on(
+      'build.remove',
+      whenBuilding(() => this.removeAtCursor())
+    )
+    deps.input.on(
+      'build.undo',
+      whenBuilding(() => this.undo())
+    )
+    deps.input.on(
+      'build.previousTool',
+      whenBuilding(() => this.stepPiece(-1))
+    )
+    deps.input.on(
+      'build.nextTool',
+      whenBuilding(() => this.stepPiece(1))
+    )
+    deps.input.on(
+      'build.toggleView',
+      whenBuilding(() => this.toggleView())
+    )
   }
 
-  /** Lays the zone outline just above the ground, following the terrain. */
-  private drawZoneLine(): void {
-    const { heightAt } = this.deps
-    const points = zoneOutline(this.deps.park.getBounds(), CELL / 2).map(
-      (p) => new THREE.Vector3(p.x, heightAt(p.x, p.z) + 0.15, p.z)
-    )
-    this.zoneLine.geometry.dispose()
-    this.zoneLine.geometry = new THREE.BufferGeometry().setFromPoints(points)
-  }
+  // ---- State ------------------------------------------------------------------------------------
 
   public isActive(): boolean {
     return this.active
+  }
+
+  /** Building with the view from above (rather than on foot, or not at all). */
+  public isAbove(): boolean {
+    return this.active && this.above
+  }
+
+  /** The ground point being aimed at, or null. */
+  public getCursor(): Point | null {
+    return this.active ? this.cursor : null
   }
 
   /** What the last frame's aim would build or remove (null when not aiming at ground). */
@@ -170,212 +205,375 @@ export class BuildModeManager {
     this.hubOpen = open
     this.view.group.visible = open
     if (!open) this.disable()
-    this.zoneLine.visible = this.active && open
   }
 
   public setTouchMode(on: boolean): void {
     this.touchMode = on
+    this.deps.ui.getBuildHud().setTouch(on)
   }
 
   public toggle(): void {
     if (this.active) this.disable()
-    else if (!this.hubOpen) this.deps.ui.showToast('🔨 You can only build at the hub')
+    else if (!this.hubOpen) this.deps.ui.showToast('🔨 You can only build at home')
     else this.enable()
   }
 
   public enable(): void {
     if (this.active) return
     this.active = true
-    const { camera, ui } = this.deps
-    // Building is a first-person activity: leave the automatic ride.
+    const { camera, input, ui } = this.deps
+    // Building is done on foot or from above: leave the automatic ride.
     if (camera.getMode() === 'ride') camera.setMode('freeroam')
-    // The park tier may have opened tools since the bar was last drawn.
-    this.refreshHudTools()
+    input.setBuilding(true)
+    this.input.start()
+    this.preview.setVisible(true)
+    this.enterView()
+    this.refreshHud()
     ui.getBuildHud().show()
-    this.zoneLine.visible = true
-    ui.showToast('🔨 Build mode: click to build, right-click to remove')
+    document.body.classList.add('building')
   }
 
   public disable(): void {
     if (!this.active) return
     this.active = false
-    this.ghost.visible = false
-    this.zoneLine.visible = false
+    const { camera, input, ui } = this.deps
+    this.input.stop()
+    input.setBuilding(false)
+    input.setContext('game')
+    camera.setViewDriver(null)
+    this.preview.setVisible(false)
+    this.controller.clearHistory()
+    this.dragFrom = null
+    this.cursor = null
+    this.pointer = null
     this.lastTarget = null
-    this.deps.ui.getBuildHud().hide()
+    ui.getBuildHud().hide()
+    document.body.classList.remove('building', 'build-above')
   }
 
-  /**
-   * Pick a tool. Picking the Ground tool while it is already in hand steps on to the next
-   * ground type (wetland, forest floor, rock ...), so one slot covers them all.
-   */
-  public selectTool(tool: BuildTool): void {
-    if (tool === 'ground' && this.controller.getTool() === 'ground') {
-      const type = this.controller.cycleGroundType()
-      this.refreshHudTools()
-      this.deps.ui.showToast(`🔨 Ground: ${GROUND_LABELS[type]} (pick Ground again to change)`)
+  // ---- The two views ----------------------------------------------------------------------------
+
+  private toggleView(): void {
+    this.above = !this.above
+    saveViewChoice(this.above)
+    this.dragFrom = null
+    this.enterView()
+    this.refreshHud()
+  }
+
+  private enterView(): void {
+    const { camera, input } = this.deps
+    document.body.classList.toggle('build-above', this.above)
+    this.preview.setGrid(this.above)
+    this.pointer = null
+    if (!this.above) {
+      camera.setViewDriver(null)
+      input.setContext('game')
       return
     }
-    this.controller.setTool(tool)
-    this.deps.ui.getBuildHud().setActive(this.controller.getTool())
+    input.exitPointerLock()
+    input.setContext('build')
+    // Start over whatever the player is looking at, facing the same way.
+    const eyes = camera.getPlayerPosition()
+    const yaw = camera.getYaw()
+    const calm = document.documentElement.classList.contains('reduce-motion')
+    this.buildCamera.start(
+      camera.camera,
+      eyes.x - Math.sin(yaw) * 6,
+      eyes.z - Math.cos(yaw) * 6,
+      yaw,
+      !calm
+    )
+    camera.setViewDriver((view, dt) => this.driveCamera(view, dt))
   }
 
-  /** Shows the strip of land a purchase would add as a flat slab. Returns false for other tools. */
-  private drawLandGhost(target: BuildTarget): boolean {
-    if (!target.land) return false
-    const { strip } = target.land
-    const w = (strip.maxX - strip.minX + 1) * CELL
-    const d = (strip.maxZ - strip.minZ + 1) * CELL
-    const cx = strip.minX * CELL + w / 2
-    const cz = strip.minZ * CELL + d / 2
-    this.ghost.scale.set(w, 0.2, d)
-    this.ghost.position.set(cx, this.deps.heightAt(cx, cz) + 0.1, cz)
-    this.ghost.visible = true
-    return true
+  private driveCamera(view: THREE.PerspectiveCamera, dt: number): void {
+    const { input, heightAt } = this.deps
+    const held = (...keys: string[]) => keys.some((k) => input.isKeyDown(k))
+    const axis = (plus: boolean, minus: boolean) => Number(plus) - Number(minus)
+    const stick = input.getVirtualMove()
+    const look = input.getVirtualLookRate()
+
+    const speed = this.buildCamera.getDistance() * VIEW.MOVE_PER_S * dt * (held('Shift') ? 2 : 1)
+    this.buildCamera.move(
+      (axis(held('d', 'ArrowRight'), held('a', 'ArrowLeft')) + stick.x) * speed,
+      (axis(held('w', 'ArrowUp'), held('s', 'ArrowDown')) + stick.y) * speed
+    )
+    this.buildCamera.turn((axis(held('q'), held('e')) - look.x) * VIEW.TURN_RAD_PER_S * dt)
+    this.buildCamera.zoom(Math.exp(-look.y * VIEW.ZOOM_PER_S * dt))
+    const focus = this.buildCamera.getFocus()
+    this.buildCamera.update(dt, view, heightAt(focus.x, focus.z))
   }
 
-  /** The world point the crosshair is aimed at on the ground, or null. */
+  // ---- Pieces -----------------------------------------------------------------------------------
+
+  /** Pick a tool by name, as the balance tools and tests do. */
+  public selectTool(tool: BuildTool): void {
+    if (tool === 'remove') {
+      this.controller.setTool(tool)
+      this.refreshHud()
+      return
+    }
+    this.selectItem(catalogItemFor(tool, this.controller.getGroundType()) ?? undefined)
+  }
+
+  private selectItem(item: CatalogItem | undefined): void {
+    if (!item) return
+    this.controller.setTool(item.tool)
+    if (item.ground) this.controller.setGroundType(item.ground)
+    this.tab = tabOf(item.id)?.id ?? this.tab
+    this.dragFrom = null
+    this.refreshHud()
+  }
+
+  /** Show a tab. By key, its first piece comes to hand too, since nothing was clicked yet. */
+  private showTab(id: string, pick = false): void {
+    this.tab = id
+    if (pick) this.selectItem(CATALOG.find((t) => t.id === id)?.items[0])
+    this.refreshHud()
+  }
+
+  private stepPiece(direction: 1 | -1): void {
+    const now = this.itemInHand()
+    const at = now ? CATALOG_ITEMS.indexOf(now) : -1
+    const n = CATALOG_ITEMS.length
+    this.selectItem(CATALOG_ITEMS[(at + direction + n) % n])
+  }
+
+  private toggleRemove(): void {
+    const tool = this.controller.getTool()
+    if (tool === 'remove') {
+      this.selectTool(this.beforeRemove)
+      return
+    }
+    this.beforeRemove = tool
+    this.selectTool('remove')
+  }
+
+  private itemInHand(): CatalogItem | null {
+    return catalogItemFor(this.controller.getTool(), this.controller.getGroundType())
+  }
+
+  private undo(): void {
+    this.dragFrom = null
+    const { ok, message } = this.controller.undo()
+    this.deps.ui.showToast(ok ? message : `⚠️ ${message}`)
+    this.refreshHud()
+  }
+
+  private redo(): void {
+    this.dragFrom = null
+    const { ok, message } = this.controller.redo()
+    this.deps.ui.showToast(ok ? message : `⚠️ ${message}`)
+    this.refreshHud()
+  }
+
+  private refreshHud(): void {
+    if (!this.active) return
+    const { currency, resources, ui } = this.deps
+    const c = this.controller
+    const balance = currency.getBalance()
+    const price = (item: CatalogItem) => ({
+      coins: c.toolCost(item.tool),
+      materials: c.toolMaterials(item.tool, item.ground),
+    })
+    const hand = this.itemInHand()
+    const removing = c.getTool() === 'remove'
+    const needs = hand ? price(hand).materials : undefined
+
+    ui.getBuildHud().render({
+      tabs: CATALOG.map(({ id, label }) => ({ id, label })),
+      tab: this.tab,
+      items: (CATALOG.find((t) => t.id === this.tab)?.items ?? []).map((item) => {
+        const { coins, materials } = price(item)
+        const stocked = Object.entries(materials ?? {}).every(
+          ([type, n]) => resources.get(type as keyof typeof materials) >= (n ?? 0)
+        )
+        return {
+          id: item.id,
+          icon: item.ground ?? item.tool,
+          label: item.label,
+          cost: item.ground === 'meadow' ? 'free' : costLabel(coins, materials),
+          affordable: balance >= (coins ?? 0) && stocked,
+          lock: c.toolLock(item.tool),
+        }
+      }),
+      active: removing ? 'remove' : (hand?.id ?? ''),
+      title: removing ? 'Remove' : (hand?.label ?? ''),
+      about: removing
+        ? 'Click a piece, or drag a box round several. Half the price comes back.'
+        : ((hand && c.toolLock(hand.tool)) ?? hand?.about ?? ''),
+      stock: needs
+        ? `You have ${Object.keys(needs)
+            .map((type) => `${resources.get(type as keyof typeof needs)} ${type}`)
+            .join(' and ')}.`
+        : '',
+      canUndo: c.canUndo(),
+      canRedo: c.canRedo(),
+      above: this.above,
+    })
+  }
+
+  // ---- Aiming and building ------------------------------------------------------------------------
+
+  /** Keeps the map's build-zone outline and the drawn grid in step with the zone as it grows. */
+  private syncBuildZone(force = false): void {
+    const { park, layout } = this.deps
+    const bounds = park.getBounds()
+    const next = buildZoneFootprint(bounds)
+    const current = layout.get(BUILD_ZONE_ID)?.shape
+    const changed = JSON.stringify(current) !== JSON.stringify(next.shape)
+    if (changed) layout.add(next)
+    if (!changed && !force) return
+    this.preview.setBounds(bounds)
+    this.buildCamera.setLimits({
+      minX: bounds.minX * CELL,
+      maxX: (bounds.maxX + 1) * CELL,
+      minZ: bounds.minZ * CELL,
+      maxZ: (bounds.maxZ + 1) * CELL,
+    })
+  }
+
+  /** The world point being aimed at on the ground, or null: under the pointer, or the crosshair. */
   public getAimPoint(): { x: number; z: number } | null {
-    const { camera } = this.deps
-    const origin = camera.camera.position
-    const dir = camera.camera.getWorldDirection(new THREE.Vector3())
-    const floorY = this.deps.heightAt(origin.x + dir.x * 3, origin.z + dir.z * 3)
-    return aimAtGround(origin, dir, floorY, MAX_REACH_M)
+    const { camera, heightAt, input } = this.deps
+    const eye = camera.camera
+    if (!this.isAbove()) {
+      const dir = eye.getWorldDirection(new THREE.Vector3())
+      const floorY = heightAt(eye.position.x + dir.x * 3, eye.position.z + dir.z * 3)
+      return aimAtGround(eye.position, dir, floorY, MAX_REACH_M)
+    }
+    // A controller has no pointer: it aims with the middle of the view.
+    const stick = input.getVirtualMove()
+    if (stick.x !== 0 || stick.y !== 0) this.pointer = null
+    const at = this.pointer
+    if (!at && !input.isPadConnected()) return null
+    const ndc = at
+      ? new THREE.Vector2((at.x / window.innerWidth) * 2 - 1, 1 - (at.y / window.innerHeight) * 2)
+      : new THREE.Vector2(0, 0)
+    this.raycaster.setFromCamera(ndc, eye)
+    const { origin, direction } = this.raycaster.ray
+    const focus = this.buildCamera.getFocus()
+    const reach = VIEW.MAX_DISTANCE_M * 3
+    const first = aimAtGround(origin, direction, heightAt(focus.x, focus.z), reach)
+    // Once more at the height found, so a slope doesn't put the piece beside the pointer.
+    return first && aimAtGround(origin, direction, heightAt(first.x, first.z), reach)
   }
 
-  /** Build (or remove, with the remove tool) at whatever the crosshair is aimed at. */
+  private track(): void {
+    const at = this.getAimPoint()
+    this.cursor = at && { x: at.x, z: at.z }
+  }
+
+  /** What letting go now would do. */
+  private currentPlan(): BuildPlan | null {
+    if (!this.cursor) return null
+    const drag = this.dragFrom && isDragTool(this.controller.getTool())
+    return this.controller.previewDrag(
+      drag && this.dragFrom ? this.dragFrom : this.cursor,
+      this.cursor
+    )
+  }
+
+  private release(): void {
+    if (!this.dragFrom) return
+    this.track()
+    const plan = this.currentPlan()
+    this.dragFrom = null
+    if (plan) this.commit(plan)
+  }
+
+  private commit(plan: BuildPlan): boolean {
+    const pensBefore = this.deps.park.getPens().length
+    const { ok, message } = this.controller.commitPlan(plan)
+    const closed = ok && this.deps.park.getPens().length > pensBefore
+    this.deps.ui.showToast(
+      !ok ? `⚠️ ${message}` : closed ? `🔨 ${message}. The pen is closed.` : `🔨 ${message}`
+    )
+    this.refreshHud()
+    return ok
+  }
+
+  /** Build (or remove, with the remove tool) at whatever is aimed at. */
   public placeAtAim(): BuildResult | null {
     const point = this.getAimPoint()
     if (!point) return null
     const result = this.controller.commit(point.x, point.z)
     this.deps.ui.showToast(result.ok ? `🔨 ${result.message}` : `⚠️ ${result.message}`)
+    this.refreshHud()
     return result
+  }
+
+  /** Right-click: take away the piece under the pointer without putting down the one in hand. */
+  private removeAtCursor(): void {
+    const previous = this.controller.getTool()
+    this.controller.setTool('remove')
+    this.placeAtAim()
+    this.controller.setTool(previous)
+    this.refreshHud()
   }
 
   /** Called every frame while the game is running. */
   public update(): void {
     if (!this.active) return
-
-    const point = this.getAimPoint()
-    const target = point ? this.controller.preview(point.x, point.z) : null
-    this.lastTarget = target
-    this.updateGhost(target)
-    this.updateStatus(target)
+    this.track()
+    const plan = this.currentPlan()
+    this.lastTarget = plan?.targets[0] ?? plan?.blocked[0] ?? null
+    this.preview.show(plan)
+    this.showStatus(plan)
   }
 
-  private updateStatus(target: BuildTarget | null): void {
+  private showStatus(plan: BuildPlan | null): void {
     const hud = this.deps.ui.getBuildHud()
+    hud.moveStatus(this.above ? this.pointer : null)
+    const [text, tone] = this.describe(plan)
+    hud.setStatus(text, tone)
+  }
+
+  private describe(plan: BuildPlan | null): [string, StatusTone] {
     // Clicks only build once the mouse is captured, so say so instead of silently doing nothing.
-    if (!document.pointerLockElement && !this.touchMode) {
-      hud.setStatus('Click the game view to capture the mouse, then click to build', 'neutral')
-      return
+    if (!this.above && !document.pointerLockElement && !this.touchMode) {
+      return ['Click the view to aim with the mouse', 'neutral']
     }
-    if (!target) {
-      hud.setStatus('Aim at the ground', 'neutral')
-      return
-    }
-    if (!target.valid) {
-      hud.setStatus(target.reason ?? 'Cannot build here', 'bad')
-      return
-    }
+    if (!plan) return [this.above ? '' : 'Aim at the ground', 'neutral']
+    const size = plan.size ? `${plan.size.w} × ${plan.size.d} pen: ` : ''
+    if (!plan.valid) return [`${size}${plan.reason ?? 'Cannot build here'}`, 'bad']
+
     const parts: string[] = []
-    if (target.action === 'remove') {
-      parts.push(`Remove ${target.label}`)
-      if (target.refund > 0) parts.push(`+🪙 ${target.refund}`)
-      if (target.materialRefund) parts.push(`+${describeMaterials(target.materialRefund)}`)
+    const net = plan.cost - plan.refund
+    if (plan.action === 'remove') {
+      parts.push(`Remove ${plan.label}`)
+      if (plan.refund > 0) parts.push(`+🪙 ${plan.refund}`)
+      if (plan.materialRefund) parts.push(`+${describeMaterials(plan.materialRefund)}`)
     } else {
-      parts.push(`${target.action === 'replace' ? 'Replace with' : 'Build'} ${target.label}`)
-      const net = target.cost - target.refund
-      if (net > 0) parts.push(`-🪙 ${net}`)
-      if (target.materials) parts.push(`-${describeMaterials(target.materials)}`)
+      parts.push(plan.targets.length > 1 || size ? `${size}${plan.label}` : `Build ${plan.label}`)
+      if (net > 0) parts.push(`🪙 ${net}`)
+      if (net < 0) parts.push(`+🪙 ${-net}`)
+      if (plan.materials) parts.push(describeMaterials(plan.materials))
+      if (plan.blocked.length > 0) parts.push(`(${plan.blocked.length} won't fit)`)
     }
-    hud.setStatus(parts.join('  '), 'good')
-  }
-
-  private updateGhost(target: BuildTarget | null): void {
-    if (!target) {
-      this.ghost.visible = false
-      return
-    }
-    const { heightAt } = this.deps
-    const color = !target.valid
-      ? GHOST_COLORS.invalid
-      : target.action === 'remove'
-        ? GHOST_COLORS.remove
-        : GHOST_COLORS.place
-    ;(this.ghost.material as THREE.MeshBasicMaterial).color.setHex(color)
-    if (this.drawLandGhost(target)) return
-
-    if (target.kind === 'edge' && target.edge) {
-      const e = target.edge
-      const alongX = e.axis === 'h'
-      const height = target.tool === 'tallFence' ? 3 : target.tool === 'gate' ? 1.05 : 1.2
-      const cx = alongX ? (e.x + 0.5) * CELL : e.x * CELL
-      const cz = alongX ? e.z * CELL : (e.z + 0.5) * CELL
-      this.ghost.scale.set(alongX ? CELL : 0.22, height, alongX ? 0.22 : CELL)
-      this.ghost.position.set(cx, heightAt(cx, cz) + height / 2, cz)
-    } else {
-      const cx = (target.cell.x + 0.5) * CELL
-      const cz = (target.cell.z + 0.5) * CELL
-      const isRoof = target.tool === 'roof'
-      const isFlat = target.tool === 'pond' || target.tool === 'ground'
-      const height = isRoof ? 0.15 : isFlat ? 0.12 : 0.9
-      this.ghost.scale.set(CELL * 0.9, height, CELL * 0.9)
-      this.ghost.position.set(cx, heightAt(cx, cz) + (isRoof ? 3.4 : height / 2), cz)
-    }
-    this.ghost.visible = true
-  }
-
-  // ---- Input ----------------------------------------------------------------------------------
-
-  private onKeyDown = (e: KeyboardEvent): void => {
-    if (!this.active || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
-    if (e.key < '0' || e.key > '9' || e.key.length !== 1) return
-    const index = (Number(e.key) + 9) % 10 // '1' -> 0 ... '9' -> 8, '0' -> 9 (the tenth tool)
-    const tool = BUILD_TOOLS[index]
-    if (tool) this.selectTool(tool)
-  }
-
-  private onMouseDown = (e: MouseEvent): void => {
-    // Only act on clicks in the 3D view with the mouse captured. The first click into the
-    // game just captures the pointer, so it must not also build.
-    if (!this.active || !document.pointerLockElement) return
-    if (!(e.target instanceof HTMLCanvasElement)) return
-
-    if (e.button === 0) {
-      this.placeAtAim()
-    } else if (e.button === 2) {
-      const previous = this.controller.getTool()
-      this.controller.setTool('remove')
-      this.placeAtAim()
-      this.controller.setTool(previous)
-    }
-  }
-
-  /** Mouse wheel steps through the tools while the mouse is captured. */
-  private onWheel = (e: WheelEvent): void => {
-    if (!this.active || !document.pointerLockElement || e.deltaY === 0) return
-    const current = BUILD_TOOLS.indexOf(this.controller.getTool())
-    const step = e.deltaY > 0 ? 1 : -1
-    const next = (current + step + BUILD_TOOLS.length) % BUILD_TOOLS.length
-    this.selectTool(BUILD_TOOLS[next])
-  }
-
-  private onContextMenu = (e: MouseEvent): void => {
-    if (this.active && e.target instanceof HTMLCanvasElement) e.preventDefault()
+    return [parts.join('  '), 'good']
   }
 
   public dispose(): void {
-    window.removeEventListener('keydown', this.onKeyDown)
-    window.removeEventListener('mousedown', this.onMouseDown)
-    window.removeEventListener('contextmenu', this.onContextMenu)
-    window.removeEventListener('wheel', this.onWheel)
+    this.disable()
     this.view.dispose()
-    this.ghost.removeFromParent()
-    this.ghost.geometry.dispose()
-    ;(this.ghost.material as THREE.Material).dispose()
-    this.zoneLine.removeFromParent()
-    this.zoneLine.geometry.dispose()
-    ;(this.zoneLine.material as THREE.Material).dispose()
+    this.preview.dispose()
+  }
+}
+
+function readViewChoice(): boolean {
+  try {
+    return localStorage.getItem(VIEW_KEY) !== 'walk'
+  } catch {
+    return true
+  }
+}
+
+function saveViewChoice(above: boolean): void {
+  try {
+    localStorage.setItem(VIEW_KEY, above ? 'above' : 'walk')
+  } catch {
+    // Private browsing: the choice lasts until the page closes.
   }
 }
