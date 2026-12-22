@@ -301,6 +301,7 @@ export class SystemsCoordinator {
       ui: uiManager,
       heightAt: (x, z) => sceneManager.terrainSystem.getFloorHeightAt(x, z),
       layout: sceneManager.layout,
+      ground: sceneManager.terrainSystem.getGround(),
     })
     // Silos and auto-sell valves open with the Curator tier; pieces already built keep working
     build

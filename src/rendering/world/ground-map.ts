@@ -91,6 +91,8 @@ export class GroundMap {
         )
       }
     }
+    this.tintTexture.needsUpdate = true
+    this.heightTexture.needsUpdate = true
     this.commit()
   }
 
@@ -192,11 +194,13 @@ export class GroundMap {
     return this.mask[(at(z) * MASK_RES + at(x)) * 4 + CHANNEL[channel]] / 255
   }
 
-  /** Send the stamps to the graphics card and hand the pictures to every world shader. */
+  /** Send the stamps to the graphics card. */
   public commit(): void {
-    for (const texture of [this.tintTexture, this.maskTexture, this.heightTexture]) {
-      texture.needsUpdate = true
-    }
+    this.maskTexture.needsUpdate = true
+  }
+
+  /** Make this the ground every world shader reads. */
+  public show(): void {
     worldUniforms.uGroundTint.value = this.tintTexture
     worldUniforms.uGroundMask.value = this.maskTexture
     worldUniforms.uGroundHeight.value = this.heightTexture

@@ -53,7 +53,7 @@ export class TerrainSystem {
       else this.away = land
     }
     land.group.visible = true
-    land.ground.commit()
+    land.ground.show()
     this.current = land
   }
 
