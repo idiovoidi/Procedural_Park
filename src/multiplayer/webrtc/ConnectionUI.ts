@@ -303,6 +303,7 @@ export class ConnectionUI {
    * Update the connection status
    */
   public updateStatus(status: ConnectionStatus): void {
+    const wasConnected = this.status.state === 'connected'
     this.status = status
 
     if (this.statusIndicator) {
@@ -318,8 +319,8 @@ export class ConnectionUI {
       text.textContent = words[status.state]
     }
 
-    // Update modal if it's open
-    if (this.modal && status.state === 'connected') {
+    // Connected or no longer: an open window has to say so. In between, it holds pasted codes.
+    if (this.modal && (status.state === 'connected' || wasConnected)) {
       this.refreshModal()
     }
   }

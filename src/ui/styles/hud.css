@@ -271,6 +271,11 @@ body:has(.modal-overlay:not(.hidden)) :is(#tool-belt, #pen-inspector, #park-prom
 body:has(#sprint-indicator:not(.hidden)) #park-prompt {
   bottom: 124px;
 }
+/* The food bag opens where the prompt sits; fingers have buttons for what its keys do. */
+body:has(#food-inventory[style*="block"]) #park-prompt,
+body.touch-mode #park-prompt .pp-actions {
+  display: none;
+}
 #park-prompt .pp-title {
   font-size: 17px;
   font-weight: 700;
@@ -589,6 +594,16 @@ body:has(#sprint-indicator:not(.hidden)) #park-prompt {
     overflow-x: auto;
   }
 }
+/* No room for everything: the pen you are looking into matters more than what walks by. */
+@media (max-width: 700px), (max-height: 480px) {
+  #pen-inspector .pi-row {
+    display: none;
+  }
+  body:has(#pen-inspector[style*="block"]) #park-prompt,
+  body:has(#food-inventory[style*="block"]) #pen-inspector {
+    visibility: hidden;
+  }
+}
 /* Phones on their side: height is what is short. */
 @media (max-height: 480px) {
   #mini-map {
@@ -604,8 +619,8 @@ body:has(#sprint-indicator:not(.hidden)) #park-prompt {
   }
   #pen-inspector {
     bottom: auto;
-    top: 58px;
-    max-height: calc(100vh - 124px);
+    top: 106px;
+    max-height: calc(100vh - 172px);
   }
   #park-prompt,
   #food-inventory {

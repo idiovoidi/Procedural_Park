@@ -225,7 +225,12 @@ export class BreedingPanel extends Dialog {
   private oddsSection(view: BreedingView): HTMLElement[] {
     if (view.odds.length === 0) return []
     const odds = el('div', 'breed-odds')
-    odds.append(...view.odds.map((line) => el('div', undefined, line)))
+    odds.append(
+      ...view.odds.map((line) => {
+        const warning = line.startsWith('⚠️')
+        return el('div', warning ? 'note warn' : undefined, line.replace(/^⚠️\s*/, ''))
+      })
+    )
     const nodes: HTMLElement[] = [el('h3', undefined, 'What this pair can produce'), odds]
     if (view.samples.length > 0) {
       const samples = el('div', 'samples')
