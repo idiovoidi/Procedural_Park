@@ -100,8 +100,9 @@ export class MiniMap {
     const key = `${Math.round(x)},${Math.round(y)}`
     if (key === this.lastDot) return
     this.lastDot = key
-    this.playerDot.style.left = `${Math.round(x)}px`
-    this.playerDot.style.top = `${Math.round(y)}px`
+    // In per cent, because the map is shown smaller than it is drawn on small screens.
+    this.playerDot.style.left = `${(x / GAME_CONFIG.MINIMAP_SIZE) * 100}%`
+    this.playerDot.style.top = `${(y / GAME_CONFIG.MINIMAP_SIZE) * 100}%`
   }
 
   /** One pixel a sample, drawn up smoothly, so the land reads as patches instead of squares. */
