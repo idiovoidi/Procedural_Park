@@ -14,14 +14,46 @@ export interface QualityPreset {
   /** Cap on the renderer's pixel ratio (a cheap way to cut fill cost on dense screens). */
   pixelRatio: number
   shadows: boolean
+  /** Side of the sun's shadow picture, in texels. */
+  shadowMap: number
+  /** Share of the grass that is drawn (0..1). */
+  foliage: number
+  /** Share of their usual range plants and rocks are drawn to. */
+  plantRange: number
+  /** Flat light with no reflections, bumps or lamp light: much cheaper for every pixel. */
+  plain: boolean
   /** Residents farther than this from the camera are left frozen (metres). */
   residentRange: number
 }
 
 export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
-  0: { pixelRatio: 1, shadows: false, residentRange: 35 },
-  1: { pixelRatio: 1.5, shadows: true, residentRange: 50 },
-  2: { pixelRatio: 2, shadows: true, residentRange: 70 },
+  0: {
+    pixelRatio: 1,
+    shadows: false,
+    shadowMap: 1024,
+    foliage: 0.25,
+    plantRange: 0.5,
+    plain: true,
+    residentRange: 35,
+  },
+  1: {
+    pixelRatio: 1.5,
+    shadows: true,
+    shadowMap: 1024,
+    foliage: 0.6,
+    plantRange: 0.8,
+    plain: false,
+    residentRange: 50,
+  },
+  2: {
+    pixelRatio: 2,
+    shadows: true,
+    shadowMap: 2048,
+    foliage: 1,
+    plantRange: 1,
+    plain: false,
+    residentRange: 70,
+  },
 }
 
 export interface GovernorOptions {
@@ -48,6 +80,14 @@ export function levelForSetting(setting: QualitySetting, auto: QualityLevel): Qu
   return QUALITY_NAMES.indexOf(setting) as QualityLevel
 }
 
+/** Names of renderers that draw on the processor because the computer has no usable graphics card. */
+const SOFTWARE_RENDERER = /swiftshader|llvmpipe|softpipe|software|basic render/i
+
+/** The level to start at, before any frame has been timed. */
+export function startingLevel(rendererName: string): QualityLevel {
+  return SOFTWARE_RENDERER.test(rendererName) ? 0 : 2
+}
+
 export class QualityGovernor {
   private level: QualityLevel
   private readonly opts: GovernorOptions
@@ -57,6 +97,8 @@ export class QualityGovernor {
   private fastFor = 0
   private sinceStep = Number.POSITIVE_INFINITY
   private paused = false
+  /** The last frame took over a second. */
+  private stalled = false
 
   constructor(start: QualityLevel = 2, options: Partial<GovernorOptions> = {}) {
     this.level = start
@@ -92,10 +134,15 @@ export class QualityGovernor {
 
   /**
    * Feed one frame's duration in seconds. Returns the new level if it just changed. Frames longer
-   * than a second (a tab that was in the background) are ignored.
+   * than a second are ignored when they come alone (a tab that was in the background); one after
+   * another, they mean the device is far too slow, and count as a second each.
    */
-  public recordFrame(dtSeconds: number): QualityLevel | null {
-    if (this.paused || !Number.isFinite(dtSeconds) || dtSeconds <= 0 || dtSeconds > 1) return null
+  public recordFrame(seconds: number): QualityLevel | null {
+    if (this.paused || !Number.isFinite(seconds) || seconds <= 0) return null
+    const alone = seconds > 1 && !this.stalled
+    this.stalled = seconds > 1
+    if (alone) return null
+    const dtSeconds = Math.min(1, seconds)
     this.sinceStep += dtSeconds
     const fps = 1 / dtSeconds
 

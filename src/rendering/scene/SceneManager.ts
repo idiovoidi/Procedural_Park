@@ -1,13 +1,19 @@
 import { disposeThreeObject, log } from '@core/utils'
 import { type ShaderConfig, ShaderManager } from '@rendering/shaders'
+import type { GroundMap } from '@rendering/world/ground-map'
+import type { LampSpot } from '@rendering/world/lamps'
+import { themeFor } from '@rendering/world/themes'
+import { type WorldQuality, WorldView } from '@rendering/world/WorldView'
 import { parkFootprints } from '@systems/layout/park-sites'
 import { WorldLayout } from '@systems/layout/WorldLayout'
+import { HUB_ID } from '@systems/maps'
 import { TerrainSystem } from '@systems/terrain'
 import { buildTrackPath, type StationDef, trackFootprints } from '@systems/track/track-path'
 import * as THREE from 'three'
 import { EnvironmentInteractions } from './environment-interactions'
+import type { ParkGarden } from './park-garden'
 import { ParkStructures } from './park-structures'
-import { buildTrainTrack } from './structures/train-track'
+import { type Scenery, whenScenery } from './scenery-loader'
 
 export class SceneManager {
   public scene: THREE.Scene
@@ -25,23 +31,24 @@ export class SceneManager {
   private pixelRatioCap = 2
   /** The railway meshes, hidden while away from the hub. */
   private trackObject: THREE.Object3D | null = null
+  private hubLamps: LampSpot[] = []
+  private garden: ParkGarden | null = null
+  private hubVisible = true
+  /** Share of their usual range plants are drawn to. */
+  private plantRange = 1
   public environmentInteractions: EnvironmentInteractions
   public parkStructures: ParkStructures
-  private directionalLight: THREE.DirectionalLight
-  private ambientLight: THREE.AmbientLight
-  /** Soft sky/ground fill so the undersides of foliage and rocks are not pitch black. */
-  private hemisphereLight: THREE.HemisphereLight
-  public sky: THREE.Mesh | null = null
+  /** Light, sky, air and grass round the camera. */
+  private world: WorldView
   private shaderManager: ShaderManager
   private onShaderManagerRecreated: ((manager: ShaderManager) => void) | null = null
   private currentDayNightMode: 'day' | 'night' = 'day'
   private handleResizeBound: () => void
+  private disposed = false
 
   constructor(container: HTMLElement) {
     // Scene setup
     this.scene = new THREE.Scene()
-    this.scene.background = new THREE.Color('#4a6b5a') // Much lighter initial background
-    this.scene.fog = new THREE.Fog(0x4a6b5a, 50, 450)
 
     // Clear any existing Three.js canvas to prevent WebGL context conflicts
     const existingCanvas = container.querySelector('canvas')
@@ -66,14 +73,7 @@ export class SceneManager {
     this.terrainSystem = new TerrainSystem(this.scene)
     this.environmentInteractions = new EnvironmentInteractions(this.scene)
 
-    // Initialize lights
-    this.directionalLight = new THREE.DirectionalLight(0xffffff, 2.2)
-    this.ambientLight = new THREE.AmbientLight(0x406080, 0.6)
-    this.hemisphereLight = new THREE.HemisphereLight(0xaac4dc, 0x4a5a38, 0.6)
-
-    // Setup lighting
-    this.setupLighting()
-    this.setDayNightMode('day')
+    this.world = new WorldView(this.scene, this.renderer, themeFor(HUB_ID))
 
     // Generate sophisticated terrain first
     this.terrainSystem.generateTerrain(42)
@@ -100,12 +100,14 @@ export class SceneManager {
     }
     this.trackCurve = path.trackCurve
     this.curve = path.rideCurve
-    this.trackObject = buildTrainTrack(this.trackCurve, heightAt, this.stations)
-    this.scene.add(this.trackObject)
-
-    // Build park structures (gate, fence, plaza)
     this.parkStructures = new ParkStructures(this.scene)
-    this.parkStructures.buildAll()
+    const ground = this.terrainSystem.getGround()
+    ground?.keep()
+    // By then the player may be away on an expedition, whose land is not this one
+    const hubHeightAt = this.terrainSystem.getHeightSampler()
+    whenScenery((scenery) => {
+      if (!this.disposed) this.furnishHub(scenery, hubHeightAt, ground)
+    })
 
     // Initialize shader manager for post-processing (camera will be set on first render)
     this.shaderManager = new ShaderManager(
@@ -120,71 +122,53 @@ export class SceneManager {
     window.addEventListener('resize', this.handleResizeBound)
   }
 
+  /** Put up the buildings, rails and garden, and wear the park into the ground round them. */
+  private furnishHub(
+    scenery: Scenery,
+    heightAt: (x: number, z: number) => number,
+    ground: GroundMap | null
+  ): void {
+    const railway = scenery.buildTrainTrack(this.trackCurve, heightAt, this.stations)
+    this.trackObject = railway.group
+    this.scene.add(this.trackObject)
+    this.parkStructures.buildAll(scenery, heightAt)
+    this.hubLamps = [...this.parkStructures.getLamps(), ...railway.lamps]
+    if (ground) {
+      ground.restore()
+      scenery.layGround(ground, this.layout, this.hubLamps)
+      ground.keep()
+    }
+    this.garden = new scenery.ParkGarden(this.parkStructures.getStructures(), this.layout, heightAt)
+    this.setHubVisible(this.hubVisible)
+  }
+
   /**
    * Show or hide everything that belongs to the hub: the park buildings, the railway and the
    * markers. The terrain itself is swapped with `loadTerrain`.
    */
   public setHubVisible(visible: boolean): void {
+    this.hubVisible = visible
     this.parkStructures.getStructures().visible = visible
     if (this.trackObject) this.trackObject.visible = visible
+    this.world.lamps.set(visible ? this.hubLamps : [])
   }
 
-  /** Rebuild the ground: the hub (seed 42, flat park) or an expedition map (open wilds). */
-  public loadTerrain(seed: number, hub: boolean): void {
-    this.terrainSystem.generateTerrain(seed, hub)
-  }
-
-  private setupLighting() {
-    this.directionalLight.position.set(5, 10, 3)
-    this.directionalLight.castShadow = true
-    this.directionalLight.shadow.mapSize.width = 2048
-    this.directionalLight.shadow.mapSize.height = 2048
-    this.directionalLight.shadow.camera.near = 0.5
-    this.directionalLight.shadow.camera.far = 50
-    this.directionalLight.shadow.camera.left = -20
-    this.directionalLight.shadow.camera.right = 20
-    this.directionalLight.shadow.camera.top = 20
-    this.directionalLight.shadow.camera.bottom = -20
-
-    this.scene.add(this.directionalLight, this.ambientLight, this.hemisphereLight)
+  /** Go to a map: the hub (seed 42, flat park) or an expedition's own land, light and air. */
+  public loadTerrain(seed: number, mapId: string): void {
+    const theme = themeFor(mapId)
+    this.terrainSystem.generateTerrain(seed, mapId === HUB_ID, theme)
+    this.world.setTheme(theme)
   }
 
   public getDayNightMode(): 'day' | 'night' {
     return this.currentDayNightMode
   }
 
-  public setDayNightMode(mode: 'day' | 'night') {
+  /** Bring on day or night: a few seconds of dusk or dawn, or `instant`ly. */
+  public setDayNightMode(mode: 'day' | 'night', instant = false) {
     this.currentDayNightMode = mode
-    if (mode === 'day') {
-      this.directionalLight.color.set(0xffffff)
-      this.directionalLight.intensity = 2.2
-      this.ambientLight.color.set(0x406080)
-      this.ambientLight.intensity = 0.6
-      this.hemisphereLight.intensity = 0.6
-      if (this.scene.fog) {
-        this.scene.fog.color.set(0x87ceeb)
-        ;(this.scene.fog as THREE.Fog).near = 50
-        ;(this.scene.fog as THREE.Fog).far = 450
-      }
-      this.scene.background = new THREE.Color(0x87ceeb)
-    } else {
-      this.directionalLight.color.set(0x406080)
-      this.directionalLight.intensity = 1.2 // Brighter night lighting
-      this.ambientLight.color.set(0x203040) // Lighter night ambient
-      this.ambientLight.intensity = 0.5
-      this.hemisphereLight.intensity = 0.15
-      if (this.scene.fog) {
-        this.scene.fog.color.set(0x2a3a4a) // Much lighter night fog
-        ;(this.scene.fog as THREE.Fog).near = 50
-        ;(this.scene.fog as THREE.Fog).far = 450
-      }
-      this.scene.background = new THREE.Color(0x2a3a4a) // Lighter night background
-    }
+    this.world.setNight(mode === 'night', instant)
   }
-
-  // Removed createGround() - now handled by TerrainSystem
-
-  // Removed createEnvironment() - now handled by TerrainSystem
 
   public render(camera: THREE.Camera, deltaTime: number = 0) {
     // Update shader manager's camera reference without destroying pipeline
@@ -192,11 +176,16 @@ export class SceneManager {
       this.shaderManager.setCamera(camera)
     }
 
+    this.world.follow(camera)
+    this.terrainSystem.follow(camera.position, this.plantRange)
+    this.garden?.cull(camera.position, this.plantRange)
+
     // Use shader manager for rendering with post-processing
     this.shaderManager.render(deltaTime)
   }
 
-  public update(time: number) {
+  public update(time: number, deltaSeconds = 0) {
+    this.world.update(time, deltaSeconds)
     // Update park structure animations
     if (this.parkStructures) {
       this.parkStructures.update(time)
@@ -261,16 +250,24 @@ export class SceneManager {
   }
 
   /** Apply a graphics quality: pixel density cap and shadows. Costs a resize, so call it rarely. */
-  public setQuality(preset: { pixelRatio: number; shadows: boolean }): void {
+  public setQuality(preset: WorldQuality & { pixelRatio: number; plantRange: number }): void {
     this.pixelRatioCap = preset.pixelRatio
     this.renderer.shadowMap.enabled = preset.shadows
-    this.directionalLight.castShadow = preset.shadows
+    this.world.setQuality(preset)
+    this.plantRange = preset.plantRange
     // Shadow-casting changes need every material to be rebuilt once.
     this.scene.traverse((o) => {
       const m = (o as THREE.Mesh).material
       for (const mat of Array.isArray(m) ? m : m ? [m] : []) mat.needsUpdate = true
     })
     this.handleResize()
+  }
+
+  /** What draws the picture: the graphics card's name, or the software standing in for one. */
+  public getRendererName(): string {
+    const gl = this.renderer.getContext()
+    const info = gl.getExtension('WEBGL_debug_renderer_info')
+    return String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER))
   }
 
   public getPixelRatio(): number {
@@ -321,11 +318,14 @@ export class SceneManager {
 
   // Cleanup method for proper resource disposal
   public dispose(): void {
+    this.disposed = true
     window.removeEventListener('resize', this.handleResizeBound)
 
     if (this.shaderManager) {
       this.shaderManager.dispose()
     }
+
+    this.world.dispose()
 
     if (this.terrainSystem) {
       this.terrainSystem.dispose()

@@ -198,7 +198,7 @@ export class Game {
     const { scene, creatures, ui } = this.systems
     const night = timeOfDay(tick).night
     if (night === (scene.getDayNightMode() === 'night')) return
-    scene.setDayNightMode(night ? 'night' : 'day')
+    scene.setDayNightMode(night ? 'night' : 'day', !announce)
     creatures.setNight(night)
     if (!announce) return
     const hidden = creatures.countHidden()

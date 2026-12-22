@@ -113,10 +113,11 @@ Scene
 │       ├── Body Parts (procedural geometry)
 │       ├── Materials (color variations)
 │       └── Animations (behavior-driven)
-├── Lighting
-│   ├── DirectionalLight (sun)
-│   ├── AmbientLight (global)
-│   └── PointLights (structures)
+├── World (follows the camera)
+│   ├── DirectionalLight (sun or moon, with shadows)
+│   ├── HemisphereLight and the sky's own reflections
+│   ├── PointLights (the four lamps nearest the player)
+│   └── Grass, sky and mountains
 └── Camera (PerspectiveCamera)
 ```
 

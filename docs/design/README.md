@@ -18,6 +18,7 @@ Conventions used on every page:
 | Page | What it covers |
 |---|---|
 | [overview.md](overview.md) | The pitch, pillars, core loop, how a session goes, and how the systems connect |
+| [world.md](world.md) | How the land, plants, water, light and buildings look and are drawn |
 | [creatures.md](creatures.md) | The genome: archetypes, body plans, size, temperament, rarity, species, needs |
 | [breeding.md](breeding.md) | Pairing rules, inheritance, mutation, the rarity ratchet, inbreeding, the assistant |
 | [care-and-food.md](care-and-food.md) | Foods, hunger, happiness, troughs, hoppers, farms and keepers |

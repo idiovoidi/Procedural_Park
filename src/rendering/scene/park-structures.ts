@@ -1,16 +1,22 @@
 import { disposeThreeObject } from '@core/utils'
+import type { LampSpot } from '@rendering/world/lamps'
+import { LAB_SITE, STORE_SITE } from '@systems/layout/park-sites'
 import * as THREE from 'three'
-import { buildBoundaryFence } from './structures/boundary-fence'
-import { buildEntrancePlaza } from './structures/entrance-plaza'
-import { buildExperimentLab, drawLabSignText, type LabSign } from './structures/experiment-lab'
-import { buildFoodStore } from './structures/food-store'
-import { buildMainGate } from './structures/main-gate'
-import { buildRangerStation } from './structures/ranger-station'
+import type { Scenery } from './scenery-loader'
+import type { LabSign } from './structures/experiment-lab'
+import type { Structure } from './structures/structure'
+
+/** How high over the lab's plinth its creature floats. */
+const LAB_CREATURE_Y = 3.5
 
 export class ParkStructures {
   private scene: THREE.Scene
   private structures: THREE.Group
   private labSign: LabSign | null = null
+  private built: Structure[] = []
+  private scenery: Scenery | null = null
+  /** The creature last named on the lab's sign, kept in case the lab isn't up yet. */
+  private labCreature: string | null = null
 
   constructor(scene: THREE.Scene) {
     this.scene = scene
@@ -19,60 +25,30 @@ export class ParkStructures {
     this.scene.add(this.structures)
   }
 
-  public buildAll() {
-    this.structures.add(
-      buildMainGate(),
-      buildBoundaryFence(),
-      buildEntrancePlaza(),
-      buildRangerStation(),
-      this.buildLab(),
-      buildFoodStore()
-    )
+  /** Put the buildings up, once the scenery has downloaded. */
+  public buildAll(scenery: Scenery, heightAt: (x: number, z: number) => number) {
+    this.scenery = scenery
+    const lab = scenery.buildExperimentLab()
+    this.labSign = lab.sign
+    if (this.labCreature !== null) this.updateLabSign(this.labCreature)
+    this.built = [
+      scenery.buildMainGate(),
+      scenery.buildEntrancePlaza(),
+      scenery.buildRangerStation(),
+      scenery.buildFoodStore(),
+      lab.structure,
+    ]
+    this.structures.add(...this.built.map((s) => s.group), scenery.buildBoundaryFence(heightAt))
   }
 
-  private buildLab(): THREE.Group {
-    const { group, sign } = buildExperimentLab()
-    this.labSign = sign
-    return group
+  /** Every lamp on the buildings, in world space. */
+  public getLamps(): LampSpot[] {
+    return this.built.flatMap((s) => s.lamps)
   }
 
   public update(time: number) {
-    // Animate fountain water
-    const water = this.structures
-      .getObjectByName('EntrancePlaza')
-      ?.children.find(
-        (child) =>
-          child instanceof THREE.Mesh &&
-          (child.material as THREE.MeshStandardMaterial).color?.getHex() === 0x4488ff
-      )
-    if (water) {
-      water.position.y = 1.2 + Math.sin(time * 2) * 0.1
-    }
-
-    // Pulse lanterns at gate
-    const mainGate = this.structures.getObjectByName('MainGate')
-    if (mainGate) {
-      mainGate.children.forEach((child) => {
-        if (
-          child instanceof THREE.Mesh &&
-          (child.material as THREE.MeshStandardMaterial).emissive
-        ) {
-          const material = child.material as THREE.MeshStandardMaterial
-          material.emissiveIntensity = 0.5 + Math.sin(time * 3) * 0.2
-        }
-      })
-    }
-
-    // Animate ranger station flag
-    const rangerStation = this.structures.getObjectByName('RangerStation')
-    if (rangerStation) {
-      const flag = rangerStation.children.find(
-        (child) => child instanceof THREE.Mesh && child.geometry instanceof THREE.PlaneGeometry
-      )
-      if (flag) {
-        flag.rotation.y = Math.sin(time * 2) * 0.15
-      }
-    }
+    if (!this.structures.visible) return
+    for (const structure of this.built) structure.animate?.(time)
   }
 
   public getStructures(): THREE.Group {
@@ -80,20 +56,16 @@ export class ParkStructures {
   }
 
   public getLabPosition(): THREE.Vector3 {
-    const lab = this.structures.getObjectByName('ExperimentLab')
-    // Position creature higher in the dome (Y=3.5 instead of 1.5)
-    const basePos = lab ? lab.position.clone() : new THREE.Vector3(-35, 0, -20)
-    basePos.y = 3.5
-    return basePos
+    return new THREE.Vector3(LAB_SITE.x, LAB_CREATURE_Y, LAB_SITE.z)
   }
 
   public updateLabSign(creatureName: string) {
-    if (this.labSign) drawLabSignText(this.labSign, creatureName)
+    this.labCreature = creatureName
+    if (this.labSign) this.scenery?.drawLabSignText(this.labSign, creatureName)
   }
 
   public getFoodStorePosition(): THREE.Vector3 {
-    const store = this.structures.getObjectByName('FoodStore')
-    return store ? store.position.clone() : new THREE.Vector3(-25, 0, 40)
+    return new THREE.Vector3(STORE_SITE.x, 0, STORE_SITE.z)
   }
 
   public dispose(): void {

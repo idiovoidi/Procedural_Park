@@ -10,6 +10,7 @@ import {
   QUALITY_PRESETS,
   QualityGovernor,
   type QualityLevel,
+  startingLevel,
 } from '@systems/performance'
 import { installAccessibility } from '@ui/accessibility'
 import { watchViewport } from '@ui/viewport'
@@ -28,7 +29,7 @@ const CALM_SHADER = { filmGrainIntensity: 0, grittiness: 0.05 }
 export class DisplaySettingsManager {
   private readonly systems: GameSystems
   private settings: DisplaySettings
-  private readonly governor = new QualityGovernor(2)
+  private readonly governor: QualityGovernor
   private lastApplied: QualityLevel | null = null
   private lastFrame = performance.now()
   /** Shader values to restore when reduced motion is turned off again. */
@@ -36,6 +37,8 @@ export class DisplaySettingsManager {
 
   constructor(systems: GameSystems) {
     this.systems = systems
+    // Without a graphics card, full quality would crawl for as long as it takes to notice
+    this.governor = new QualityGovernor(startingLevel(systems.scene.getRendererName()))
     const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
     this.settings = loadDisplaySettings(undefined, prefersReduced)
   }

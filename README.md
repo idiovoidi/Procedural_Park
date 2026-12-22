@@ -133,7 +133,7 @@ Hire the breeders' assistant in the Breeding den.
 - **+ / -** - Speed the ride up or down
 - **P** - Pause
 - **N** - The time of day (night falls at 20:00 on the park clock, when some founders come out)
-- **V** - Retro shader on or off
+- **V** - Retro shader on or off (it starts off)
 - **[ ]** and **{ }** - Shader luminance and intensity
 - **X** - New random creature in the lab (at the hub)
 

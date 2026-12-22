@@ -335,6 +335,8 @@ export class ShaderDebugUI {
     else {
       preset = INSCRYPTION_SHADER_DEFAULTS
     }
+    // Picking a look is asking to see it, though the filter starts switched off
+    preset = { ...preset, enabled: true }
 
     this.currentConfig = { ...preset }
     this.updateUI()

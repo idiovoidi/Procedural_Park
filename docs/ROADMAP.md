@@ -283,6 +283,8 @@ These change the shape of the game or need an outside service, so they wait for 
 
 - [x] Interface and building overhaul: one look for every screen, a view from above, drag-out pens,
   undo (#64)
+- [x] The park world rebuilt to suit the creatures: land, plants, water, sky, light, buildings,
+  pens and expedition maps (#65)
 - [x] Ponds and ground tiles in build mode (#13)
 - [x] Buy land to grow the build zone (#14)
 - [x] This roadmap and `docs/AUTODEV.md` (#15)

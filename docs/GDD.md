@@ -447,7 +447,7 @@ Each new system follows the existing pattern: a manager class, typed state in th
 ### 14.1 Visual identity — retro, moody
 
 - Low-poly procedural creatures with palette-driven colour ✅; strong silhouettes; emissive glow reserved for high rarity.
-- The shader/post stack ✅ (CRT scanlines, film grain, chromatic aberration, pixel-art options) defines the look — treat it as the **default**, with a **clean mode** for accessibility and low-end devices.
+- The game starts with a **clear picture** ✅, so the detail in the creatures and the land shows. The retro shader stack ✅ (CRT scanlines, film grain, chromatic aberration, pixel-art options) is an optional look on `V`.
 - A **day/night cycle** ✅ (toggle exists) becomes a gameplay-relevant mood layer: calm warm days, eerier cooler nights with rarer creatures.
 
 ### 14.2 Audio
@@ -533,7 +533,7 @@ Ambient layered soundscapes per biome, soft mechanical hum for facilities, disti
 
 | Area | State |
 |---|---|
-| **Terrain / biomes** | ✅ Heightfield terrain, six biomes (forest, meadow, rocky, wetland, crystal cave, floating islands), instanced scatter, landmarks, mountain ring, fog |
+| **Terrain / biomes** | ✅ Heightfield terrain, six biomes (forest, meadow, rocky, wetland, crystal cave, floating islands), instanced scatter, landmarks, mountain ring, a look of its own for each map (`docs/design/world.md`) |
 | **Creatures** | ✅ Genome (8 body plans, locomotion, palette, pattern, optional parts, rarity, genes), deterministic builder, species names, validation, behaviour states, object pool, **`crossover()`** |
 | **Food** | ✅ 5 foods, archetype × food effectiveness matrix, trust/happiness, store with prices, `B`/`Q` controls |
 | **Currency** | ✅ Safari Coins, starting balance, reward table, persisted |

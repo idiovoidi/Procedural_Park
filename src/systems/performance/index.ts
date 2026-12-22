@@ -13,4 +13,5 @@ export {
   type QualityLevel,
   type QualityPreset,
   type QualitySetting,
+  startingLevel,
 } from './QualityGovernor'

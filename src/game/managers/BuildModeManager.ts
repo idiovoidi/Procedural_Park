@@ -1,6 +1,7 @@
 import { GAME_CONFIG } from '@core/constants'
 import { BuildPreview } from '@rendering/park/BuildPreview'
 import { ParkView } from '@rendering/park/ParkView'
+import type { GroundMap } from '@rendering/world/ground-map'
 import {
   aimAtGround,
   BuildController,
@@ -48,6 +49,8 @@ interface Dependencies {
   heightAt: (x: number, z: number) => number
   /** Everything on the ground; build placements must stay clear of it. */
   layout: WorldLayout
+  /** The hub's ground, so grass is cut where things are built. */
+  ground?: GroundMap | null
 }
 
 /**
@@ -96,7 +99,7 @@ export class BuildModeManager {
     this.preview = new BuildPreview(deps.scene, deps.heightAt)
     this.syncBuildZone(true)
     deps.park.onEdit(() => this.syncBuildZone())
-    this.view = new ParkView(deps.scene, deps.park, deps.heightAt)
+    this.view = new ParkView(deps.scene, deps.park, deps.heightAt, deps.ground)
     this.above = readViewChoice()
 
     deps.ui.getBuildHud().setCallbacks({
@@ -205,6 +208,11 @@ export class BuildModeManager {
     this.hubOpen = open
     this.view.group.visible = open
     if (!open) this.disable()
+    else {
+      // A friend's park may have stood here meanwhile
+      this.syncBuildZone()
+      this.view.refreshGround()
+    }
   }
 
   public setTouchMode(on: boolean): void {
