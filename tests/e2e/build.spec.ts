@@ -57,7 +57,13 @@ test('building from above: drag out a pen, undo, redo, pick pieces, remove, leav
   await page.evaluate(() => {
     sys().build.buildCamera.target = { x: 0, z: 0, yaw: 0, distance: 26 }
   })
-  await page.waitForTimeout(2500)
+  // The swoop up and the easing run on frames, so wait for the camera itself, not for a time.
+  const cameraOff = () =>
+    page.evaluate(() => {
+      const { at, target, swoop } = sys().build.buildCamera
+      return Math.max(swoop, ...['x', 'z', 'yaw', 'distance'].map((k) => Math.abs(at[k] - target[k])))
+    })
+  await expect.poll(cameraOff, { timeout: 60_000 }).toBeLessThan(0.02)
   const a = await onScreen(page, -4, -4)
   const b = await onScreen(page, 4, 2)
   await page.mouse.move(a.x, a.y)
