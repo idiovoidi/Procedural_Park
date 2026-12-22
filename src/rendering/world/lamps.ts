@@ -114,7 +114,10 @@ export class LampField {
     if (this.halos) {
       ;(this.halos.material as THREE.ShaderMaterial).uniforms.uScale.value = viewportHeight / 2
     }
-    if (this.eye.distanceToSquared(eye) > 0.04 || this.lights.some((l) => l.userData.night !== night)) {
+    if (
+      this.eye.distanceToSquared(eye) > 0.04 ||
+      this.lights.some((l) => l.userData.night !== night)
+    ) {
       this.eye.copy(eye)
       const near = this.lamps
         .filter((l) => l.always || night > 0)

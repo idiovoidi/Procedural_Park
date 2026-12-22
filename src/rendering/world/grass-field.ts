@@ -1,6 +1,6 @@
 import { TAU } from '@core/constants'
-import * as THREE from 'three'
 import { createRng } from '@systems/terrain/noise-utils'
+import * as THREE from 'three'
 import { TURF_GLSL } from './ground'
 import { patchMaterial } from './world-uniforms'
 

@@ -99,9 +99,7 @@ export class Kit {
     const kind = Surface[surface]
     const half = size.map((s) => s / 2) as V3
     const ease = Math.min(options.ease ?? 0.035, Math.min(...half) * 0.6)
-    const long = options.grain
-      ? 'xyz'.indexOf(options.grain)
-      : size.indexOf(Math.max(...size))
+    const long = options.grain ? 'xyz'.indexOf(options.grain) : size.indexOf(Math.max(...size))
     for (let axis = 0; axis < 3; axis++) {
       const [u, v] = [(axis + 1) % 3, (axis + 2) % 3]
       for (const side of [-1, 1]) {
@@ -115,9 +113,21 @@ export class Kit {
           p[v] = sv * (half[v] - (inset ? 0 : ease))
           const along = long === axis ? (size[u] > size[v] ? u : v) : long
           const across = along === u ? v : u
-          return this.put(m, p, normal, [p[along] + half[along], p[across] + half[across]], color, kind)
+          return this.put(
+            m,
+            p,
+            normal,
+            [p[along] + half[along], p[across] + half[across]],
+            color,
+            kind
+          )
         }
-        const q = [corner(-1, -1, 0, n), corner(1, -1, 0, n), corner(1, 1, 0, n), corner(-1, 1, 0, n)]
+        const q = [
+          corner(-1, -1, 0, n),
+          corner(1, -1, 0, n),
+          corner(1, 1, 0, n),
+          corner(-1, 1, 0, n),
+        ]
         if (side > 0) {
           this.mesh.tri(q[0], q[1], q[2])
           this.mesh.tri(q[0], q[2], q[3])
@@ -187,13 +197,10 @@ export class Kit {
   ): this {
     const [bottom, top] = typeof radius === 'number' ? [radius, radius] : radius
     const geometry = new THREE.CylinderGeometry(top, bottom, height, sides)
-    return this.shape(
-      geometry,
-      { at: [at[0], at[1] + height / 2, at[2]] },
-      hex,
-      surface,
-      [bottom * 6.28, height]
-    )
+    return this.shape(geometry, { at: [at[0], at[1] + height / 2, at[2]] }, hex, surface, [
+      bottom * 6.28,
+      height,
+    ])
   }
 
   /** A lathe-turned shape from (radius, height) steps. */
@@ -219,7 +226,13 @@ export class Kit {
   }
 
   /** A pipe or beam bent through points. */
-  public bent(points: V3[], radius: number, hex: number, surface: SurfaceKind = 'metal', sides = 8) {
+  public bent(
+    points: V3[],
+    radius: number,
+    hex: number,
+    surface: SurfaceKind = 'metal',
+    sides = 8
+  ) {
     const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)))
     const segments = points.length * 5
     return this.shape(
@@ -256,7 +269,14 @@ export class Kit {
           const m = this.frame.clone()
           const color = paint(hex)
           const corner = (x: number, z: number) =>
-            this.put(m, [x, 0.13, z * side], [0, 1, 0], [x + long / 2, slope - z], color, Surface.shingles)
+            this.put(
+              m,
+              [x, 0.13, z * side],
+              [0, 1, 0],
+              [x + long / 2, slope - z],
+              color,
+              Surface.shingles
+            )
           const a = corner(-long / 2, 0)
           const b = corner(long / 2, 0)
           const c = corner(long / 2, slope)
@@ -318,7 +338,11 @@ export class Kit {
         this.box([width * 0.94, 0.14, 0.05], { at: [0, height * y, 0.08] }, hex, 'planks')
       }
       for (const side of [-1, 1]) {
-        this.box([0.16, height + 0.16, 0.22], { at: [(side * (width + 0.14)) / 2, height / 2, 0] }, PAINT.cream)
+        this.box(
+          [0.16, height + 0.16, 0.22],
+          { at: [(side * (width + 0.14)) / 2, height / 2, 0] },
+          PAINT.cream
+        )
       }
       this.box([width + 0.46, 0.18, 0.26], { at: [0, height + 0.09, 0] }, PAINT.cream)
       this.shape(
@@ -366,7 +390,13 @@ export class Kit {
   }
 
   /** Light with no lantern of its own. */
-  public light(at: V3, reach: number, hex: number = PAINT.lamp, always = false, strength = 9): this {
+  public light(
+    at: V3,
+    reach: number,
+    hex: number = PAINT.lamp,
+    always = false,
+    strength = 9
+  ): this {
     _p.set(...at).applyMatrix4(this.frame)
     this.lamps.push({ x: _p.x, y: _p.y, z: _p.z, color: hex, reach, strength, always })
     return this
@@ -378,12 +408,22 @@ export class Kit {
         this.box([2, 0.06, 0.15], { at: [0, 0.47, z] }, hex, 'planks')
       }
       for (const y of [0.68, 0.87]) {
-        this.box([2, 0.14, 0.05], { at: [0, y, -0.31 - (y - 0.68) * 0.25], turn: [-0.2, 0, 0] }, hex, 'planks')
+        this.box(
+          [2, 0.14, 0.05],
+          { at: [0, y, -0.31 - (y - 0.68) * 0.25], turn: [-0.2, 0, 0] },
+          hex,
+          'planks'
+        )
       }
       for (const x of [-0.82, 0.82]) {
         this.box([0.07, 0.07, 0.62], { at: [x, 0.41, -0.02] }, PAINT.iron, 'metal')
         this.box([0.07, 0.44, 0.07], { at: [x, 0.21, 0.2] }, PAINT.iron, 'metal')
-        this.box([0.07, 0.98, 0.07], { at: [x, 0.48, -0.3], turn: [-0.12, 0, 0] }, PAINT.iron, 'metal')
+        this.box(
+          [0.07, 0.98, 0.07],
+          { at: [x, 0.48, -0.3], turn: [-0.12, 0, 0] },
+          PAINT.iron,
+          'metal'
+        )
         this.box([0.07, 0.05, 0.5], { at: [x, 0.68, -0.04] }, hex, 'planks')
       }
     })

@@ -34,7 +34,9 @@ const LOOKS: Record<TileKind, TileLook> = {
  * join into one patch with a natural outline. `open` marks the sides (north, east, south, west)
  * with nothing of the same kind next to them.
  */
-export function buildTile(open: readonly [boolean, boolean, boolean, boolean]): THREE.BufferGeometry {
+export function buildTile(
+  open: readonly [boolean, boolean, boolean, boolean]
+): THREE.BufferGeometry {
   const geometry = new THREE.PlaneGeometry(CELL, CELL).rotateX(-Math.PI / 2)
   const sides = open.map((o) => (o ? 1 : 0))
   geometry.setAttribute(
@@ -69,7 +71,8 @@ export function tileMaterial(kind: TileKind): THREE.MeshStandardMaterial {
         uWater: { value: look.water ? 1 : 0 },
         uGlow: { value: look.glow ?? 0 },
       },
-      vertexHead: 'attribute vec4 open;\nvarying vec3 vWorld;\nvarying vec4 vOpen;\nvarying vec2 vCell;',
+      vertexHead:
+        'attribute vec4 open;\nvarying vec3 vWorld;\nvarying vec4 vOpen;\nvarying vec2 vCell;',
       vertex: {
         begin_vertex: `{
           vec4 at = vec4(position, 1.0);

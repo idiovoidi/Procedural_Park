@@ -48,12 +48,12 @@ const STYLES: Record<Exclude<TreeKind, 'pine'>, CrownStyle> = {
   birch: {
     height: [6.4, 8.6],
     trunk: 0.15,
-    limbs: 6,
-    spread: 0.24,
-    from: 0.36,
-    clumps: 13,
-    cards: 6,
-    card: 1.15,
+    limbs: 8,
+    spread: 0.25,
+    from: 0.32,
+    clumps: 23,
+    cards: 5,
+    card: 1.05,
     leaf: 'broad',
     shade: 0x64792c,
     light: 0xb9bf55,
@@ -66,8 +66,8 @@ const STYLES: Record<Exclude<TreeKind, 'pine'>, CrownStyle> = {
     spread: 0.52,
     from: 0.36,
     clumps: 15,
-    cards: 7,
-    card: 1.35,
+    cards: 9,
+    card: 1.08,
     leaf: 'petal',
     shade: 0xb06a86,
     light: 0xf7cbd6,
@@ -216,7 +216,9 @@ function buildCrownTree(rand: Rand, kind: Exclude<TreeKind, 'pine'>): THREE.Buff
   const tips: THREE.Vector3[] = []
   for (let i = 0; i < style.limbs; i++) {
     const t = i / style.limbs
-    const start = at(Math.min(0.97, (crownFrom / trunkTop) * 0.92 + t * (1 - (crownFrom / trunkTop) * 0.92)))
+    const start = at(
+      Math.min(0.97, (crownFrom / trunkTop) * 0.92 + t * (1 - (crownFrom / trunkTop) * 0.92))
+    )
     const angle = i * 2.4 + rand() * 0.8
     const rise = 0.25 + t * 0.9
     const reach = spread * (0.95 - t * 0.35) * (0.8 + rand() * 0.3)
@@ -247,7 +249,8 @@ function buildCrownTree(rand: Rand, kind: Exclude<TreeKind, 'pine'>): THREE.Buff
   const out = new THREE.Vector3()
   const spot = new THREE.Vector3()
   for (let i = 0; i < style.clumps; i++) {
-    const centre = tips[i % tips.length].clone()
+    // From the top down, so it is the low twigs that go bare
+    const centre = tips[tips.length - 1 - (i % tips.length)].clone()
     if (i >= tips.length) {
       centre.lerp(middle, 0.35)
       centre.y += height * 0.1 * rand()
@@ -264,7 +267,10 @@ function buildCrownTree(rand: Rand, kind: Exclude<TreeKind, 'pine'>): THREE.Buff
       const lit = from.normalize().addScaledVector(out, 0.75)
       lit.y += 0.35
       lit.normalize()
-      const glow = Math.max(0, Math.min(1, edge * 0.55 + high * 0.55 - 0.18 + (rand() - 0.5) * 0.24))
+      const glow = Math.max(
+        0,
+        Math.min(1, edge * 0.55 + high * 0.55 - 0.18 + (rand() - 0.5) * 0.24)
+      )
       color.copy(shade).lerp(light, glow)
       const size = style.card * (0.8 + rand() * 0.45)
       const sway = 0.5 + edge
@@ -372,7 +378,17 @@ export function buildBush(rand: Rand, tint = 0x6f8f3a, dark = 0x2f4a1e): THREE.B
     const lit = out.clone()
     lit.y += 0.5
     const face = out.clone().lerp(new THREE.Vector3(rand() - 0.5, rand(), rand() - 0.5), 0.35)
-    leafCard(mesh, at, face.normalize(), rand() * TAU, 0.8, v3(lit.normalize()), color, 'broad', 0.35)
+    leafCard(
+      mesh,
+      at,
+      face.normalize(),
+      rand() * TAU,
+      0.8,
+      v3(lit.normalize()),
+      color,
+      'broad',
+      0.35
+    )
   }
   return mesh.build()
 }

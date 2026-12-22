@@ -1,0 +1,178 @@
+import { createRng } from '@systems/terrain/noise-utils'
+import * as THREE from 'three'
+import { describe, expect, it } from 'vitest'
+import { buildCavern, buildMountains } from './backdrop'
+import { createGroundMaterial } from './ground'
+import { GroundMap } from './ground-map'
+import { type PropKind, propGeometry } from './plant-library'
+import { plantMaterial } from './plant-material'
+import { buildFloatingIsland, buildStoneArch } from './rocks'
+import { surfaceMaterial } from './surface-material'
+import { themeFor } from './themes'
+import { createPoolMaterial } from './water'
+import { insertAfter, worldUniforms } from './world-uniforms'
+
+const haze = { uHaze: { value: new THREE.Color() }, uHazeDepth: { value: 600 } }
+
+describe('world geometry', () => {
+  const kinds: PropKind[] = [
+    'pine',
+    'oak',
+    'birch',
+    'blossom',
+    'willow',
+    'dead',
+    'bush',
+    'fern',
+    'daisy',
+    'poppy',
+    'lavender',
+    'buttercup',
+    'reeds',
+    'cattails',
+    'lily',
+    'toadstool',
+    'glowcap',
+    'boulder',
+    'slab',
+    'spire',
+    'cluster',
+    'dark-boulder',
+    'crystal',
+  ]
+  const builders: Record<string, () => THREE.BufferGeometry> = {
+    ...Object.fromEntries(kinds.map((kind) => [kind, () => propGeometry(kind, 0)])),
+    arch: () => buildStoneArch(createRng(5)),
+    island: () => buildFloatingIsland(createRng(5)),
+  }
+  for (const [name, build] of Object.entries(builders)) {
+    it(`${name} is a finite, fully coloured mesh`, () => {
+      const { position, color, normal } = build().attributes
+      expect(position.count).toBeGreaterThan(0)
+      expect(color.count).toBe(position.count)
+      expect(normal.count).toBe(position.count)
+      expect(position.array.every(Number.isFinite)).toBe(true)
+      expect(color.array.every(Number.isFinite)).toBe(true)
+      expect(normal.array.every(Number.isFinite)).toBe(true)
+    })
+  }
+
+  it('grows trees and rocks out of the ground rather than floating above it', () => {
+    for (const kind of ['pine', 'oak', 'birch', 'blossom', 'willow', 'dead'] as const) {
+      const geometry = propGeometry(kind, 0)
+      geometry.computeBoundingBox()
+      expect(geometry.boundingBox?.min.y, kind).toBeLessThanOrEqual(0.05)
+      expect(geometry.boundingBox?.min.y, kind).toBeGreaterThan(-1)
+      expect(geometry.boundingBox?.max.y, kind).toBeGreaterThan(2.5)
+    }
+    const rock = propGeometry('boulder', 0)
+    rock.computeBoundingBox()
+    expect(rock.boundingBox?.min.y).toBeCloseTo(0, 1)
+  })
+
+  it('makes each kind of plant once and shares it', () => {
+    expect(propGeometry('oak', 0)).toBe(propGeometry('oak', 0))
+  })
+
+  it('stands the mountains and the cavern round the player, facing in', () => {
+    for (const mesh of [buildMountains(haze), buildCavern(haze)]) {
+      const { position, normal } = mesh.geometry.attributes
+      expect(position.array.every(Number.isFinite), mesh.name).toBe(true)
+      expect(normal.array.every(Number.isFinite), mesh.name).toBe(true)
+    }
+    // Slopes are lit from above: a range built inside out shows only its dark back
+    const { normal } = buildMountains(haze).geometry.attributes
+    let up = 0
+    for (let i = 0; i < normal.count; i++) if (normal.getY(i) > 0) up++
+    expect(up / normal.count).toBeGreaterThan(0.95)
+  })
+})
+
+describe('world shaders', () => {
+  it('fit the shaders of the Three.js version in use', () => {
+    const materials = {
+      surface: surfaceMaterial(),
+      plant: plantMaterial(),
+      ground: createGroundMaterial(),
+      pool: createPoolMaterial(0x2c6673),
+      mountains: buildMountains(haze).material as THREE.Material,
+      cavern: buildCavern(haze).material as THREE.Material,
+    }
+    for (const [name, material] of Object.entries(materials)) {
+      const { vertexShader, fragmentShader } = THREE.ShaderLib.standard
+      const shader = { uniforms: {}, vertexShader, fragmentShader }
+      material.onBeforeCompile(
+        shader as unknown as Parameters<THREE.Material['onBeforeCompile']>[0],
+        null as unknown as THREE.WebGLRenderer
+      )
+      expect(shader.fragmentShader.length, name).toBeGreaterThan(fragmentShader.length)
+      expect(shader.uniforms, name).toMatchObject({ uTime: worldUniforms.uTime })
+    }
+  })
+
+  it('says so when a chunk it builds on is gone', () => {
+    expect(() => insertAfter('void main() {}', 'common', '')).toThrow(/no #include <common>/)
+  })
+})
+
+describe('GroundMap', () => {
+  const ground = new GroundMap(300)
+  ground.fill(
+    () => 0,
+    (_x, _z, out) => {
+      out.setRGB(0.2, 0.3, 0.1)
+      return { rock: 0, grass: 0.5 }
+    }
+  )
+
+  it('starts as open grass', () => {
+    expect(ground.read(10, 10, 'grass')).toBeCloseTo(0.5, 1)
+    expect(ground.read(10, 10, 'earth')).toBe(0)
+  })
+
+  it('wears a path without darkening where its pieces overlap', () => {
+    const points = Array.from({ length: 20 }, (_, i) => ({ x: i * 0.5, z: -20 }))
+    ground.stampPath(points, 1, 'earth', 0.6)
+    expect(ground.read(5, -20, 'earth')).toBeCloseTo(0.6, 1)
+    expect(ground.read(5, -14, 'earth')).toBe(0)
+  })
+
+  it('stamps shapes and lamplight only where they are', () => {
+    ground.stamp({ type: 'circle', x: 40, z: 0, r: 4 }, 'paving', 1)
+    ground.stamp({ type: 'rect', x: -40, z: 0, w: 8, d: 4, rot: 0 }, 'grass', 0)
+    ground.light(0, 40, 8)
+    expect(ground.read(40, 0, 'paving')).toBeCloseTo(1, 1)
+    expect(ground.read(46, 0, 'paving')).toBe(0)
+    expect(ground.read(-40, 0, 'grass')).toBeCloseTo(0, 1)
+    expect(ground.read(-40, 6, 'grass')).toBeCloseTo(0.5, 1)
+    expect(ground.read(0, 40, 'lamp')).toBeGreaterThan(0.8)
+    expect(ground.read(0, 49, 'lamp')).toBe(0)
+  })
+
+  it('goes back to how it was kept', () => {
+    ground.keep()
+    ground.stamp({ type: 'circle', x: 0, z: 0, r: 5 }, 'grass', 0)
+    expect(ground.read(0, 0, 'grass')).toBeCloseTo(0, 1)
+    ground.restore()
+    expect(ground.read(0, 0, 'grass')).toBeCloseTo(0.5, 1)
+    expect(ground.read(40, 0, 'paving')).toBeCloseTo(1, 1)
+  })
+})
+
+describe('themes', () => {
+  it('gives each map its own look, and the hub look to any map without one', () => {
+    const ids = ['hub', 'greenwood', 'saltmarsh', 'glimmer-caves']
+    expect(new Set(ids.map((id) => themeFor(id).day.horizon)).size).toBe(ids.length)
+    expect(themeFor('glimmer-caves').backdrop).toBe('cavern')
+    expect(themeFor('somewhere-new')).toBe(themeFor('hub'))
+  })
+
+  it('lights every map from above the horizon, day and night', () => {
+    for (const id of ['hub', 'greenwood', 'saltmarsh', 'glimmer-caves']) {
+      for (const look of [themeFor(id).day, themeFor(id).night]) {
+        expect(look.sunFrom[1]).toBeGreaterThan(0.2)
+        expect(look.fog[1]).toBeGreaterThan(look.fog[0])
+      }
+    }
+  })
+})

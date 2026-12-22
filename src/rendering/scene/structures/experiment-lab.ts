@@ -46,7 +46,11 @@ function domeRibs(kit: Kit): void {
   const b = new THREE.Vector3()
   const up = new THREE.Vector3(0, 1, 0)
   const turn = new THREE.Euler()
-  const key = (v: THREE.Vector3) => v.toArray().map((n) => Math.round(n * 20)).join()
+  const key = (v: THREE.Vector3) =>
+    v
+      .toArray()
+      .map((n) => Math.round(n * 20))
+      .join()
   for (let i = 0; i < pos.count; i += 3) {
     for (let k = 0; k < 3; k++) {
       a.fromBufferAttribute(pos, i + k)
@@ -145,18 +149,36 @@ export function buildExperimentLab(): { structure: Structure; sign: LabSign | nu
         0.17,
         PAINT.slate
       )
-      kit.shape(new THREE.SphereGeometry(0.24, 16, 12), { at: [0, 8.02, 5.22] }, PAINT.labLight, 'lamp')
+      kit.shape(
+        new THREE.SphereGeometry(0.24, 16, 12),
+        { at: [0, 8.02, 5.22] },
+        PAINT.labLight,
+        'lamp'
+      )
       kit.box([0.06, 1.5, 0.05], { at: [0, 2.1, 8.6] }, PAINT.labLight, 'lamp')
       if (i % 2 === 0) kit.light([0, 7.6, 5], 17, PAINT.labLight, true, 10)
     })
   }
   // Consoles
   for (const angle of [0.9, -0.9, 2.4, -2.4]) {
-    kit.group({ at: [Math.sin(angle) * 4.5, 0.5, Math.cos(angle) * 4.5], turn: [0, angle, 0] }, () => {
-      kit.box([1.3, 0.85, 0.5], { at: [0, 0.42, 0] }, 0x8a9298, 'metal')
-      kit.box([1.25, 0.06, 0.6], { at: [0, 0.95, -0.05], turn: [-0.4, 0, 0] }, PAINT.slate, 'metal')
-      kit.box([1, 0.02, 0.36], { at: [0, 0.99, -0.05], turn: [-0.4, 0, 0] }, PAINT.labLight, 'lamp')
-    })
+    kit.group(
+      { at: [Math.sin(angle) * 4.5, 0.5, Math.cos(angle) * 4.5], turn: [0, angle, 0] },
+      () => {
+        kit.box([1.3, 0.85, 0.5], { at: [0, 0.42, 0] }, 0x8a9298, 'metal')
+        kit.box(
+          [1.25, 0.06, 0.6],
+          { at: [0, 0.95, -0.05], turn: [-0.4, 0, 0] },
+          PAINT.slate,
+          'metal'
+        )
+        kit.box(
+          [1, 0.02, 0.36],
+          { at: [0, 0.99, -0.05], turn: [-0.4, 0, 0] },
+          PAINT.labLight,
+          'lamp'
+        )
+      }
+    )
   }
 
   const extras: THREE.Object3D[] = []
@@ -185,7 +207,8 @@ export function buildExperimentLab(): { structure: Structure; sign: LabSign | nu
   extras.push(glass)
 
   // Name board on two legs, facing the railway
-  for (const x of [-2.1, 2.1]) kit.box([0.12, 1.7, 0.12], { at: [x, 0.85, 9.35] }, PAINT.slate, 'metal')
+  for (const x of [-2.1, 2.1])
+    kit.box([0.12, 1.7, 0.12], { at: [x, 0.85, 9.35] }, PAINT.slate, 'metal')
   kit.box([4.9, 1.36, 0.14], { at: [0, 2.1, 9.35] }, PAINT.slate, 'metal')
   let sign: LabSign | null = null
   if (typeof document !== 'undefined') {

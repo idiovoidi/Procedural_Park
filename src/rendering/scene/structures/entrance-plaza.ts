@@ -101,7 +101,10 @@ export function buildEntrancePlaza(): Structure {
 
   for (let i = 0; i < 4; i++) {
     const angle = (i / 4) * TAU
-    kit.bench({ at: [Math.sin(angle) * 9.4, 0.02, Math.cos(angle) * 9.4], turn: [0, angle + Math.PI, 0] })
+    kit.bench({
+      at: [Math.sin(angle) * 9.4, 0.02, Math.cos(angle) * 9.4],
+      turn: [0, angle + Math.PI, 0],
+    })
   }
   for (const [x, z] of [
     [10.5, 6.4],

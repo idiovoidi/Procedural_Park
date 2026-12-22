@@ -16,10 +16,19 @@ export function buildRangerStation(): Structure {
   const top = FLOOR + WALL
 
   // Stone footing, boarded walls, posts at the corners
-  kit.box([WIDTH + 0.4, FLOOR + 0.5, DEPTH + 0.4], { at: [0, (FLOOR - 0.5) / 2, 0] }, PAINT.stone, 'masonry')
-  kit.box([WIDTH, WALL, DEPTH], { at: [0, FLOOR + WALL / 2, 0] }, PAINT.oak, 'planks', { grain: 'x' })
+  kit.box(
+    [WIDTH + 0.4, FLOOR + 0.5, DEPTH + 0.4],
+    { at: [0, (FLOOR - 0.5) / 2, 0] },
+    PAINT.stone,
+    'masonry'
+  )
+  kit.box([WIDTH, WALL, DEPTH], { at: [0, FLOOR + WALL / 2, 0] }, PAINT.oak, 'planks', {
+    grain: 'x',
+  })
   for (const x of [-WIDTH / 2, WIDTH / 2]) {
-    kit.box([0.12, WALL, DEPTH - 0.1], { at: [x, FLOOR + WALL / 2, 0] }, PAINT.oak, 'planks', { grain: 'z' })
+    kit.box([0.12, WALL, DEPTH - 0.1], { at: [x, FLOOR + WALL / 2, 0] }, PAINT.oak, 'planks', {
+      grain: 'z',
+    })
     for (const z of [-FRONT, FRONT]) {
       kit.box([0.32, WALL, 0.32], { at: [x, FLOOR + WALL / 2, z] }, PAINT.darkOak, 'planks')
     }
@@ -40,14 +49,26 @@ export function buildRangerStation(): Structure {
   for (const x of [-3, 3]) {
     kit.window(1.5, 1.25, { at: [x, FLOOR + 1.6, FRONT + 0.03] })
     for (const side of [-1, 1]) {
-      kit.box([0.5, 1.4, 0.07], { at: [x + side * 1.12, FLOOR + 1.6, FRONT + 0.05] }, PAINT.green, 'planks', { grain: 'x' })
+      kit.box(
+        [0.5, 1.4, 0.07],
+        { at: [x + side * 1.12, FLOOR + 1.6, FRONT + 0.05] },
+        PAINT.green,
+        'planks',
+        { grain: 'x' }
+      )
     }
     kit.box([1.6, 0.28, 0.34], { at: [x, FLOOR + 0.62, FRONT + 0.22] }, PAINT.darkOak, 'planks')
     for (let i = 0; i < 9; i++) {
       const hex = [0xd9574a, 0xf0c95a, 0xe9e3d2][i % 3]
       kit.shape(
         new THREE.IcosahedronGeometry(0.1, 1),
-        { at: [x - 0.66 + i * 0.165, FLOOR + 0.83 + (i % 2) * 0.05, FRONT + 0.22 + ((i % 3) - 1) * 0.06] },
+        {
+          at: [
+            x - 0.66 + i * 0.165,
+            FLOOR + 0.83 + (i % 2) * 0.05,
+            FRONT + 0.22 + ((i % 3) - 1) * 0.06,
+          ],
+        },
         i % 2 ? hex : 0x55773a
       )
     }
@@ -55,14 +76,27 @@ export function buildRangerStation(): Structure {
 
   // Porch: deck, posts with braces, rail and a lean-to roof
   const deckZ = FRONT + 1.3
-  kit.box([WIDTH, 0.16, 2.5], { at: [0, FLOOR - 0.08, deckZ] }, PAINT.paleOak, 'planks', { grain: 'x' })
-  kit.box([WIDTH - 0.3, FLOOR + 0.3, 2.2], { at: [0, (FLOOR - 0.5) / 2, deckZ] }, PAINT.darkOak, 'planks', { grain: 'x' })
+  kit.box([WIDTH, 0.16, 2.5], { at: [0, FLOOR - 0.08, deckZ] }, PAINT.paleOak, 'planks', {
+    grain: 'x',
+  })
+  kit.box(
+    [WIDTH - 0.3, FLOOR + 0.3, 2.2],
+    { at: [0, (FLOOR - 0.5) / 2, deckZ] },
+    PAINT.darkOak,
+    'planks',
+    { grain: 'x' }
+  )
   const rail = FRONT + 2.35
   for (const x of [-4.8, -1.5, 1.5, 4.8]) {
     kit.box([0.2, 2.45, 0.2], { at: [x, FLOOR + 1.22, rail] }, PAINT.darkOak, 'planks')
     for (const side of [-1, 1]) {
       if (Math.abs(x + side) > 5) continue
-      kit.box([0.1, 0.75, 0.1], { at: [x + side * 0.27, FLOOR + 2.12, rail], turn: [0, 0, side * -0.8] }, PAINT.darkOak, 'planks')
+      kit.box(
+        [0.1, 0.75, 0.1],
+        { at: [x + side * 0.27, FLOOR + 2.12, rail], turn: [0, 0, side * -0.8] },
+        PAINT.darkOak,
+        'planks'
+      )
     }
   }
   kit.box([WIDTH + 0.1, 0.2, 0.22], { at: [0, FLOOR + 2.5, rail] }, PAINT.darkOak, 'planks')
@@ -71,16 +105,28 @@ export function buildRangerStation(): Structure {
       kit.box([3.2, 0.09, 0.09], { at: [side * 3.15, FLOOR + y, rail] }, PAINT.paleOak, 'planks')
     }
     for (let i = 0; i < 8; i++) {
-      kit.box([0.06, 0.5, 0.06], { at: [side * (1.85 + i * 0.38), FLOOR + 0.7, rail] }, PAINT.paleOak, 'planks')
+      kit.box(
+        [0.06, 0.5, 0.06],
+        { at: [side * (1.85 + i * 0.38), FLOOR + 0.7, rail] },
+        PAINT.paleOak,
+        'planks'
+      )
     }
   }
   // The lean-to runs from under the eaves out past the posts
   kit.group({ at: [0, FLOOR + 2.98, FRONT + 1.32], turn: [0.25, 0, 0] }, () => {
     kit.box([WIDTH + 0.9, 0.1, 3], { at: [0, 0, 0] }, PAINT.darkOak, 'planks')
-    kit.box([WIDTH + 0.95, 0.07, 3.05], { at: [0, 0.08, 0] }, PAINT.shingle, 'shingles', { grain: 'x' })
+    kit.box([WIDTH + 0.95, 0.07, 3.05], { at: [0, 0.08, 0] }, PAINT.shingle, 'shingles', {
+      grain: 'x',
+    })
   })
   for (let i = 0; i < 3; i++) {
-    kit.box([2.2, 0.18, 0.4], { at: [0, FLOOR - 0.12 - i * 0.18, FRONT + 2.72 + i * 0.34] }, PAINT.stone, 'masonry')
+    kit.box(
+      [2.2, 0.18, 0.4],
+      { at: [0, FLOOR - 0.12 - i * 0.18, FRONT + 2.72 + i * 0.34] },
+      PAINT.stone,
+      'masonry'
+    )
   }
   kit.lantern([-1, FLOOR + 2.05, FRONT + 0.32], 0.9, 11)
   kit.lantern([1, FLOOR + 2.05, FRONT + 0.32], 0.9, 11)
@@ -99,7 +145,10 @@ export function buildRangerStation(): Structure {
     for (let i = 0; i < 9 - row; i++) {
       kit.shape(
         new THREE.CylinderGeometry(0.15, 0.15, 0.8, 7),
-        { at: [-1.6 + i * 0.31 + row * 0.155, 0.15 + row * 0.27, -FRONT - 0.7], turn: [Math.PI / 2, 0, 0] },
+        {
+          at: [-1.6 + i * 0.31 + row * 0.155, 0.15 + row * 0.27, -FRONT - 0.7],
+          turn: [Math.PI / 2, 0, 0],
+        },
         i % 3 ? 0xa67c52 : 0x8c6844,
         'bark',
         [0.9, 0.8]
@@ -117,7 +166,12 @@ export function buildRangerStation(): Structure {
 
   // Flagpole by the corner; the flag is its own piece, so it can fly
   kit.post([0.08, 0.05], 7.6, [-WIDTH / 2 - 0.9, 0, FRONT + 1.2], PAINT.cream, 'paint', 10)
-  kit.shape(new THREE.SphereGeometry(0.12, 12, 8), { at: [-WIDTH / 2 - 0.9, 7.65, FRONT + 1.2] }, PAINT.brass, 'metal')
+  kit.shape(
+    new THREE.SphereGeometry(0.12, 12, 8),
+    { at: [-WIDTH / 2 - 0.9, 7.65, FRONT + 1.2] },
+    PAINT.brass,
+    'metal'
+  )
   const cloth = new THREE.PlaneGeometry(2, 1.15, 14, 4)
   cloth.translate(1, 0, 0)
   const flag = new THREE.Mesh(

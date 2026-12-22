@@ -122,17 +122,21 @@ const COLOR = /* glsl */ `
 
 /** The material of the land itself: turf, soil, stone, beach and paving, worked out per pixel. */
 export function createGroundMaterial(): THREE.MeshStandardMaterial {
-  return patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.96, metalness: 0 }), 'ground', {
-    vertexHead: 'varying vec3 vWorld;\nvarying vec3 vWorldUp;',
-    vertex: { begin_vertex: 'vWorld = position;\nvWorldUp = normal;' },
-    fragmentHead: HEAD,
-    fragment: {
-      color_fragment: COLOR,
-      roughnessmap_fragment: 'roughnessFactor = mix(roughnessFactor, 0.35, gWet);',
-      normal_fragment_maps:
-        'normal = worldBump(normal, -vViewPosition, gHeight, 0.55, faceDirection);',
-      emissivemap_fragment:
-        'totalEmissiveRadiance += diffuseColor.rgb * uLampColor * gLamp * uNight * 1.5;',
-    },
-  })
+  return patchMaterial(
+    new THREE.MeshStandardMaterial({ roughness: 0.96, metalness: 0 }),
+    'ground',
+    {
+      vertexHead: 'varying vec3 vWorld;\nvarying vec3 vWorldUp;',
+      vertex: { begin_vertex: 'vWorld = position;\nvWorldUp = normal;' },
+      fragmentHead: HEAD,
+      fragment: {
+        color_fragment: COLOR,
+        roughnessmap_fragment: 'roughnessFactor = mix(roughnessFactor, 0.35, gWet);',
+        normal_fragment_maps:
+          'normal = worldBump(normal, -vViewPosition, gHeight, 0.55, faceDirection);',
+        emissivemap_fragment:
+          'totalEmissiveRadiance += diffuseColor.rgb * uLampColor * gLamp * uNight * 1.5;',
+      },
+    }
+  )
 }

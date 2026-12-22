@@ -1,8 +1,8 @@
 import { TAU } from '@core/constants'
 import * as THREE from 'three'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { fbm3 } from './shape-noise'
 import { MeshBuilder, Surface } from './mesh-builder'
+import { fbm3 } from './shape-noise'
 
 type Rand = () => number
 export type RockShape = 'boulder' | 'slab' | 'spire' | 'cluster'
@@ -14,7 +14,11 @@ const DARK_STONE = new THREE.Color(0x6a6480)
  * A boulder: a ball cut by a few random planes, the way rock splits, then roughened and worn. The
  * shader adds the grain, cracks and moss.
  */
-function stoneBody(rand: Rand, size: [number, number, number], detail: number): THREE.BufferGeometry {
+function stoneBody(
+  rand: Rand,
+  size: [number, number, number],
+  detail: number
+): THREE.BufferGeometry {
   const ball = new THREE.IcosahedronGeometry(1, detail)
   ball.deleteAttribute('uv')
   ball.deleteAttribute('normal')
@@ -53,24 +57,25 @@ export function buildRock(rand: Rand, shape: RockShape, dark = false): THREE.Buf
     mesh.add(
       stoneBody(rand, size, detail),
       // Darker where it meets the ground
-      (_x, y) => color.copy(base).multiplyScalar(tone * (0.6 + 0.4 * Math.min(1, y / (height * 0.5)))),
+      (_x, y) =>
+        color.copy(base).multiplyScalar(tone * (0.6 + 0.4 * Math.min(1, y / (height * 0.5)))),
       Surface.rock,
       matrix
     )
   }
   const around = (min: number, max: number) => min + rand() * (max - min)
-  if (shape === 'slab') add([around(1.2, 1.7), around(0.4, 0.6), around(0.9, 1.3)], 7)
-  else if (shape === 'spire') add([around(0.5, 0.7), around(1.3, 1.9), around(0.5, 0.7)], 7)
-  else if (shape === 'boulder') add([around(0.9, 1.4), around(0.65, 1), around(0.9, 1.4)], 7)
+  if (shape === 'slab') add([around(1.2, 1.7), around(0.4, 0.6), around(0.9, 1.3)], 5)
+  else if (shape === 'spire') add([around(0.5, 0.7), around(1.3, 1.9), around(0.5, 0.7)], 5)
+  else if (shape === 'boulder') add([around(0.9, 1.4), around(0.65, 1), around(0.9, 1.4)], 5)
   else {
-    add([around(0.9, 1.2), around(0.7, 1), around(0.9, 1.2)], 6)
+    add([around(0.9, 1.2), around(0.7, 1), around(0.9, 1.2)], 4)
     for (let i = 0; i < 4; i++) {
       const size = around(0.22, 0.5)
       const angle = (i / 4) * TAU + rand()
       const from = around(0.95, 1.35)
       add(
         [size * 1.25, size, size],
-        3,
+        2,
         new THREE.Matrix4()
           .makeRotationY(rand() * TAU)
           .setPosition(Math.cos(angle) * from, -0.05, Math.sin(angle) * from)
@@ -132,7 +137,16 @@ export function buildCrystals(rand: Rand, hue: number): THREE.BufferGeometry {
       const d = mesh.corner(high[1], normal, [0, 0], color, Surface.crystal)
       mesh.tri(a, b, c)
       mesh.tri(a, c, d)
-      mesh.face([high[1], high[0], tipAt], [[0, 0], [0, 0], [0, 0]], color, Surface.crystal)
+      mesh.face(
+        [high[1], high[0], tipAt],
+        [
+          [0, 0],
+          [0, 0],
+          [0, 0],
+        ],
+        color,
+        Surface.crystal
+      )
     }
   }
   return mesh.build()
@@ -170,7 +184,11 @@ export function buildStoneArch(rand: Rand): THREE.BufferGeometry {
   }
   const merged = mergeVertices(raw.deleteAttribute('normal').deleteAttribute('uv'), 1e-3)
   merged.computeVertexNormals()
-  mesh.add(merged, (_x, y) => color.copy(STONE).multiplyScalar(0.72 + 0.28 * Math.min(1, y / 2)), Surface.rock)
+  mesh.add(
+    merged,
+    (_x, y) => color.copy(STONE).multiplyScalar(0.72 + 0.28 * Math.min(1, y / 2)),
+    Surface.rock
+  )
   return mesh.build()
 }
 
@@ -198,7 +216,7 @@ export function buildFloatingIsland(rand: Rand): THREE.BufferGeometry {
     }
     // Below, rock hangs in tapering teeth
     const teeth = Math.max(0, fbm3(x * 3 + seed, 0, z * 3, 3)) * 1.5
-    const drop = -y * (1.15 + teeth * (1.2 - flat)) * radius
+    const drop = -y * (0.95 + teeth * 0.55 * (1.2 - flat)) * radius
     const taper = 1 - 0.35 * -y
     pos.setXYZ(i, x * radius * edge * taper, -drop, z * radius * edge * taper)
   }
@@ -208,7 +226,9 @@ export function buildFloatingIsland(rand: Rand): THREE.BufferGeometry {
   mesh.add(
     geometry,
     (_x, y, _z, ny) =>
-      ny > 0.55 && y > -0.2 ? grass : color.copy(STONE).multiplyScalar(0.62 + Math.min(0.3, 0.1 * -y)),
+      ny > 0.55 && y > -0.2
+        ? grass
+        : color.copy(STONE).multiplyScalar(0.62 + Math.min(0.3, 0.1 * -y)),
     Surface.rock
   )
   return mesh.build()

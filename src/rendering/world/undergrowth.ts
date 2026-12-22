@@ -76,7 +76,13 @@ function strip(
     top = at
     color.copy(colors[0]).lerp(colors[1], t)
     const row = [-1, 1].map((side) =>
-      mesh.corner([at[0] + dx * w * side, at[1], at[2] + dz * w * side], UP, PLAIN, color, sway * t * t)
+      mesh.corner(
+        [at[0] + dx * w * side, at[1], at[2] + dz * w * side],
+        UP,
+        PLAIN,
+        color,
+        sway * t * t
+      )
     )
     if (s > 0) {
       mesh.tri(before[0], before[1], row[1])
@@ -164,14 +170,22 @@ export function buildFlowers(rand: Rand, kind: FlowerKind): THREE.BufferGeometry
       mesh.tri(middle, left, tip)
       mesh.tri(middle, tip, right)
       const inA = mesh.corner(
-        [tx + Math.cos(a - wedge) * size * 0.28, ty + size * 0.14, tz + Math.sin(a - wedge) * size * 0.28],
+        [
+          tx + Math.cos(a - wedge) * size * 0.28,
+          ty + size * 0.14,
+          tz + Math.sin(a - wedge) * size * 0.28,
+        ],
         tilt,
         PLAIN,
         eye,
         sway
       )
       const inB = mesh.corner(
-        [tx + Math.cos(a + wedge) * size * 0.28, ty + size * 0.14, tz + Math.sin(a + wedge) * size * 0.28],
+        [
+          tx + Math.cos(a + wedge) * size * 0.28,
+          ty + size * 0.14,
+          tz + Math.sin(a + wedge) * size * 0.28,
+        ],
         tilt,
         PLAIN,
         eye,
@@ -228,11 +242,7 @@ export function buildReeds(rand: Rand, cattails: boolean): THREE.BufferGeometry 
   return mesh.build()
 }
 
-export function buildMushrooms(
-  rand: Rand,
-  cap: number,
-  glow = false
-): THREE.BufferGeometry {
+export function buildMushrooms(rand: Rand, cap: number, glow = false): THREE.BufferGeometry {
   const mesh = new MeshBuilder()
   const pale = new THREE.Color(glow ? 0xbfe6e0 : 0xe6dcc6)
   const top = new THREE.Color(cap)
@@ -246,11 +256,16 @@ export function buildMushrooms(
     const lean = (rand() - 0.5) * 0.05
     const h = 0.15 * size
     const at = (y: number) => new THREE.Vector3(x + lean * (y / h), y, z + lean * (y / h) * 0.6)
-    mesh.tube([at(-0.03), at(h * 0.5), at(h)], [0.03 * size, 0.021 * size, 0.024 * size], 6, () => ({
-      uv: PLAIN,
-      color: pale,
-      extra: 0,
-    }))
+    mesh.tube(
+      [at(-0.03), at(h * 0.5), at(h)],
+      [0.03 * size, 0.021 * size, 0.024 * size],
+      6,
+      () => ({
+        uv: PLAIN,
+        color: pale,
+        extra: 0,
+      })
+    )
     // Cap: gills, rim, shoulder, crown
     mesh.tube(
       [at(h), at(h * 0.94), at(h * 1.18), at(h * 1.48), at(h * 1.6)],

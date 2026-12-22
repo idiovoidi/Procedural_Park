@@ -173,7 +173,10 @@ export function leafAtlas(): THREE.DataTexture {
         const wander = Math.sin(v * 9 + r.wave) * 0.012 + Math.sin(v * 23 + r.wave * 3) * 0.005
         let d = Math.abs(u - r.at - wander)
         d = Math.min(d, 1 - d)
-        dark = Math.max(dark, r.deep * Math.exp(-((d / 0.011) ** 2)) * (0.6 + 0.4 * Math.sin(v * 31 + r.wave)))
+        dark = Math.max(
+          dark,
+          r.deep * Math.exp(-((d / 0.011) ** 2)) * (0.6 + 0.4 * Math.sin(v * 31 + r.wave))
+        )
       }
       return 0.78 - dark * 0.5 + (rand() - 0.5) * 0.1
     },

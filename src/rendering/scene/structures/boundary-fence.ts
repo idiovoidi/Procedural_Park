@@ -51,7 +51,9 @@ export function buildBoundaryFence(heightAt: (x: number, z: number) => number): 
     if (open(a)) continue
     const lean = Math.sin(i * 12.9) * 0.035
     posts.push(
-      new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(lean, i * 0.7, -lean)).setPosition(a)
+      new THREE.Matrix4()
+        .makeRotationFromEuler(new THREE.Euler(lean, i * 0.7, -lean))
+        .setPosition(a)
     )
     if (open(b)) continue
     across.subVectors(b, a)

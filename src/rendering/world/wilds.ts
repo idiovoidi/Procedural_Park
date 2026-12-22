@@ -228,7 +228,10 @@ export function growWilds(ctx: WildsContext): Scatter {
     const biome = ctx.biomeAt(x, z)
     const growth = GROWTH[biome]
     // Trees gather in groves with clearings between them
-    const grove = Math.max(0.04, Math.min(1.3, 0.55 + noise2D(x * 0.045 + ctx.seed, z * 0.045) * 1.1))
+    const grove = Math.max(
+      0.04,
+      Math.min(1.3, 0.55 + noise2D(x * 0.045 + ctx.seed, z * 0.045) * 1.1)
+    )
     const chance = growth.trees * grove * Math.min(1, theme.plants.trees)
     if (rand() > chance || trees.near(x, z, theme.plants.trees > 1 ? 2.9 : 3.5)) continue
     const nearLake = ctx.hub && Math.hypot(x - HUB_LAKE.x, z - HUB_LAKE.z) < HUB_LAKE.r + 9
@@ -304,11 +307,15 @@ export function growWilds(ctx: WildsContext): Scatter {
     if (!isLand(h) || slopeAt(x, z) > 0.9) continue
     const growth = GROWTH[ctx.biomeAt(x, z)]
     const drift = noise2D(x * 0.07 + 40, z * 0.07)
+    const thicket = noise2D(x * 0.09 + 80, z * 0.09 + 20)
     let kind: PropKind | null = null
     if (rand() < growth.flowers * theme.plants.flowers * (drift > -0.1 ? 1 : 0.15)) {
       // Drifts of one colour, not confetti
-      kind = weighted(Math.min(0.999, Math.max(0, drift * 0.9 + 0.35 + rand() * 0.15)), growth.flowerMix)
-    } else if (rand() < growth.bushes * 0.22) kind = 'bush'
+      kind = weighted(
+        Math.min(0.999, Math.max(0, drift * 0.9 + 0.35 + rand() * 0.15)),
+        growth.flowerMix
+      )
+    } else if (rand() < growth.bushes * (thicket > 0.22 ? 0.75 : 0.02)) kind = 'bush'
     else if (rand() < growth.ferns * 0.2 * theme.plants.ferns) kind = 'fern'
     else if (theme.backdrop === 'cavern' && rand() < 0.3) kind = 'glowcap'
     if (!kind) continue
@@ -317,7 +324,7 @@ export function growWilds(ctx: WildsContext): Scatter {
       y: h - 0.03,
       z,
       yaw: rand() * TAU,
-      scale: (kind === 'glowcap' ? 1.4 + rand() ** 3 * 7 : 0.8 + rand() * 0.6),
+      scale: kind === 'glowcap' ? 1.4 + rand() ** 3 * 7 : 0.8 + rand() * 0.6,
       tint: vary(rand, 0.1, tint),
     })
   }
@@ -393,11 +400,12 @@ export function buildLandmarks(ctx: WildsContext): THREE.Group {
     arch.scale.setScalar(1.15 + rand() * 0.5)
   }
   // A few giants: ancient oaks in the woods, tall crystals where the rock is dark
-  const giants: Array<[name: string, kind: PropKind, biome: BiomeType, count: number, size: number]> =
-    [
-      ['AncientTree', 'oak', 'forest', ctx.theme.plants.trees > 0 ? 3 : 0, 1.9],
-      ['CrystalSpire', 'crystal', 'crystal_cave', ctx.theme.plants.crystals > 0 ? 3 : 0, 2.6],
-    ]
+  const giants: Array<
+    [name: string, kind: PropKind, biome: BiomeType, count: number, size: number]
+  > = [
+    ['AncientTree', 'oak', 'forest', ctx.theme.plants.trees > 0 ? 3 : 0, 1.9],
+    ['CrystalSpire', 'crystal', 'crystal_cave', ctx.theme.plants.crystals > 0 ? 3 : 0, 2.6],
+  ]
   for (const [name, kind, wanted, count, size] of giants) {
     for (let i = 0; i < count; i++) {
       const at = spot((biome) => biome === wanted)

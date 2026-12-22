@@ -28,9 +28,19 @@ export function buildMainGate(): Structure {
         kit.box([3, 0.16, 0.1], { at: [leaf, y, 0] }, PAINT.darkOak, 'planks')
       }
       for (let i = 0; i < 9; i++) {
-        kit.box([0.17, 2.15, 0.06], { at: [leaf - 1.36 + i * 0.34, 1.32, 0.07] }, PAINT.oak, 'planks')
+        kit.box(
+          [0.17, 2.15, 0.06],
+          { at: [leaf - 1.36 + i * 0.34, 1.32, 0.07] },
+          PAINT.oak,
+          'planks'
+        )
       }
-      kit.box([3.2, 0.12, 0.08], { at: [leaf, 1.32, -0.05], turn: [0, 0, side * 0.6] }, PAINT.darkOak, 'planks')
+      kit.box(
+        [3.2, 0.12, 0.08],
+        { at: [leaf, 1.32, -0.05], turn: [0, 0, side * 0.6] },
+        PAINT.darkOak,
+        'planks'
+      )
     })
   }
 
@@ -46,7 +56,12 @@ export function buildMainGate(): Structure {
     const low = 4.15 + 1.05 * (1 - t * t)
     const high = 4.7 + 1.7 * (1 - t * t)
     for (const z of [-0.45, 0.45]) {
-      kit.box([0.11, high - low, 0.11], { at: [t * (PIER - 0.7), (low + high) / 2, z] }, PAINT.oak, 'planks')
+      kit.box(
+        [0.11, high - low, 0.11],
+        { at: [t * (PIER - 0.7), (low + high) / 2, z] },
+        PAINT.oak,
+        'planks'
+      )
     }
     kit.box([0.1, 0.1, 1.05], { at: [t * (PIER - 0.7), high, 0] }, PAINT.oak, 'planks')
   }

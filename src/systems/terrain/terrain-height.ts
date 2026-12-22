@@ -20,6 +20,9 @@ export const HUB_LAKE = { x: 55, z: -66, r: 25 }
 /** Half the width of the level way in through the main gate (+Z side). */
 const GATEWAY_HALF_WIDTH = 13
 
+/** The least height of the ground where an expedition arrives. */
+const DRY_LANDING_Y = 0.35
+
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
 
 export function smoothstep(edge0: number, edge1: number, x: number): number {
@@ -90,7 +93,11 @@ export function createHeightSampler(
 
     const edge = Math.max(Math.abs(x), Math.abs(z)) / half
     h -= smoothstep(0.78, 1, edge) * 5
-    if (!flatPark) return h
+    if (!flatPark) {
+      // Travellers arrive in the middle, so there is always dry land to stand on there
+      const landing = 1 - smoothstep(9, 26, r)
+      return h + Math.max(0, DRY_LANDING_Y - h) * landing
+    }
 
     const w = wildness(x, z)
     let ground = PARK_FLOOR_Y + (h - PARK_FLOOR_Y) * w

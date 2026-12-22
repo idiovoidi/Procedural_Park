@@ -135,6 +135,8 @@ export class TerrainSystem {
   private discard(land: Land): void {
     land.wilds.dispose()
     for (const child of [...land.group.children]) {
+      // The land and the water have materials of their own; everything else shares
+      if (child instanceof THREE.Mesh) child.material.dispose()
       const meshes = child instanceof THREE.Mesh ? [child] : child.children
       for (const mesh of meshes as THREE.Mesh[]) {
         // Giants share their shape with the woods; every other mesh here is this map's own

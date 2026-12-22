@@ -95,4 +95,3 @@ export function createPoolMaterial(color: number): THREE.MeshStandardMaterial {
     }
   )
 }
-

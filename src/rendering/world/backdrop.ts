@@ -6,6 +6,8 @@ import { noise3 } from './shape-noise'
 import { patchMaterial } from './world-uniforms'
 
 const SPOKES = 288
+/** How closely the peaks crowd together. */
+const PEAKS = 0.0058
 
 /** Sharp-crested noise: folds of smooth noise, each scale riding on the ridges of the last. */
 function ridges(x: number, y: number, octaves: number): number {
@@ -27,7 +29,6 @@ function ridges(x: number, y: number, octaves: number): number {
 /** A sheet of quads bent round the park: ring by ring, `place` says where each corner goes. */
 function ringSheet(
   rings: number,
-  inward: boolean,
   place: (t: number, angle: number) => [number, number, number]
 ): THREE.BufferGeometry {
   const side = SPOKES + 1
@@ -39,8 +40,7 @@ function ringSheet(
       if (r === rings - 1 || s === SPOKES) continue
       const a = r * side + s
       const b = a + side
-      if (inward) indices.push(a, a + 1, b, a + 1, b + 1, b)
-      else indices.push(a, b, a + 1, a + 1, b, b + 1)
+      indices.push(a, a + 1, b, a + 1, b + 1, b)
     }
   }
   const geometry = new THREE.BufferGeometry()
@@ -90,16 +90,18 @@ export type HazeUniforms = { uHaze: { value: THREE.Color }; uHazeDepth: { value:
 export function buildMountains(haze: HazeUniforms): THREE.Mesh {
   const rand = createRng(7)
   const shift = rand() * 50
-  const geometry = ringSheet(46, false, (t, angle) => {
+  const geometry = ringSheet(46, (t, angle) => {
     const r = 186 + t ** 1.25 * 300
     const x = Math.cos(angle) * r
     const z = Math.sin(angle) * r
-    const nx = x * 0.0088 + shift
-    const nz = z * 0.0088
+    const nx = x * PEAKS + shift
+    const nz = z * PEAKS
     // Passes and massifs, so the skyline has high groups and low gaps
-    const mass = 0.45 + 0.75 * (noise3(Math.cos(angle) * 1.7 + shift, Math.sin(angle) * 1.7, 3) * 0.5 + 0.5)
+    const mass =
+      0.45 + 0.75 * (noise3(Math.cos(angle) * 1.7 + shift, Math.sin(angle) * 1.7, 3) * 0.5 + 0.5)
     const rise = smoothstep(0.02, 0.62, t) * (1 - smoothstep(0.86, 1, t) * 0.8)
-    const y = -9 + rise * (14 + ridges(nx, nz, 5) * 165 * mass) + noise3(x * 0.05, z * 0.05, 1) * 2.5
+    const y =
+      -9 + rise * (16 + ridges(nx, nz, 5) * 150 * mass) + noise3(x * 0.05, z * 0.05, 1) * 2.5
     return [x, y, z]
   })
   const material = patchMaterial(
@@ -118,11 +120,11 @@ export function buildMountains(haze: HazeUniforms): THREE.Mesh {
           float y = vWorld.y + (mid.r - 0.5) * 26.0;
           vec3 rock = mix(vec3(0.13, 0.125, 0.125), vec3(0.33, 0.30, 0.27), mid.b * 0.6 + fine.g * 0.4);
           rock *= 0.65 + 0.6 * fine.b;
-          vec3 alp = vec3(0.15, 0.19, 0.075) * (0.7 + 0.6 * fine.g);
-          vec3 wood = mix(vec3(0.028, 0.055, 0.026), vec3(0.075, 0.115, 0.045), fine.r * mid.g * 1.8);
-          float bare = smoothstep(0.32, 0.56, steep + (fine.r - 0.5) * 0.3);
-          vec3 c = mix(mix(wood, alp, smoothstep(30.0, 50.0, y)), rock, max(bare, smoothstep(48.0, 74.0, y)));
-          float snow = smoothstep(64.0, 88.0, y + big.r * 14.0) * (1.0 - smoothstep(0.42, 0.66, steep + (fine.g - 0.5) * 0.35));
+          vec3 alp = vec3(0.17, 0.21, 0.08) * (0.7 + 0.6 * fine.g);
+          vec3 wood = mix(vec3(0.018, 0.045, 0.02), vec3(0.07, 0.12, 0.04), fine.r * mid.g * 1.8);
+          float bare = smoothstep(0.5, 0.72, steep + (mid.g - 0.5) * 0.35 + (fine.r - 0.5) * 0.2);
+          vec3 c = mix(mix(wood, alp, smoothstep(34.0, 58.0, y)), rock, max(bare, smoothstep(56.0, 84.0, y)));
+          float snow = smoothstep(72.0, 96.0, y + big.r * 14.0) * (1.0 - smoothstep(0.56, 0.78, steep + (fine.g - 0.5) * 0.4));
           diffuseColor.rgb = mix(c, vec3(0.86, 0.9, 0.95), snow);
         }`,
         opaque_fragment: `{
@@ -143,10 +145,10 @@ export function buildMountains(haze: HazeUniforms): THREE.Mesh {
 
 /** Rock closing overhead: walls that lean in to a hung roof of stalactites and glowing veins. */
 export function buildCavern(haze: HazeUniforms): THREE.Mesh {
-  const geometry = ringSheet(64, true, (t, angle) => {
+  const geometry = ringSheet(64, (t, angle) => {
     const lean = t * (Math.PI / 2) * 1.02
     const swell = 1 + noise3(Math.cos(angle) * 2.3, Math.sin(angle) * 2.3, t * 3) * 0.16
-    const r = Math.max(0.5, Math.cos(lean) ** 0.55 * 205 * swell)
+    const r = Math.max(0.5, Math.max(0, Math.cos(lean)) ** 0.55 * 205 * swell)
     const x = Math.cos(angle) * r
     const z = Math.sin(angle) * r
     const roof = Math.sin(lean) ** 0.7 * 66
@@ -165,9 +167,13 @@ export function buildCavern(haze: HazeUniforms): THREE.Mesh {
         vec4 cFine = mTri(0.13);
         diffuseColor.rgb = mix(vec3(0.06, 0.05, 0.10), vec3(0.24, 0.21, 0.32), cMid.b * cFine.g * 1.5) * (0.5 + cFine.b * 0.7);`,
         emissivemap_fragment: `{
-          float vein = smoothstep(0.93, 0.985, cMid.b) * smoothstep(0.45, 0.7, cFine.r);
+          vec4 cWide = mTri(0.011);
+          // Seams run where two broad folds of noise meet, so they read as long glowing cracks
+          float seam = 1.0 - smoothstep(0.0, 0.022, abs(cWide.r - 0.5) + (cFine.r - 0.5) * 0.02);
+          float vein = seam * smoothstep(0.42, 0.68, cWide.g + (cMid.g - 0.5) * 0.4);
+          float halo = (1.0 - smoothstep(0.0, 0.11, abs(cWide.r - 0.5))) * smoothstep(0.42, 0.7, cWide.g);
           float pulse = 0.7 + 0.3 * sin(uTime * 0.6 + vWorld.x * 0.05);
-          totalEmissiveRadiance += mix(vec3(0.16, 0.75, 0.9), vec3(0.6, 0.28, 0.95), cMid.r) * vein * pulse * 0.9;
+          totalEmissiveRadiance += mix(vec3(0.16, 0.75, 0.9), vec3(0.6, 0.28, 0.95), cMid.r) * (vein * 1.6 + halo * 0.16) * pulse;
         }`,
         opaque_fragment: `{
           float dist = length(vViewPosition);

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { propDef, propGeometry, propMaterial, type PropKind } from './plant-library'
+import { type PropKind, propDef, propGeometry, propMaterial } from './plant-library'
 
 /** Side of the squares props are grouped by, so what is out of view costs nothing. */
 const CHUNK = 50

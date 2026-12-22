@@ -63,7 +63,13 @@ export function parkPaths(layout: WorldLayout): Point2[][] {
     wander({ x: -13, z: 2 }, { x: lab.x + 2, z: lab.z + 1 }, -3),
   ]
   // Each halt is joined to whichever place is nearest
-  const places = [rim({ x: 30, z: 30 }), rim({ x: -30, z: 30 }), lab, { x: 13, z: 0 }, { x: 0, z: -13 }]
+  const places = [
+    rim({ x: 30, z: 30 }),
+    rim({ x: -30, z: 30 }),
+    lab,
+    { x: 13, z: 0 },
+    { x: 0, z: -13 },
+  ]
   for (const halt of layout.listByKind('station')) {
     if (halt.shape.type !== 'rect') continue
     const at = { x: halt.shape.x, z: halt.shape.z }
@@ -76,14 +82,36 @@ export function parkPaths(layout: WorldLayout): Point2[][] {
 }
 
 /** Wear the park into the ground: paving, footpaths, the railway's bed, floors and lamplight. */
-export function layGround(ground: GroundMap, layout: WorldLayout, lamps: readonly LampSpot[]): void {
+export function layGround(
+  ground: GroundMap,
+  layout: WorldLayout,
+  lamps: readonly LampSpot[]
+): void {
   for (const path of parkPaths(layout)) {
     ground.stampPath(path, PATH_HALF + 0.3, 'grass', 0.16, 1.2)
     ground.stampPath(path, PATH_HALF * 0.55, 'earth', 0.92, 1)
   }
   // The gate road is paved as far as the plaza
-  ground.stampPath([{ x: 0, z: 74 }, { x: 0, z: 56 }], 3, 'paving', 1, 1.6)
-  ground.stampPath([{ x: 0, z: 76 }, { x: 0, z: 56 }], 3, 'grass', 0, 1.2)
+  ground.stampPath(
+    [
+      { x: 0, z: 74 },
+      { x: 0, z: 56 },
+    ],
+    3,
+    'paving',
+    1,
+    1.6
+  )
+  ground.stampPath(
+    [
+      { x: 0, z: 76 },
+      { x: 0, z: 56 },
+    ],
+    3,
+    'grass',
+    0,
+    1.2
+  )
 
   for (const fp of layout.list()) {
     switch (fp.kind) {
@@ -239,10 +267,12 @@ export class ParkGarden {
     for (let i = 0; i < 700; i++) {
       const [x, z] = spot()
       const near = this.distances(x, z)
-      if (near.track < TREE_TO_TRACK || near.solid < 3.5 || near.owned < 5 || near.path < 1.6) continue
+      if (near.track < TREE_TO_TRACK || near.solid < 3.5 || near.owned < 5 || near.path < 1.6)
+        continue
       const grove = noise2D(x * 0.055 + 12, z * 0.055 + 4)
       if (rand() > 0.12 + grove * 0.75 || trees.near(x, z, 4.2)) continue
-      const kind = grove > 0.42 ? 'oak' : rand() < 0.45 ? 'birch' : rand() < 0.55 ? 'blossom' : 'oak'
+      const kind =
+        grove > 0.42 ? 'oak' : rand() < 0.45 ? 'birch' : rand() < 0.55 ? 'blossom' : 'oak'
       const scale = 0.72 + rand() * 0.35
       place(kind, x, z, scale, this.heightAt(x, z) - 0.05)
       trees.add(x, z)
@@ -263,7 +293,16 @@ export class ParkGarden {
       const roll = rand()
       if (roll < 0.2) place('cluster', x, z, 0.45 + rand() * 0.6, this.heightAt(x, z) - 0.16)
       else if (roll < 0.3) place('boulder', x, z, 0.5 + rand() * 0.8, this.heightAt(x, z) - 0.2)
-      else place('bush', x, z, 0.7 + rand() * 0.6)
+      else if (noise2D(x * 0.1 + 80, z * 0.1 + 20) > 0.1) {
+        // Shrubs keep company: a big one with a few round it
+        place('bush', x, z, 1 + rand() * 0.4)
+        for (let k = 0; k < 3; k++) {
+          const angle = rand() * TAU
+          const bx = x + Math.cos(angle) * 1.3
+          const bz = z + Math.sin(angle) * 1.3
+          if (this.distances(bx, bz).track > 5) place('bush', bx, bz, 0.55 + rand() * 0.35)
+        }
+      }
     }
     // Drifts of wild flowers right up to the rails, for the ride
     for (let i = 0; i < 5200; i++) {

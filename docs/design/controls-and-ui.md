@@ -46,7 +46,7 @@ Build, Breed, Market, Book, Board** (contracts), **Maps** (expeditions), **Trade
 | Key | Does |
 |---|---|
 | `N` | the time of day, and how long until night (when elusive founders come out) |
-| `V`, `[` `]`, `{` `}` | retro shader on or off, its luminance, its intensity |
+| `V`, `[` `]`, `{` `}` | retro shader on or off (it starts off), its luminance, its intensity |
 | `;` | record video |
 | `P`, `R`, `+`, `-` | pause, restart, speed up, slow down the ride |
 | `I` | player stats |

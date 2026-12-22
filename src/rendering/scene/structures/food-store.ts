@@ -20,7 +20,12 @@ export function buildFoodStore(): Structure {
   const kit = new Kit()
   const top = FLOOR + WALL
 
-  kit.box([WIDTH + 0.4, FLOOR + 0.5, DEPTH + 0.4], { at: [0, (FLOOR - 0.5) / 2, 0] }, PAINT.stone, 'masonry')
+  kit.box(
+    [WIDTH + 0.4, FLOOR + 0.5, DEPTH + 0.4],
+    { at: [0, (FLOOR - 0.5) / 2, 0] },
+    PAINT.stone,
+    'masonry'
+  )
   kit.box([WIDTH, WALL, DEPTH], { at: [0, FLOOR + WALL / 2, 0] }, PAINT.plaster, 'plaster')
   kit.box([WIDTH + 0.08, 0.9, DEPTH + 0.08], { at: [0, FLOOR + 0.45, 0] }, PAINT.stone, 'masonry')
 
@@ -36,7 +41,12 @@ export function buildFoodStore(): Structure {
   for (const x of [-WIDTH / 2, WIDTH / 2]) {
     for (const z of [-FRONT / 3, FRONT / 3]) beam([0.22, WALL, 0.26], [x, FLOOR + WALL / 2, z])
     beam([0.24, 0.24, DEPTH + 0.2], [x, FLOOR + 0.98, 0])
-    kit.window(1.7, 1.4, { at: [x * 1.004, FLOOR + 2.05, 0], turn: [0, Math.sign(x) * (Math.PI / 2), 0] }, PAINT.darkOak)
+    kit.window(
+      1.7,
+      1.4,
+      { at: [x * 1.004, FLOOR + 2.05, 0], turn: [0, Math.sign(x) * (Math.PI / 2), 0] },
+      PAINT.darkOak
+    )
     for (const side of [-1, 1]) {
       kit.box(
         [0.2, 0.18, 2.1],
@@ -47,12 +57,24 @@ export function buildFoodStore(): Structure {
     }
   }
   for (const x of [-3.9, 0, 3.9]) {
-    kit.window(1.7, 1.3, { at: [x, FLOOR + 2.05, -FRONT - 0.02], turn: [0, Math.PI, 0] }, PAINT.darkOak)
+    kit.window(
+      1.7,
+      1.3,
+      { at: [x, FLOOR + 2.05, -FRONT - 0.02], turn: [0, Math.PI, 0] },
+      PAINT.darkOak
+    )
   }
   beam([WIDTH + 0.5, 0.28, DEPTH + 0.5], [0, top, 0])
-  kit.gable(WIDTH, DEPTH, top + 0.12, 3, PAINT.redShingle, { eaves: 0.8, verge: 0.7, ends: PAINT.paleOak })
+  kit.gable(WIDTH, DEPTH, top + 0.12, 3, PAINT.redShingle, {
+    eaves: 0.8,
+    verge: 0.7,
+    ends: PAINT.paleOak,
+  })
   for (const end of [-1, 1]) {
-    kit.window(1.2, 1, { at: [end * (WIDTH / 2 + 0.03), top + 1.25, 0], turn: [0, (end * Math.PI) / 2, 0] })
+    kit.window(1.2, 1, {
+      at: [end * (WIDTH / 2 + 0.03), top + 1.25, 0],
+      turn: [0, (end * Math.PI) / 2, 0],
+    })
   }
 
   // Shop front: wide panes either side of double doors
@@ -61,7 +83,12 @@ export function buildFoodStore(): Structure {
   }
   for (const side of [-1, 1]) {
     kit.door(1, 2.4, { at: [side * 0.56, FLOOR, FRONT + 0.05] }, PAINT.green)
-    kit.box([0.62, 1.05, 0.05], { at: [side * 0.56, FLOOR + 1.6, FRONT + 0.13] }, PAINT.glass, 'window')
+    kit.box(
+      [0.62, 1.05, 0.05],
+      { at: [side * 0.56, FLOOR + 1.6, FRONT + 0.13] },
+      PAINT.glass,
+      'window'
+    )
   }
   kit.box([3, FLOOR, 1.1], { at: [0, FLOOR / 2, FRONT + 0.7] }, PAINT.stone, 'masonry')
   kit.box([3.4, FLOOR / 2, 1.8], { at: [0, FLOOR / 4, FRONT + 0.9] }, PAINT.stone, 'masonry')
@@ -101,7 +128,8 @@ export function buildFoodStore(): Structure {
   for (const side of [-1, 1]) {
     kit.box([3, 0.5, 1.2], { at: [side * 3.65, 0.25, FRONT + 1.05] }, PAINT.oak, 'planks')
   }
-  for (const [x, fruit] of stalls) kit.crate({ at: [x, 0.5, FRONT + 1.05], turn: [0.16, 0, 0] }, fruit)
+  for (const [x, fruit] of stalls)
+    kit.crate({ at: [x, 0.5, FRONT + 1.05], turn: [0.16, 0, 0] }, fruit)
   kit.barrel([-6.1, 0, FRONT + 0.3], PAINT.darkOak)
   kit.barrel([-6.35, 0, FRONT - 0.5])
   kit.crate({ at: [6.2, 0, FRONT + 0.2], turn: [0, 0.4, 0] })
@@ -123,10 +151,26 @@ export function buildFoodStore(): Structure {
     kit.box([1.9, 0.08, 1], { at: [0, 0.62, 0] }, PAINT.oak, 'planks')
     for (const z of [-0.5, 0.5]) {
       kit.box([1.9, 0.22, 0.06], { at: [0, 0.78, z] }, PAINT.oak, 'planks')
-      kit.box([1.4, 0.07, 0.07], { at: [1.55, 0.66, z * 0.7], turn: [0, 0, 0.12] }, PAINT.darkOak, 'planks')
-      kit.shape(new THREE.TorusGeometry(0.42, 0.045, 7, 24), { at: [-0.25, 0.44, z * 1.22] }, PAINT.darkOak, 'planks', [2.6, 0.3])
+      kit.box(
+        [1.4, 0.07, 0.07],
+        { at: [1.55, 0.66, z * 0.7], turn: [0, 0, 0.12] },
+        PAINT.darkOak,
+        'planks'
+      )
+      kit.shape(
+        new THREE.TorusGeometry(0.42, 0.045, 7, 24),
+        { at: [-0.25, 0.44, z * 1.22] },
+        PAINT.darkOak,
+        'planks',
+        [2.6, 0.3]
+      )
       for (let s = 0; s < 4; s++) {
-        kit.box([0.82, 0.05, 0.04], { at: [-0.25, 0.44, z * 1.22], turn: [0, 0, (s * Math.PI) / 4] }, PAINT.darkOak, 'planks')
+        kit.box(
+          [0.82, 0.05, 0.04],
+          { at: [-0.25, 0.44, z * 1.22], turn: [0, 0, (s * Math.PI) / 4] },
+          PAINT.darkOak,
+          'planks'
+        )
       }
     }
     kit.crate({ at: [-0.35, 0.66, 0] }, Array(8).fill(APPLE))
@@ -134,8 +178,17 @@ export function buildFoodStore(): Structure {
 
   for (const x of [-2, 2]) kit.lantern([x, FLOOR + 2.32, FRONT + 1.5], 0.95, 12)
 
-  kit.box([5.3, 1.02, 0.12], { at: [0, top + 0.72, FRONT + 0.62], turn: [-0.08, 0, 0] }, PAINT.darkOak, 'planks')
-  const sign = buildSign('FOOD STORE', 5, 0.82, { back: '#f1e4c3', ink: '#8c3527', edge: '#8c3527' })
+  kit.box(
+    [5.3, 1.02, 0.12],
+    { at: [0, top + 0.72, FRONT + 0.62], turn: [-0.08, 0, 0] },
+    PAINT.darkOak,
+    'planks'
+  )
+  const sign = buildSign('FOOD STORE', 5, 0.82, {
+    back: '#f1e4c3',
+    ink: '#8c3527',
+    edge: '#8c3527',
+  })
   sign.position.set(0, top + 0.72, FRONT + 0.7)
   sign.rotation.x = -0.08
 

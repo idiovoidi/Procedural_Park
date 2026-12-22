@@ -20,6 +20,11 @@ float sHash(vec2 p) {
   q += dot(q, q.yzx + 33.33);
   return fract((q.x + q.y) * q.z);
 }
+// 1 where rows this tall can be drawn, 0 where they are finer than the screen and would shimmer
+float sClear(float size) {
+  vec2 step2 = fwidth(vMetres);
+  return 1.0 - smoothstep(0.22, 0.6, max(step2.x, step2.y) / size);
+}
 vec4 sTri(float scale) {
   vec3 w = pow(abs(vWorldNormal), vec3(4.0));
   w /= w.x + w.y + w.z;
@@ -46,6 +51,9 @@ const COLOR = /* glsl */ `
     float in1 = fract(m.y / 0.19);
     float tone = sHash(vec2(row, floor(m.x / 2.6 + sHash(vec2(row, 3.0)))));
     float seam = smoothstep(0.0, 0.07, in1) * smoothstep(1.0, 0.93, in1);
+    float clear = sClear(0.19);
+    tone = mix(0.5, tone, clear);
+    seam = mix(0.86, seam, clear);
     vec4 fibre = texture2D(uNoise, vec2(m.x * 0.22 + tone * 7.0, m.y * 3.1));
     c *= (0.72 + 0.42 * tone) * (0.78 + 0.44 * fibre.g);
     c *= mix(1.0, 0.42 + 0.58 * seam, 1.0 - far * 0.6);
@@ -61,6 +69,9 @@ const COLOR = /* glsl */ `
     vec2 edge = min(cell, vec2(len, 0.34) - cell) + (grit.r - 0.5) * 0.035;
     float stone = smoothstep(0.008, 0.045, min(edge.x, edge.y));
     float tone = sHash(vec2(col, row));
+    float clear = sClear(0.34);
+    tone = mix(0.5, tone, clear);
+    stone = mix(0.8, stone, clear);
     c *= mix(0.62, (0.66 + 0.55 * tone) * (0.72 + 0.5 * grit.g), stone);
     c = mix(c, vec3(0.13, 0.17, 0.07), smoothstep(0.6, 0.95, worn.r + (0.5 - vWorld.y) * 0.25) * 0.5);
     sHeight = stone * 0.04 + grit.r * 0.02;
@@ -73,6 +84,11 @@ const COLOR = /* glsl */ `
     float drop = fract(m.y / 0.27) + tone * 0.1;
     float gap = smoothstep(0.0, 0.08, fract(x)) * smoothstep(1.0, 0.92, fract(x));
     float lip = smoothstep(0.0, 0.16, drop);
+    float clear = sClear(0.25);
+    tone = mix(0.5, tone, clear);
+    lip = mix(0.85, lip, clear);
+    gap = mix(0.9, gap, clear);
+    drop = mix(0.5, drop, clear);
     c *= (0.68 + 0.55 * tone) * mix(1.0, 0.4 + 0.6 * lip * gap, 1.0 - far * 0.5) * (0.82 + 0.3 * grit.g);
     c = mix(c, vec3(0.16, 0.2, 0.08), smoothstep(0.62, 0.9, worn.r) * 0.55);
     sHeight = (1.0 - drop) * 0.035 + gap * 0.012;
@@ -163,7 +179,8 @@ varying vec2 vMetres;`,
       color_fragment: COLOR,
       roughnessmap_fragment: 'roughnessFactor = sRough;',
       metalnessmap_fragment: 'metalnessFactor = sMetal;',
-      normal_fragment_maps: 'normal = worldBump(normal, -vViewPosition, sHeight, 0.7, faceDirection);',
+      normal_fragment_maps:
+        'normal = worldBump(normal, -vViewPosition, sHeight, 0.7, faceDirection);',
       emissivemap_fragment: 'totalEmissiveRadiance += sGlow;',
     },
   })

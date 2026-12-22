@@ -50,9 +50,15 @@ function sweep(
     const ny = b[0] - a[0]
     const l = Math.hypot(nx, ny) || 1
     const rows = [...frames, frames[0]].map((f, i) => {
-      const normal = f.right.clone().multiplyScalar(nx / l).addScaledVector(f.up, ny / l)
+      const normal = f.right
+        .clone()
+        .multiplyScalar(nx / l)
+        .addScaledVector(f.up, ny / l)
       return [a, b].map(([x, y]) => {
-        const p = f.point.clone().addScaledVector(f.right, x + side).addScaledVector(f.up, y)
+        const p = f.point
+          .clone()
+          .addScaledVector(f.right, x + side)
+          .addScaledVector(f.up, y)
         return mesh.corner(
           [p.x, p.y, p.z],
           [normal.x, normal.y, normal.z],
@@ -75,8 +81,15 @@ function buildStation(curve: THREE.Curve<THREE.Vector3>, station: StationDef) {
   const { length, width, top } = PLATFORM
   const kit = new Kit()
   const deep = 3
-  kit.box([width - 0.1, deep, length - 0.1], { at: [0, top - 0.1 - deep / 2, 0] }, PAINT.stone, 'masonry')
-  kit.box([width, 0.12, length], { at: [0, top - 0.06, 0] }, PAINT.paleOak, 'planks', { grain: 'z' })
+  kit.box(
+    [width - 0.1, deep, length - 0.1],
+    { at: [0, top - 0.1 - deep / 2, 0] },
+    PAINT.stone,
+    'masonry'
+  )
+  kit.box([width, 0.12, length], { at: [0, top - 0.06, 0] }, PAINT.paleOak, 'planks', {
+    grain: 'z',
+  })
   // A pale line along the edge by the rails (the platform is on the rider's right)
   kit.box([0.22, 0.02, length - 0.1], { at: [-width / 2 + 0.18, top + 0.008, 0] }, PAINT.cream)
   // Ramps at both ends
@@ -112,7 +125,9 @@ function buildStation(curve: THREE.Curve<THREE.Vector3>, station: StationDef) {
     kit.gable(span, 2.5, eaves + 0.06, 0.95, PAINT.redShingle, { eaves: 0.55, verge: 0.5 })
   })
   // Boarded back wall with a window, and a bench against it
-  kit.box([0.08, 1.15, span - 0.5], { at: [1.3, top + 0.62, 0] }, PAINT.oak, 'planks', { grain: 'z' })
+  kit.box([0.08, 1.15, span - 0.5], { at: [1.3, top + 0.62, 0] }, PAINT.oak, 'planks', {
+    grain: 'z',
+  })
   for (let i = 0; i < 3; i++) {
     kit.window(1.5, 1.05, { at: [1.3, top + 1.85, (i - 1) * 1.85], turn: [0, -Math.PI / 2, 0] })
   }
@@ -189,14 +204,52 @@ export function buildTrainTrack(
   const rust = new THREE.Color(0x6b4a38)
   for (const side of [-GAUGE_HALF, GAUGE_HALF]) {
     // Foot and web weathered brown, the head polished by wheels
-    sweep(line, frames, [[-0.085, 0.12], [-0.02, 0.15], [-0.02, 0.24], [-0.045, 0.25]], side, rust, Surface.paint, false)
-    sweep(line, frames, [[0.045, 0.25], [0.02, 0.24], [0.02, 0.15], [0.085, 0.12]], side, rust, Surface.paint, false)
-    sweep(line, frames, [[-0.045, 0.25], [-0.045, 0.3], [0.045, 0.3], [0.045, 0.25]], side, steel, Surface.metal, false)
+    sweep(
+      line,
+      frames,
+      [
+        [-0.085, 0.12],
+        [-0.02, 0.15],
+        [-0.02, 0.24],
+        [-0.045, 0.25],
+      ],
+      side,
+      rust,
+      Surface.paint,
+      false
+    )
+    sweep(
+      line,
+      frames,
+      [
+        [0.045, 0.25],
+        [0.02, 0.24],
+        [0.02, 0.15],
+        [0.085, 0.12],
+      ],
+      side,
+      rust,
+      Surface.paint,
+      false
+    )
+    sweep(
+      line,
+      frames,
+      [
+        [-0.045, 0.25],
+        [-0.045, 0.3],
+        [0.045, 0.3],
+        [0.045, 0.25],
+      ],
+      side,
+      steel,
+      Surface.metal,
+      false
+    )
   }
   const bed = new THREE.Mesh(line.build(), surfaceMaterial())
   bed.name = 'RailBed'
   bed.receiveShadow = true
-  bed.castShadow = true
   group.add(bed)
 
   const matrix = new THREE.Matrix4()
@@ -209,7 +262,6 @@ export function buildTrainTrack(
       mesh.setColorAt(i, new THREE.Color(tone, tone, tone))
     })
     mesh.name = name
-    mesh.castShadow = true
     mesh.receiveShadow = true
     group.add(mesh)
   }
