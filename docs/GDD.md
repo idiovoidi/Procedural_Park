@@ -533,7 +533,7 @@ Ambient layered soundscapes per biome, soft mechanical hum for facilities, disti
 
 | Area | State |
 |---|---|
-| **Terrain / biomes** | ✅ Heightfield terrain, six biomes (forest, meadow, rocky, wetland, crystal cave, floating islands), instanced scatter, landmarks, mountain ring, fog |
+| **Terrain / biomes** | ✅ Heightfield terrain, six biomes (forest, meadow, rocky, wetland, crystal cave, floating islands), instanced scatter, landmarks, mountain ring, a look of its own for each map (`docs/design/world.md`) |
 | **Creatures** | ✅ Genome (8 body plans, locomotion, palette, pattern, optional parts, rarity, genes), deterministic builder, species names, validation, behaviour states, object pool, **`crossover()`** |
 | **Food** | ✅ 5 foods, archetype × food effectiveness matrix, trust/happiness, store with prices, `B`/`Q` controls |
 | **Currency** | ✅ Safari Coins, starting balance, reward table, persisted |

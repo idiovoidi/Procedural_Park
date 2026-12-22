@@ -13,8 +13,10 @@ The `rendering` module handles all rendering-related functionality including sce
 ```
 rendering/
 ├── scene/           # Scene management
+├── world/           # Land, plants, water, sky and light (see ../design/world.md)
+├── park/            # Pens and the pieces players build
 ├── shaders/         # Shader programs
-└── models/          # Creatures (grown from a skeleton), terrain and props
+└── models/          # Creatures (grown from a skeleton)
 ```
 
 ## Scene System (`@rendering/scene`)
@@ -118,6 +120,12 @@ Grows a creature's body from its genome: skeleton, flesh, one skin, finishing pa
 painted by the shader. It is a large module that loads on its own while the game starts, so import
 only types from it, and let `src/systems/creatures/builder.ts` do the building. How it works is in
 [../design/creatures.md](../design/creatures.md), "How a body is built".
+
+## The World (`@rendering/world`)
+
+Ground, grass, plants, rocks, water, sky, light and the shared building material. What stands on the
+land loads on its own through `scene/scenery-loader.ts`. How it works is in
+[../design/world.md](../design/world.md).
 
 ## Best Practices
 
