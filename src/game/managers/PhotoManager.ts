@@ -3,6 +3,7 @@ import { log } from '@core/utils'
 import type { CreatureInstance } from '@systems/creatures'
 import { calculatePhotoReward } from '@systems/currency/currency-rewards'
 import { dayNumber } from '@systems/economy'
+import { photoSubject } from '@systems/photo'
 import type { SerializedPhoto } from '@systems/state'
 import type { GameSystems } from '../SystemsCoordinator'
 
@@ -46,12 +47,14 @@ export class PhotoManager {
       return
     }
 
-    // Take photo
+    // Take photo: wild creatures and the player's own pen residents can both be the subject
+    const residents = this.systems.residents.getInstances()
     const result = photo.takePhoto(
-      creatures.getAllCreatures(),
+      [...creatures.getAllCreatures(), ...residents],
       this.systems.camera.camera,
       scene.scene
     )
+    const subject = photoSubject(result.creature, residents)
 
     // Capture the photo
     const dataUrl = scene.capturePhoto()
@@ -67,12 +70,14 @@ export class PhotoManager {
       timestamp: Date.now(),
     })
 
-    // Pay for the photo: once per creature per park day, and a better shot pays the difference
-    const subject = result.creature?.genome.seed ?? null
+    // Pay for the photo: once per creature (wild or resident) per park day, and a better shot
+    // pays the difference
     const day = dayNumber(this.systems.simClock.getTick())
-    const pay = this.systems.photoPay.claim(subject, calculatePhotoReward(result.score), day)
+    const reward = calculatePhotoReward(result.score)
+    const pay = this.systems.photoPay.claim(subject?.seed ?? null, reward, day)
     if (pay > 0) {
-      currency.addMoney(pay, `Photo of ${result.creatureName} (${result.score} pts)`)
+      const who = subject?.resident ? `your ${result.creatureName}` : result.creatureName
+      currency.addMoney(pay, `Photo of ${who} (${result.score} pts)`)
       ui.showToast(`+${pay} 🪙`)
     } else if (subject === null) {
       ui.showToast('📷 No creature in frame, so no pay')
@@ -83,8 +88,9 @@ export class PhotoManager {
     // Show score feedback
     ui.showScoreToast(result.score)
 
-    // Photographing a wild creature adds its species to the codex and studies it
-    if (result.creature) {
+    // Photographing a wild creature adds its species to the codex and studies it (a resident's
+    // species is already owned, so fully known)
+    if (result.creature && !subject?.resident) {
       const { codex } = this.systems
       const isNew = codex.recordPhoto(result.creature.genome)
       const entry = codex.get(result.creature.genome.speciesId)
