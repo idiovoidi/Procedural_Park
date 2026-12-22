@@ -38,34 +38,79 @@ export type Paint = {
   lip?: readonly [distance: number, strength: number]
 }
 
+/** A list of numbers per vertex that grows as needed, without a JavaScript array's overhead. */
+class Column<T extends Float32Array | Uint8Array> {
+  data: T
+  private readonly make: (length: number) => T
+  readonly width: number
+
+  constructor(make: (length: number) => T, width: number, capacity: number) {
+    this.make = make
+    this.width = width
+    this.data = make(capacity * width)
+  }
+
+  /** Where vertex `id` starts, with room for it. */
+  at(id: number): number {
+    const start = id * this.width
+    if (start + this.width > this.data.length) {
+      const bigger = this.make(this.data.length * 2)
+      bigger.set(this.data)
+      this.data = bigger
+    }
+    return start
+  }
+
+  used(count: number): T {
+    return this.data.slice(0, count * this.width) as T
+  }
+}
+
+const floats = (length: number) => new Float32Array(length)
+const bytes = (length: number) => new Uint8Array(length)
+const CAPACITY = 6000
+
 export class Surface {
-  readonly position: number[] = []
-  readonly normal: number[] = []
-  readonly color: number[] = []
-  readonly coat: number[] = []
-  readonly lip: number[] = []
-  readonly skinIndex: number[] = []
-  readonly skinWeight: number[] = []
+  readonly position = new Column(floats, 3, CAPACITY)
+  readonly normal = new Column(floats, 3, CAPACITY)
+  readonly color = new Column(floats, 3, CAPACITY)
+  readonly coat = new Column(floats, 4, CAPACITY)
+  readonly lip = new Column(floats, 2, CAPACITY)
+  readonly skinIndex = new Column(bytes, 4, CAPACITY)
+  readonly skinWeight = new Column(floats, 4, CAPACITY)
   /** Triangles of closed parts, and of thin sheets seen from both sides. */
   readonly solid: number[] = []
   readonly thin: number[] = []
-
-  get count(): number {
-    return this.position.length / 3
-  }
+  count = 0
 
   vertex(p: V3, n: V3, paint: Paint, pull: Pull): number {
-    const id = this.count
-    this.position.push(p[0], p[1], p[2])
-    this.normal.push(n[0], n[1], n[2])
-    this.color.push(paint.color[0], paint.color[1], paint.color[2])
-    this.coat.push(paint.pattern ?? 0, paint.gloss ?? 0, paint.grain ?? 0, paint.flow ?? 0)
-    this.lip.push(paint.lip?.[0] ?? 1, paint.lip?.[1] ?? 0)
+    const id = this.count++
+    let at = this.position.at(id)
+    this.normal.at(id)
+    this.color.at(id)
+    const color = paint.color
+    for (let a = 0; a < 3; a++) {
+      this.position.data[at + a] = p[a]
+      this.normal.data[at + a] = n[a]
+      this.color.data[at + a] = color[a]
+    }
+    at = this.coat.at(id)
+    const coat = this.coat.data
+    coat[at] = paint.pattern ?? 0
+    coat[at + 1] = paint.gloss ?? 0
+    coat[at + 2] = paint.grain ?? 0
+    coat[at + 3] = paint.flow ?? 0
+    at = this.lip.at(id)
+    this.lip.data[at] = paint.lip ? paint.lip[0] : 1
+    this.lip.data[at + 1] = paint.lip ? paint.lip[1] : 0
+    at = this.skinWeight.at(id)
+    this.skinIndex.at(id)
+    const used = Math.min(4, pull.length)
     let total = 0
-    for (let i = 0; i < 4; i++) total += pull[i]?.[1] ?? 0
-    for (let i = 0; i < 4; i++) {
-      this.skinIndex.push(pull[i]?.[0] ?? 0)
-      this.skinWeight.push(total > 0 ? (pull[i]?.[1] ?? 0) / total : i === 0 ? 1 : 0)
+    for (let i = 0; i < used; i++) total += pull[i][1]
+    for (let i = 0; i < used; i++) {
+      this.skinIndex.data[at + i] = pull[i][0]
+      this.skinWeight.data[at + i] = total > 0 ? pull[i][1] / total : i === 0 ? 1 : 0
     }
     return id
   }
@@ -335,9 +380,7 @@ export function eyeball(out: Surface, eye: EyeShape, colours: EyeColours, pull: 
       const sin = Math.sin(around)
       const cos = Math.cos(around)
       const angle =
-        ring.angle === 'pupil'
-          ? 1 / Math.hypot(sin / eye.pupil[0], cos / eye.pupil[1])
-          : ring.angle
+        ring.angle === 'pupil' ? 1 / Math.hypot(sin / eye.pupil[0], cos / eye.pupil[1]) : ring.angle
       // The cornea bulges a little over the iris
       const bulge = eye.radius * (1 + 0.06 * Math.max(0, 1 - (angle / iris) ** 2))
       let d: V3 = scale(f, Math.cos(angle))

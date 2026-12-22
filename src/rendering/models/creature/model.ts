@@ -8,15 +8,15 @@ import type { Random } from '@core/types'
 import type { Genome, PartFamily } from '@systems/creatures/genome/types'
 import type { Anatomy } from '@systems/creatures/types'
 import * as THREE from 'three'
-import { getSizeMultiplier } from '../body-types'
 import { Blueprint, type Rig, Skin } from './blueprint'
+import { getSizeMultiplier } from './body-types'
 import { type Coat, makeCoat, skinPaint } from './coat'
 import { type FieldMesh, growField, meshField } from './field'
 import { createSkinMaterial, type SkinKind } from './material'
 import { growOrnaments } from './ornaments'
 import { growPlan } from './plans'
 import { Surface } from './surface'
-import { cross, normalize, type V3 } from './vec'
+import { cross, normalize, smoothstep, type V3 } from './vec'
 
 export type CreatureModel = {
   mesh: THREE.SkinnedMesh
@@ -28,8 +28,12 @@ export type CreatureModel = {
   size: number
   /** Lowest point of the resting body. */
   floor: number
-  /** Where shell fur grows: the triangles of the body's own skin. */
+  /** The body's own skin comes first in the mesh: this many triangles. */
   skinTriangles: number
+  /** How long fur grows at each vertex of that skin, 0..1 (furry creatures only). */
+  furShare: Float32Array
+  /** From hip to ground, which sets how long its stride is; 0 for creatures without legs. */
+  legDrop: number
 }
 
 function skinKind(anatomy: Anatomy): SkinKind {
@@ -92,6 +96,7 @@ export function buildCreatureModel(
   const body = meshField(grid)
   const skin = new Skin(print, grid)
   if (print.faceted) breakIntoFacets(body)
+  const furShare = new Float32Array(anatomy.furTufts ? body.positions.length / 3 : 0)
   for (let i = 0; i < body.positions.length; i += 3) {
     const p: V3 = [body.positions[i], body.positions[i + 1], body.positions[i + 2]]
     const n: V3 = [body.normals[i], body.normals[i + 1], body.normals[i + 2]]
@@ -110,12 +115,15 @@ export function buildCreatureModel(
       print.gloss
     )
     surface.vertex(p, n, paint, read.pull)
+    if (anatomy.furTufts) {
+      furShare[i / 3] = (1 - 0.72 * read.face) * (1 - smoothstep(0.35, 0.9, read.far))
+    }
   }
   for (const i of body.indices) surface.solid.push(i)
   const skinTriangles = surface.solid.length / 3
   for (const finish of print.finishes) finish(surface, skin)
 
-  return assemble(print, surface, buildMaterial(anatomy, coat, size), size, skinTriangles)
+  return assemble(print, surface, buildMaterial(anatomy, coat, size), size, skinTriangles, furShare)
 }
 
 /** Give every triangle its own corners and one flat normal, in place. */
@@ -143,31 +151,32 @@ function assemble(
   surface: Surface,
   material: THREE.MeshStandardMaterial,
   size: number,
-  skinTriangles: number
+  skinTriangles: number,
+  furShare: Float32Array
 ): CreatureModel {
   const count = surface.count
-  const position = new Float32Array(count * 3)
+  faceOutward(surface)
+  // Designed standing on the ground; the game holds creatures by the middle of the body
+  const middle = middleOf(print)
+  const position = surface.position.used(count)
   let floor = Infinity
   for (let i = 0; i < position.length; i++) {
-    position[i] = surface.position[i] * size
+    position[i] = (position[i] - middle[i % 3]) * size
     if (i % 3 === 1 && position[i] < floor) floor = position[i]
   }
-  faceOutward(surface)
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.BufferAttribute(position, 3))
-  geometry.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(surface.normal), 3))
-  geometry.setAttribute('color', new THREE.BufferAttribute(Float32Array.from(surface.color), 3))
-  geometry.setAttribute('coat', new THREE.BufferAttribute(Float32Array.from(surface.coat), 4))
-  geometry.setAttribute('lip', new THREE.BufferAttribute(Float32Array.from(surface.lip), 2))
-  geometry.setAttribute(
-    'skinIndex',
-    new THREE.BufferAttribute(Uint8Array.from(surface.skinIndex), 4)
-  )
-  geometry.setAttribute(
-    'skinWeight',
-    new THREE.BufferAttribute(Float32Array.from(surface.skinWeight), 4)
-  )
-  const indices = [...surface.solid, ...surface.thin]
+  const attribute = (
+    name: string,
+    column: { width: number; used: (n: number) => Float32Array | Uint8Array }
+  ) => geometry.setAttribute(name, new THREE.BufferAttribute(column.used(count), column.width))
+  attribute('normal', surface.normal)
+  attribute('color', surface.color)
+  attribute('coat', surface.coat)
+  attribute('lip', surface.lip)
+  attribute('skinIndex', surface.skinIndex)
+  attribute('skinWeight', surface.skinWeight)
+  const indices = surface.solid.concat(surface.thin)
   geometry.setIndex(
     new THREE.BufferAttribute(
       count > 65535 ? Uint32Array.from(indices) : Uint16Array.from(indices),
@@ -187,14 +196,19 @@ function assemble(
 
   const bones = print.bones.map(() => new THREE.Bone())
   const rest = new Float32Array(bones.length * 3)
+  print.bones[0].at = middle
   const inverses: THREE.Matrix4[] = []
   print.bones.forEach((bone, i) => {
-    const parent = bone.parent >= 0 ? print.bones[bone.parent].at : [0, 0, 0]
+    const parent = bone.parent >= 0 ? print.bones[bone.parent].at : middle
     for (let a = 0; a < 3; a++) rest[i * 3 + a] = (bone.at[a] - parent[a]) * size
     bones[i].position.set(rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2])
     if (bone.parent >= 0) bones[bone.parent].add(bones[i])
     inverses.push(
-      new THREE.Matrix4().makeTranslation(-bone.at[0] * size, -bone.at[1] * size, -bone.at[2] * size)
+      new THREE.Matrix4().makeTranslation(
+        (middle[0] - bone.at[0]) * size,
+        (middle[1] - bone.at[1]) * size,
+        (middle[2] - bone.at[2]) * size
+      )
     )
   })
   const mesh = new THREE.SkinnedMesh(geometry, materials)
@@ -207,12 +221,83 @@ function assemble(
     mesh.boundingSphere = geometry.boundingSphere.clone()
     mesh.boundingSphere.radius *= 1.25
   }
-  return { mesh, bones, rig: print.rig, rest, size, floor, skinTriangles }
+  mesh.raycast = quickRaycast(mesh, print, bones, size)
+  const leg = print.rig.legs[0]
+  return {
+    mesh,
+    bones,
+    rig: print.rig,
+    rest,
+    size,
+    floor,
+    skinTriangles,
+    furShare,
+    legDrop: leg && !leg.tucked ? (leg.joints[0][1] - leg.joints[3][1]) * size : 0,
+  }
+}
+
+/** The middle of the body, without limbs, neck or tail. */
+function middleOf(print: Blueprint): V3 {
+  let low: V3 = [0, Infinity, Infinity]
+  let high: V3 = [0, -Infinity, -Infinity]
+  for (const f of print.flesh) {
+    if (f.carve || (f.tag !== 'trunk' && f.tag !== 'bell')) continue
+    low = [0, Math.min(low[1], f.min[1]), Math.min(low[2], f.min[2])]
+    high = [0, Math.max(high[1], f.max[1]), Math.max(high[2], f.max[2])]
+  }
+  // Serpents have no trunk: hold them where the body meets the ground
+  if (low[1] === Infinity) return [...print.bones[print.rig.chest].at]
+  return [0, (low[1] + high[1]) / 2, (low[2] + high[2]) / 2]
+}
+
+const _sphere = new THREE.Sphere()
+const _hit = new THREE.Vector3()
+
+/**
+ * Photos and aiming ask what a ray hits. Testing every skinned triangle takes milliseconds, so
+ * a creature answers with a few balls that ride on its bones: its trunk, neck and head.
+ */
+function quickRaycast(
+  mesh: THREE.SkinnedMesh,
+  print: Blueprint,
+  bones: THREE.Bone[],
+  size: number
+): THREE.SkinnedMesh['raycast'] {
+  const balls: Array<{ bone: THREE.Bone; at: THREE.Vector3; radius: number }> = []
+  for (const f of print.flesh) {
+    if (f.carve || !['trunk', 'bell', 'neck', 'head'].includes(f.tag)) continue
+    const at = print.bones[f.bone].at
+    const centre = [0, 1, 2].map((a) => (f.min[a] + f.max[a]) / 2 - at[a])
+    balls.push({
+      bone: bones[f.bone],
+      at: new THREE.Vector3(...(centre as V3)).multiplyScalar(size),
+      radius: f.girth * size,
+    })
+  }
+  for (const { bone, radius } of print.solids) {
+    balls.push({ bone: bones[bone], at: new THREE.Vector3(), radius: radius * size })
+  }
+  return (raycaster, intersects) => {
+    let best: THREE.Vector3 | null = null
+    let nearest = Infinity
+    for (const { bone, at, radius } of balls) {
+      _sphere.center.copy(at).applyMatrix4(bone.matrixWorld)
+      _sphere.radius = radius * bone.matrixWorld.getMaxScaleOnAxis()
+      if (!raycaster.ray.intersectSphere(_sphere, _hit)) continue
+      const distance = raycaster.ray.origin.distanceTo(_hit)
+      if (distance < nearest && distance >= raycaster.near && distance <= raycaster.far) {
+        nearest = distance
+        best = (best ?? new THREE.Vector3()).copy(_hit)
+      }
+    }
+    if (best) intersects.push({ distance: nearest, point: best, object: mesh })
+  }
 }
 
 /** Turn any triangle that faces against its own corners' normals the right way round. */
 function faceOutward(surface: Surface): void {
-  const { position: p, normal: n } = surface
+  const p = surface.position.data
+  const n = surface.normal.data
   for (const list of [surface.solid, surface.thin]) {
     for (let t = 0; t < list.length; t += 3) {
       const a = list[t] * 3

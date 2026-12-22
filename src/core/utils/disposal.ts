@@ -33,6 +33,8 @@ export function disposeThreeObject(root: THREE.Object3D, removeFromParent = true
       if (object.geometry) {
         object.geometry.dispose()
       }
+      // Skinned meshes also hold a texture of their bones
+      if (object instanceof THREE.SkinnedMesh) object.skeleton.dispose()
 
       if (object.material) {
         if (Array.isArray(object.material)) {

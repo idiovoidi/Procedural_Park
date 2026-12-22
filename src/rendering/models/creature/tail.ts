@@ -4,7 +4,18 @@ import type { Blueprint } from './blueprint'
 import { skinPaint } from './coat'
 import { mixColour } from './head'
 import { type Chain, crystal, sheet, tube } from './surface'
-import { addScaled, cross, curveAt, mix, normalize, rampAt, rotate, scale, sub, type V3 } from './vec'
+import {
+  addScaled,
+  cross,
+  curveAt,
+  mix,
+  normalize,
+  rampAt,
+  rotate,
+  scale,
+  sub,
+  type V3,
+} from './vec'
 
 export type TailPlan = {
   parent: number
@@ -143,8 +154,20 @@ function finishFan(
   for (let i = 0; i < count; i++) {
     const v = (i / (count - 1)) * 2 - 1
     const direction = rotate(back, normalize(up), v * 0.62)
-    const long = length * mix(0.62, 0.86, 1 - Math.abs(v)) * mix(0.8, 1.25, print.anatomy.genes.tail)
-    feather(print, out, root, direction, normalize(up), long, length * 0.075, bone, 0.6 + 0.4 * Math.abs(v), -Math.abs(v) * 0.012)
+    const long =
+      length * mix(0.62, 0.86, 1 - Math.abs(v)) * mix(0.8, 1.25, print.anatomy.genes.tail)
+    feather(
+      print,
+      out,
+      root,
+      direction,
+      normalize(up),
+      long,
+      length * 0.075,
+      bone,
+      0.6 + 0.4 * Math.abs(v),
+      -Math.abs(v) * 0.012
+    )
   }
 }
 
@@ -160,25 +183,34 @@ export function feather(
   bone: number,
   shade: number,
   lift: number,
-  droop = 0.12
+  droop = 0.12,
+  /** 0 the body's colour, 1 the wing's own. */
+  dressed = 1
 ): void {
   const side = normalize(cross(up, direction))
-  const { accent, body, points, pattern } = print.coat
+  const { accent, back, body, points, pattern } = print.coat
   const barred = print.anatomy.pattern !== 'solid' && print.anatomy.pattern !== 'gradient'
   sheet(out, {
-    rows: 6,
+    rows: 4,
     columns: 2,
-    at: (u, v) => {
+    at: (e, v) => {
+      // Closer steps toward the rounded end
+      const u = 1 - (1 - e) ** 1.5
       const across = v * 2 - 1
-      const breadth = wide * (0.35 + 0.65 * Math.sin(Math.min(1, u * 1.7) * 1.57)) * (u > 0.82 ? Math.sqrt(Math.max(0.02, 1 - ((u - 0.82) / 0.18) ** 2)) : 1)
+      const breadth =
+        wide *
+        (0.35 + 0.65 * Math.sin(Math.min(1, u * 1.7) * 1.57)) *
+        (u > 0.82 ? Math.sqrt(Math.max(0.02, 1 - ((u - 0.82) / 0.18) ** 2)) : 1)
       let p = addScaled(root, direction, u * long)
       p = addScaled(p, side, across * breadth)
       return addScaled(p, up, lift + 0.18 * wide * (1 - Math.abs(across)) - droop * long * u * u)
     },
     pull: () => [[bone, 1]],
-    paint: (u, v) => {
-      let color = mixColour(mixColour(body, accent, 0.65), points, u > 0.8 ? 0.75 : 0.12 + 0.25 * u)
-      if (barred && Math.sin(u * 22) > 0.35) color = mixColour(color, pattern, 0.6)
+    paint: (e, v) => {
+      const u = 1 - (1 - e) ** 1.5
+      const worn = mixColour(mixColour(body, accent, 0.65), points, u > 0.85 ? 0.6 : 0.1 + 0.2 * u)
+      let color = mixColour(mixColour(body, back, 0.4 * u), worn, dressed)
+      if (barred && e > 0.4 && e < 0.6) color = mixColour(color, pattern, 0.55 * dressed)
       return { color: scale(color, shade * (v === 0.5 ? 0.8 : 1)), grain: 0.25, gloss: 0.05 }
     },
   })

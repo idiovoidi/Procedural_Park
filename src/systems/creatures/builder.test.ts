@@ -1,10 +1,9 @@
 import * as THREE from 'three'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { stubCanvasDocument } from '../../test-utils/stub-canvas'
-import { spawnCreatureAt } from './builder'
+import { creatureModelsReady, spawnCreatureAt } from './builder'
 import { generateGenome } from './genome/genome'
 
-beforeAll(stubCanvasDocument)
+beforeAll(() => creatureModelsReady)
 
 const SEEDS = Array.from({ length: 60 }, (_, i) => i)
 
@@ -23,41 +22,59 @@ describe('creature builder', () => {
     }
   })
 
-  it('roots limbs, wings and tails on the torso', () => {
+  it('draws a whole creature as one skinned mesh', () => {
     const scene = new THREE.Scene()
     for (const seed of SEEDS) {
-      const genome = generateGenome(seed)
-      const creature = spawnCreatureAt(scene, new THREE.Vector3(), genome)
-      creature.group.updateMatrixWorld(true)
-
-      // children[0] is the torso shell, [1] the head when present; neck ridges rise toward the head
-      const torsoBox = new THREE.Box3()
-        .setFromObject(creature.group.children[0])
-        .expandByScalar(0.05)
-      const skip = genome.head.present ? 2 : 1
-      for (const part of creature.group.children.slice(skip)) {
-        if (genome.spines.type === 'neck') continue
-        expect(torsoBox.containsPoint(part.position), `seed ${seed} ${genome.bodyPlan}`).toBe(true)
-      }
+      const creature = spawnCreatureAt(scene, new THREE.Vector3(), generateGenome(seed))
+      const meshes: THREE.Object3D[] = []
+      creature.group.traverse((object) => {
+        if ((object as THREE.Mesh).isMesh) meshes.push(object)
+      })
+      expect(meshes, `seed ${seed}`).toHaveLength(1)
+      expect((meshes[0] as THREE.SkinnedMesh).isSkinnedMesh).toBe(true)
     }
   })
 
-  it('shares materials between parts of the same recipe', () => {
+  it('grows bodies over several frames when asked to, a few per frame', () => {
     const scene = new THREE.Scene()
-    let meshes = 0
-    let materials = 0
-    for (const seed of SEEDS) {
-      const creature = spawnCreatureAt(scene, new THREE.Vector3(), generateGenome(seed))
-      const unique = new Set<THREE.Material>()
-      creature.group.traverse((object) => {
-        if ((object as THREE.Mesh).isMesh) {
-          meshes++
-          unique.add((object as THREE.Mesh).material as THREE.Material)
-        }
-      })
-      materials += unique.size
+    const creatures = SEEDS.map((seed) =>
+      spawnCreatureAt(scene, new THREE.Vector3(), generateGenome(seed), { later: true })
+    )
+    const grown = () => creatures.filter((c) => c.group.children.length > 0).length
+    expect(grown()).toBe(0)
+    for (const c of creatures) c.update(0.016, 1)
+    const first = grown()
+    expect(first).toBeGreaterThan(0)
+    expect(first).toBeLessThan(creatures.length)
+    for (let frame = 2; frame < 80; frame++) for (const c of creatures) c.update(0.016, frame)
+    expect(grown()).toBe(creatures.length)
+  })
+
+  it('leaves the group scale to its owner and still stands young creatures on the ground', () => {
+    const genome = SEEDS.map(generateGenome).find((g) => g.locomotion === 'walk')
+    if (!genome) throw new Error('no walker')
+    const creature = spawnCreatureAt(new THREE.Scene(), new THREE.Vector3(), genome, {
+      groundHeightAt: () => 2,
+    })
+    creature.group.scale.setScalar(0.5)
+    for (let frame = 0; frame < 120; frame++) creature.update(0.016, frame * 0.016)
+    creature.group.updateMatrixWorld(true)
+    expect(creature.group.scale.x).toBe(0.5)
+    expect(new THREE.Box3().setFromObject(creature.group).min.y).toBeCloseTo(2, 1)
+  })
+
+  it('faces the way it walks', () => {
+    const genome = SEEDS.map(generateGenome).find(
+      // Shy creatures don't wander off on their own
+      (g) => g.locomotion === 'walk' && g.temperament === 'shy'
+    )
+    if (!genome) throw new Error('no walker')
+    const creature = spawnCreatureAt(new THREE.Scene(), new THREE.Vector3(), genome)
+    for (let frame = 0; frame < 240; frame++) {
+      creature.anchor.x += 0.02
+      creature.update(0.016, frame * 0.016)
     }
-    expect(meshes / materials).toBeGreaterThan(2)
+    expect(Math.sin(creature.group.rotation.y)).toBeGreaterThan(0.95)
   })
 
   it('stands walkers on the terrain and strides their limbs when moving', () => {

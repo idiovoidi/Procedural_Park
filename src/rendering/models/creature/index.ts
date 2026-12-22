@@ -1,47 +1,10 @@
-// Creature model building modules
-// Each body part is a separate module for easy composition and extension
+// Creature models: one skinned mesh per creature, grown from its genome.
+// How it fits together: docs/design/creatures.md, "How a body is built".
+//
+// This barrel is loaded with import() once the game is running (see creatures/builder.ts), so
+// importing a value from it anywhere else puts all of it into the first download. Import types
+// from here, `getSizeMultiplier` from './body-types' and the fur setting from './fur-setting'.
 
-export type { BodyScale } from './body-types'
-export {
-  getBodyTypeScale,
-  getHeadSizeMultiplier,
-  getLimbThicknessMultiplier,
-  getNeckHeight,
-  getSizeMultiplier,
-} from './body-types'
-export {
-  buildAntennae,
-  buildEars,
-  buildFurTufts,
-  buildHorns,
-  buildScales,
-} from './decorations'
-export type { MouthParts } from './head'
-export { buildEyes, buildHead, buildMouth, getHeadRadii } from './head'
-export { buildLimbs } from './limbs'
-// Core utilities
-export type { CreaturePalette } from './palette'
-export {
-  createCreatureMaterial,
-  getArchetypeMaterial,
-  makePalette,
-} from './palette'
-export { createLimbRigs, type LimbRig, updateLimbRigs } from './rig'
-export {
-  createShellFur,
-  furCutFor,
-  furRadius,
-  isShellFurEnabled,
-  type ShellFur,
-  type ShellFurOptions,
-  type Skull,
-  setShellFurEnabled,
-  shellsForDistance,
-  wantsShellFur,
-} from './shell-fur'
-// Body part builders
-export type { BodyBounds } from './sockets'
-export { buildSpines, buildTails } from './tails'
-export type { BodyShell } from './torso'
-export { buildTorso } from './torso'
-export { buildWings } from './wings'
+export { buildCreatureModel, type CreatureModel } from './model'
+export { type PoseInput, poseCreature } from './pose'
+export { createShellFur, type ShellFur, wantsShellFur } from './shell-fur'

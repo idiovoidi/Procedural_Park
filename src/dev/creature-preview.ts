@@ -10,6 +10,7 @@
 
 import {
   type CreatureInstance,
+  creatureModelsReady,
   generateGenome,
   generateSpeciesName,
   spawnCreatureAt,
@@ -156,5 +157,6 @@ function frame(): void {
 }
 
 resize()
+await creatureModelsReady
 buildPage()
 frame()

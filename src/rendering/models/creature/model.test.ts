@@ -1,0 +1,259 @@
+import { deriveAnatomy } from '@systems/creatures/genome/derive'
+import { generateGenome } from '@systems/creatures/genome/genome'
+import { createSeededRandom } from '@systems/creatures/genome/random'
+import type { BodyPlanId, Genome } from '@systems/creatures/genome/types'
+import * as THREE from 'three'
+import { describe, expect, it } from 'vitest'
+import { injectCoat } from './material'
+import { buildCreatureModel, type CreatureModel } from './model'
+import { type PoseInput, poseCreature } from './pose'
+
+function build(genome: Genome): CreatureModel {
+  return buildCreatureModel(genome, deriveAnatomy(genome), (family) =>
+    createSeededRandom(genome.partSeeds[family])
+  )
+}
+
+/** The first `count` wild genomes of every body plan. */
+function genomesByPlan(count: number): Map<BodyPlanId, Genome[]> {
+  const plans = new Map<BodyPlanId, Genome[]>()
+  for (let seed = 0; seed < 400; seed++) {
+    const genome = generateGenome(seed)
+    const list = plans.get(genome.bodyPlan) ?? []
+    if (list.length < count) list.push(genome)
+    plans.set(genome.bodyPlan, list)
+  }
+  return plans
+}
+
+const PLANS = genomesByPlan(6)
+const SAMPLE = [...PLANS.values()].flat()
+const STILL: PoseInput = {
+  time: 0,
+  stride: 0,
+  pace: 0,
+  mouth: 0,
+  blink: 0,
+  lookYaw: 0,
+  lookPitch: 0,
+  eyeYaw: 0,
+  eyePitch: 0,
+  flap: 0,
+  effort: 1,
+  sway: 1,
+}
+
+/** How many separate pieces the triangles fall into, joining corners at the same place. */
+function pieces(model: CreatureModel): number {
+  const index = model.mesh.geometry.index as THREE.BufferAttribute
+  const position = model.mesh.geometry.getAttribute('position')
+  const at = new Map<string, number>()
+  const parent: number[] = []
+  const find = (i: number): number => {
+    while (parent[i] !== i) {
+      parent[i] = parent[parent[i]]
+      i = parent[i]
+    }
+    return i
+  }
+  const node = (v: number): number => {
+    const key = [position.getX(v), position.getY(v), position.getZ(v)]
+      .map((n) => n.toFixed(5))
+      .join()
+    let id = at.get(key)
+    if (id === undefined) {
+      id = parent.length
+      parent.push(id)
+      at.set(key, id)
+    }
+    return id
+  }
+  for (let t = 0; t < model.skinTriangles; t++) {
+    const [a, b, c] = [0, 1, 2].map((k) => find(node(index.getX(t * 3 + k))))
+    parent[b] = a
+    parent[find(c)] = find(a)
+  }
+  return new Set(parent.map((_, i) => find(i))).size
+}
+
+describe('creature model', () => {
+  it('covers every body plan', () => {
+    expect(PLANS.size).toBe(8)
+  })
+
+  it('grows one unbroken skin over the whole body', () => {
+    for (const genome of SAMPLE) {
+      expect(pieces(build(genome)), `seed ${genome.seed} ${genome.bodyPlan}`).toBe(1)
+    }
+  })
+
+  it('builds sound, fully bound meshes within budget', () => {
+    let triangles = 0
+    for (const genome of SAMPLE) {
+      const label = `seed ${genome.seed} ${genome.bodyPlan}`
+      const { mesh, bones } = build(genome)
+      const { index, attributes } = mesh.geometry
+      if (!index) throw new Error('no index')
+      for (const name of ['position', 'normal', 'color', 'coat', 'lip', 'skinWeight']) {
+        expect(attributes[name].array.every(Number.isFinite), `${label} ${name}`).toBe(true)
+      }
+      const count = attributes.position.count
+      const { skinIndex, skinWeight, normal } = attributes
+      for (let v = 0; v < count; v += 7) {
+        const total =
+          skinWeight.getX(v) + skinWeight.getY(v) + skinWeight.getZ(v) + skinWeight.getW(v)
+        expect(total, label).toBeCloseTo(1, 4)
+        expect(Math.max(skinIndex.getX(v), skinIndex.getY(v), skinIndex.getZ(v))).toBeLessThan(
+          bones.length
+        )
+        expect(Math.hypot(normal.getX(v), normal.getY(v), normal.getZ(v)), label).toBeCloseTo(1, 3)
+      }
+      expect(Math.max(...index.array.slice(0, 9999)), label).toBeLessThan(count)
+      expect(index.count / 3, label).toBeLessThan(26000)
+      triangles += index.count / 3
+      // One draw call for the body, one more for thin parts such as wing skin
+      expect((mesh.material as THREE.Material[]).length).toBeLessThanOrEqual(2)
+    }
+    expect(triangles / SAMPLE.length).toBeLessThan(13000)
+  })
+
+  it('gives the same genome the same body every time', () => {
+    for (const plan of PLANS.values()) {
+      const [a, b] = [build(plan[0]), build(structuredClone(plan[0]))]
+      const read = (m: CreatureModel, name: string) => m.mesh.geometry.getAttribute(name).array
+      for (const name of ['position', 'color', 'skinIndex']) {
+        expect(read(a, name)).toEqual(read(b, name))
+      }
+    }
+  })
+
+  it('builds saved creatures of every torso shape and body type', () => {
+    const torsos = [
+      'sphere',
+      'ellipsoid',
+      'capsule',
+      'box',
+      'crystal',
+      'cloud',
+      'segmented',
+      'sculpted',
+    ] as const
+    const types = ['chubby', 'sleek', 'muscular', 'lanky', 'compact', 'bulky'] as const
+    for (const plan of PLANS.values()) {
+      for (const [i, torsoShape] of torsos.entries()) {
+        const genome = { ...plan[0], torsoShape, bodyType: types[i % types.length] }
+        const { mesh } = build(genome)
+        expect(mesh.geometry.getAttribute('position').count).toBeGreaterThan(500)
+      }
+    }
+  })
+
+  it('holds creatures by the middle of the body, inside the skin', () => {
+    const ray = new THREE.Raycaster(new THREE.Vector3(0, 0, 20), new THREE.Vector3(0, 0, -1))
+    for (const genome of SAMPLE) {
+      const { mesh, floor } = build(genome)
+      mesh.updateMatrixWorld(true)
+      expect(floor).toBeLessThan(0)
+      expect(ray.intersectObject(mesh), `seed ${genome.seed} ${genome.bodyPlan}`).toHaveLength(1)
+    }
+  })
+
+  it('grows as many eyes as the genome has', () => {
+    let checked = 0
+    for (const genome of SAMPLE) {
+      if (!genome.head.present || genome.bodyPlan === 'hexapod') continue
+      const { rig } = build(genome)
+      expect(rig.eyes, `seed ${genome.seed} ${genome.bodyPlan}`).toHaveLength(genome.head.eyeCount)
+      checked++
+    }
+    expect(checked).toBeGreaterThan(20)
+  })
+
+  it("wears the genome's own colours", () => {
+    const hsl = { h: 0, s: 0, l: 0 }
+    for (const genome of [...(PLANS.get('quadruped') ?? []), ...(PLANS.get('swimmer') ?? [])]) {
+      const { mesh, skinTriangles } = build(genome)
+      const { color } = mesh.geometry.attributes
+      const index = mesh.geometry.index as THREE.BufferAttribute
+      // The accent shows too, on limbs, so ask for a good share rather than all of it
+      let own = 0
+      for (let t = 0; t < skinTriangles; t++) {
+        const v = index.getX(t * 3)
+        new THREE.Color(color.getX(v), color.getY(v), color.getZ(v)).getHSL(hsl)
+        const away = Math.abs(hsl.h - genome.palette.baseHue)
+        if (Math.min(away, 1 - away) < 0.05) own++
+      }
+      expect(own / skinTriangles, `seed ${genome.seed}`).toBeGreaterThan(0.35)
+    }
+  })
+
+  it("fits three.js's standard shader", () => {
+    const shader = {
+      vertexShader: THREE.ShaderLib.standard.vertexShader,
+      fragmentShader: THREE.ShaderLib.standard.fragmentShader,
+    }
+    injectCoat(shader)
+    expect(shader.vertexShader).toContain('vCoat = coat')
+    for (const part of ['cPattern()', 'roughnessFactor = mix', 'cGrad', 'uRim.rgb']) {
+      expect(shader.fragmentShader).toContain(part)
+    }
+    expect(() => injectCoat({ vertexShader: 'void main() {}', fragmentShader: '' })).toThrow()
+  })
+})
+
+describe('creature pose', () => {
+  const lowest = (model: CreatureModel): number => {
+    model.mesh.updateMatrixWorld(true)
+    model.mesh.skeleton.update()
+    model.mesh.computeBoundingBox()
+    return model.mesh.boundingBox?.min.y ?? Number.NaN
+  }
+
+  it('moves every creature without a bone going astray', () => {
+    for (const genome of SAMPLE) {
+      const model = build(genome)
+      model.mesh.updateMatrixWorld(true)
+      const still = new THREE.Box3().setFromObject(model.mesh).getSize(new THREE.Vector3()).length()
+      for (let i = 0; i < 6; i++) {
+        poseCreature(model, {
+          ...STILL,
+          time: i * 0.7,
+          stride: i,
+          pace: 1,
+          mouth: 1,
+          blink: 1,
+          lookYaw: 0.9,
+          flap: i / 6,
+        })
+      }
+      model.mesh.updateMatrixWorld(true)
+      model.mesh.skeleton.update()
+      model.mesh.computeBoundingBox()
+      const size = model.mesh.boundingBox?.getSize(new THREE.Vector3()).length() ?? Number.NaN
+      expect(size, `seed ${genome.seed} ${genome.bodyPlan}`).toBeGreaterThan(still * 0.6)
+      expect(size, `seed ${genome.seed} ${genome.bodyPlan}`).toBeLessThan(still * 1.6)
+    }
+  })
+
+  it('keeps walking feet on the ground', () => {
+    const walkers = [...(PLANS.get('quadruped') ?? []), ...(PLANS.get('biped') ?? [])]
+    for (const genome of walkers) {
+      const model = build(genome)
+      for (let i = 0; i < 8; i++) {
+        poseCreature(model, { ...STILL, pace: 1, stride: (i / 8) * Math.PI * 2 })
+        const gap = (lowest(model) - model.floor) / model.size
+        expect(Math.abs(gap), `seed ${genome.seed} at ${i}/8`).toBeLessThan(0.075)
+      }
+    }
+  })
+
+  it('closes the lids when it blinks', () => {
+    const model = build((PLANS.get('quadruped') ?? [])[0])
+    poseCreature(model, STILL)
+    const open = model.rig.eyes.map((e) => model.bones[e.upper].quaternion.clone())
+    poseCreature(model, { ...STILL, blink: 1 })
+    model.rig.eyes.forEach((e, i) => {
+      expect(model.bones[e.upper].quaternion.angleTo(open[i])).toBeGreaterThan(0.4)
+    })
+  })
+})

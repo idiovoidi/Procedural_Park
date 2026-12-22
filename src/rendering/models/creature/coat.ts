@@ -114,12 +114,14 @@ export function skinPaint(coat: Coat, spot: SkinSpot, gloss: number): Paint {
   const above = smoothstep(0.25, 1, spot.up)
   let color = mix3(coat.body, coat.back, above * 0.85 * (1 - spot.far * 0.5))
   color = mix3(color, coat.belly, below * (1 - spot.far * 0.7))
-  color = mix3(color, coat.points, smoothstep(0.55, 1, spot.far) * 0.9)
+  // Limbs take on the accent colour down their length, then darken at the very ends
+  color = mix3(color, coat.accent, smoothstep(0.1, 0.5, spot.far) * 0.92 * (1 - spot.face))
+  color = mix3(color, coat.points, smoothstep(0.7, 1, spot.far) * 0.85)
   color = scale(color, 1 - 0.55 * spot.fold)
   return {
     color,
     pattern:
-      (1 - below * 0.9) * (1 - 0.7 * spot.face) * (1 - 0.85 * smoothstep(0.55, 0.95, spot.far)),
+      (1 - below * 0.9) * (1 - 0.7 * spot.face) * (1 - 0.85 * smoothstep(0.6, 0.95, spot.far)),
     gloss,
     grain: spot.grain,
     flow: spot.flow,

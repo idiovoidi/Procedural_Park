@@ -4,8 +4,7 @@
  */
 
 import type { Blueprint } from './blueprint'
-import { mixColour } from './head'
-import { growHead } from './head'
+import { growHead, mixColour } from './head'
 import { tube } from './surface'
 import { growTails } from './tail'
 import { addScaled, mix, scale, type V3 } from './vec'
@@ -29,8 +28,24 @@ export function growHexapod(print: Blueprint): void {
   const flow = (a: number) => [a, a] as const
 
   // Chest: a shield over the legs
-  print.add({ a: [0, y, 0.03], ra: [w * 0.95 * b.chest, h * 0.92], caps: [long * 0.6, long * 0.62], k: 0.05, bone: thorax, tag: 'trunk', flow: flow(0.7) })
-  print.add({ a: [0, y + h * 0.42, 0.06], ra: [w * 0.82 * b.chest, h * 0.6], caps: [long * 0.5, long * 0.5], k: 0.06, bone: thorax, tag: 'trunk', flow: flow(0.75) })
+  print.add({
+    a: [0, y, 0.03],
+    ra: [w * 0.95 * b.chest, h * 0.92],
+    caps: [long * 0.6, long * 0.62],
+    k: 0.05,
+    bone: thorax,
+    tag: 'trunk',
+    flow: flow(0.7),
+  })
+  print.add({
+    a: [0, y + h * 0.42, 0.06],
+    ra: [w * 0.82 * b.chest, h * 0.6],
+    caps: [long * 0.5, long * 0.5],
+    k: 0.06,
+    bone: thorax,
+    tag: 'trunk',
+    flow: flow(0.75),
+  })
   // Abdomen: rings that shrink to the tail, each overlapping the next
   const rings = 5
   for (let i = 0; i < rings; i++) {
@@ -75,7 +90,11 @@ export function growHexapod(print: Blueprint): void {
     const out = [0.62, 1, 0.72][row]
     const along = [0.62, -0.08, -0.78][row]
     const root: V3 = [w * 0.62, y - h * 0.35, long * [0.42, 0, -0.38][row]]
-    const knee: V3 = [root[0] + reach * 0.42 * out, y + reach * 0.42, root[2] + reach * 0.36 * along]
+    const knee: V3 = [
+      root[0] + reach * 0.42 * out,
+      y + reach * 0.42,
+      root[2] + reach * 0.36 * along,
+    ]
     const ankle: V3 = [root[0] + reach * 0.86 * out, 0.1, root[2] + reach * 0.86 * along]
     const foot: V3 = [root[0] + reach * 1.02 * out, 0.012, root[2] + reach * 1.05 * along]
     archLeg(print, thorax, [root, knee, ankle, foot], T, (row % 2) * 0.5, 0.6 - row * 0.1)
@@ -91,7 +110,11 @@ export function growHexapod(print: Blueprint): void {
     flow: -0.2,
     floor: 0.05,
   })
-  growWings(print, { parent: thorax, root: [w * 0.45, y + h * 0.95, -long * 0.05], row: long * 0.5 })
+  growWings(print, {
+    parent: thorax,
+    root: [w * 0.45, y + h * 0.95, -long * 0.05],
+    row: long * 0.5,
+  })
 }
 
 function archLeg(
@@ -127,7 +150,14 @@ function archLeg(
     const flip = (p: V3, m: number): V3 => [p[0] * m, p[1], p[2]]
     for (const s of [0, 1] as const) {
       const m = s === 0 ? 1 : -1
-      const segment = (a: V3, b: V3, bow: number, r: (t: number) => number, bones: Array<{ bone: number; from: number }>, dark: number) => {
+      const segment = (
+        a: V3,
+        b: V3,
+        bow: number,
+        r: (t: number) => number,
+        bones: Array<{ bone: number; from: number }>,
+        dark: number
+      ) => {
         const mid: V3 = [mix(a[0], b[0], 0.5), mix(a[1], b[1], 0.5) + bow, mix(a[2], b[2], 0.5)]
         tube(out, {
           points: [flip(a, m), flip(mid, m), flip(b, m)],
@@ -145,13 +175,41 @@ function archLeg(
         })
       }
       // Thigh swells in the middle; shin starts as a knob at the knee and thins to the foot
-      segment(root, knee, 0.03, (t) => 0.021 + 0.021 * Math.sin(Math.PI * t ** 0.8), [{ bone: parent, from: 0 }, { bone: upper[s], from: 0.05 }], 0)
-      segment(knee, ankle, 0.045, (t) => 0.017 * (1 - t) ** 0.7 + 0.01 + 0.012 * Math.exp(-((t / 0.08) ** 2)), [{ bone: lower[s], from: 0 }], 0.25)
-      segment(ankle, foot, -0.012, (t) => 0.011 * (1 - t * 0.5) + 0.004 * Math.exp(-((t / 0.15) ** 2)), [{ bone: toes[s], from: 0 }], 0.6)
+      segment(
+        root,
+        knee,
+        0.03,
+        (t) => 0.021 + 0.021 * Math.sin(Math.PI * t ** 0.8),
+        [
+          { bone: parent, from: 0 },
+          { bone: upper[s], from: 0.05 },
+        ],
+        0
+      )
+      segment(
+        knee,
+        ankle,
+        0.045,
+        (t) => 0.017 * (1 - t) ** 0.7 + 0.01 + 0.012 * Math.exp(-((t / 0.08) ** 2)),
+        [{ bone: lower[s], from: 0 }],
+        0.25
+      )
+      segment(
+        ankle,
+        foot,
+        -0.012,
+        (t) => 0.011 * (1 - t * 0.5) + 0.004 * Math.exp(-((t / 0.15) ** 2)),
+        [{ bone: toes[s], from: 0 }],
+        0.6
+      )
       for (const k of [1, -1]) {
         const p = flip(foot, m)
         tube(out, {
-          points: [p, [p[0] + m * 0.022, p[1] + 0.006, p[2] + k * 0.014], [p[0] + m * 0.04, 0.002, p[2] + k * 0.026]],
+          points: [
+            p,
+            [p[0] + m * 0.022, p[1] + 0.006, p[2] + k * 0.014],
+            [p[0] + m * 0.04, 0.002, p[2] + k * 0.026],
+          ],
           radius: (t) => [0.0075 * (1 - t) + 0.0004, 0.0075 * (1 - t) + 0.0004],
           rings: 4,
           sides: 5,
@@ -161,9 +219,17 @@ function archLeg(
       }
       // Spurs along the shin
       for (const t of [0.35, 0.55, 0.75]) {
-        const p: V3 = [mix(knee[0], ankle[0], t), mix(knee[1], ankle[1], t) + 0.045 * 4 * t * (1 - t), mix(knee[2], ankle[2], t)]
+        const p: V3 = [
+          mix(knee[0], ankle[0], t),
+          mix(knee[1], ankle[1], t) + 0.045 * 4 * t * (1 - t),
+          mix(knee[2], ankle[2], t),
+        ]
         tube(out, {
-          points: [flip(p, m), flip([p[0] - 0.02, p[1] - 0.02, p[2] + 0.004], m), flip([p[0] - 0.03, p[1] - 0.045, p[2] + 0.004], m)],
+          points: [
+            flip(p, m),
+            flip([p[0] - 0.02, p[1] - 0.02, p[2] + 0.004], m),
+            flip([p[0] - 0.03, p[1] - 0.045, p[2] + 0.004], m),
+          ],
           radius: (v) => [0.009 * T * (1 - v) + 0.0004, 0.009 * T * (1 - v) + 0.0004],
           rings: 3,
           sides: 5,

@@ -1,35 +1,7 @@
-import { QUARTER_PI, TAU } from '@core/constants'
-import { log, memoizedCos, memoizedSin } from '@core/utils'
-import {
-  buildAntennae,
-  buildEars,
-  buildEyes,
-  buildFurTufts,
-  buildHead,
-  buildHorns,
-  buildLimbs,
-  buildMouth,
-  buildScales,
-  buildSpines,
-  buildTails,
-  buildTorso,
-  buildWings,
-  createLimbRigs,
-  createShellFur,
-  getHeadRadii,
-  makePalette,
-  updateLimbRigs,
-  wantsShellFur,
-} from '@rendering/models/creature'
-import { getSizeMultiplier } from '@rendering/models/creature/body-types'
+import { TAU } from '@core/constants'
+import { log } from '@core/utils'
+import type { CreatureModel, PoseInput, ShellFur } from '@rendering/models/creature'
 import * as THREE from 'three'
-
-// Pre-allocated scratch objects to prevent allocations in eye tracking loop
-const _scratchEyeWorldPos = new THREE.Vector3()
-const _scratchDirToCam = new THREE.Vector3()
-const _scratchEyeQuat = new THREE.Quaternion()
-const _scratchLocalDir = new THREE.Vector3()
-
 import {
   applyBehaviorEffects,
   type BehaviorContext,
@@ -44,26 +16,64 @@ import { createSeededRandom } from './genome/random'
 import type { Genome, PartFamily } from './genome/types'
 import type { BehaviorState, CreatureInstance } from './types'
 
+// The body generator is a sizeable piece of code that the first screen doesn't need, so it
+// downloads on its own while the game starts. Creatures exist straight away and grow their
+// bodies once it is here.
+type Models = typeof import('@rendering/models/creature')
+let models: Models | null = null
+
+/** Resolves once creatures can grow bodies. */
+export const creatureModelsReady: Promise<void> = import('@rendering/models/creature').then(
+  (loaded) => {
+    models = loaded
+  },
+  (error) => log.error('Creature bodies failed to download; creatures stay invisible', error)
+)
+
 const UP = new THREE.Vector3(0, 1, 0)
+
+const _toCamera = new THREE.Vector3()
+const _headAt = new THREE.Vector3()
 
 export type SpawnOptions = {
   /** Terrain height lookup. Walking and slithering creatures stand on it; others ignore it. */
   groundHeightAt?: (x: number, z: number) => number
+  /**
+   * Grow the body on a later frame instead of now (also what happens while the body generator is
+   * still downloading). For spawning many creatures at once: each
+   * frame grows only as many as fit in `BUILD_BUDGET_MS`, so the game never stalls.
+   */
+  later?: boolean
 }
+
+/** Time a frame may spend growing the bodies of creatures spawned with `later`. */
+const BUILD_BUDGET_MS = 8
 
 // Speed at which a creature's gait reaches full stride, in world units per second
 const FULL_STRIDE_SPEED = 1.5
+/** Share of a stride each foot spends on the ground, and its reach as a share of leg length. */
+const STANCE = 0.58
+const STEP_REACH = 0.6
+/** Beyond this many metres a creature moves its joints every other frame, then every eighth. */
+const FULL_DETAIL_M = 35
+const LOW_DETAIL_M = 80
+/** A creature looks at you from this close. */
+const NOTICE_M = 15
 
-/** A part's resting rotation, so idle animation sways around it instead of replacing it. */
-type Rest = { object: THREE.Object3D; x: number; y: number; z: number }
+// What the current frame has already spent on growing bodies
+let budgetFrame = Number.NaN
+let budgetSpent = 0
 
-function captureRest(objects: THREE.Object3D[]): Rest[] {
-  return objects.map((object) => ({
-    object,
-    x: object.rotation.x,
-    y: object.rotation.y,
-    z: object.rotation.z,
-  }))
+/** Run `build` if this frame (told apart by its time) has budget left. */
+function buildWithinBudget(frame: number, build: () => void): void {
+  if (frame !== budgetFrame) {
+    budgetFrame = frame
+    budgetSpent = 0
+  }
+  if (budgetSpent >= BUILD_BUDGET_MS) return
+  const start = performance.now()
+  build()
+  budgetSpent += performance.now() - start
 }
 
 export function spawnCreatureNearPath(
@@ -102,85 +112,52 @@ function buildCreature(
   options: SpawnOptions
 ): CreatureInstance {
   const anatomy = deriveAnatomy(genome)
-  const palette = makePalette(genome.palette)
   // Each part family reads its own seeded stream, so changing one never shifts another
   const streamFor = (family: PartFamily) => createSeededRandom(genome.partSeeds[family])
 
   const group = new THREE.Group()
-  const {
-    object: torso,
-    bounds,
-    segments: bodySegments,
-  } = buildTorso(streamFor('body'), anatomy, palette)
-  group.add(torso)
-
-  const headStream = streamFor('head')
-  const head = buildHead(headStream, anatomy, palette, bounds)
-  if (head) group.add(head)
-
-  // Trial: shell fur on furry soft bodies, built on first use when the setting is on. It is
-  // sized from the body and grows nowhere inside the skull.
-  const shellFur = wantsShellFur(anatomy)
-    ? createShellFur(torso, {
-        bounds,
-        skull: head ? { center: head.position.clone(), radii: getHeadRadii(anatomy) } : null,
-      })
-    : null
-
-  const eyes = buildEyes(headStream, anatomy, palette, head)
-  const { mouth: _mouth, lowerJaw } = buildMouth(headStream, anatomy, head, palette)
-  const limbs = buildLimbs(streamFor('limbs'), anatomy, palette, group, bounds)
-  const wings = buildWings(streamFor('wings'), anatomy, palette, group, bounds)
-  const tails = buildTails(streamFor('tails'), anatomy, palette, group, bounds)
-
-  // Decorative features share one stream, drawn in a fixed order
-  const decorStream = streamFor('decor')
-  const antennae = buildAntennae(decorStream, anatomy, palette, head)
-  const ears = buildEars(decorStream, anatomy, palette, head)
-  const horns = buildHorns(decorStream, anatomy, palette, head)
-  const spines = buildSpines(decorStream, anatomy, palette, group, bounds, tails)
-  const furTufts = buildFurTufts(decorStream, anatomy, palette, group, bounds)
-  const scales = buildScales(decorStream, anatomy, palette, group, bounds)
-
-  const limbRigs = createLimbRigs(limbs, anatomy.locomotion)
-  const tailRest = captureRest(tails)
-  const antennaRest = captureRest(antennae)
-  const earRest = captureRest(ears)
-  const hornRest = captureRest(horns)
-  const spineRest = captureRest(spines)
-  const furRest = captureRest(furTufts)
-
-  log.debug(
-    `Creature ${genome.seed} (${genome.bodyPlan}, ${genome.archetype}): ${limbs.length} limbs, ${wings.length} wings, ${tails.length} tails, ${ears.length} ears, ${horns.length} horns, ${spines.length} spines, pattern: ${anatomy.pattern}`
-  )
-
   // Walkers and slitherers stand on the terrain with their lowest point touching it
   const groundHeightAt =
     anatomy.locomotion === 'walk' || anatomy.locomotion === 'slither'
       ? options.groundHeightAt
       : undefined
-  const footOffset = -new THREE.Box3().setFromObject(group).min.y
-  if (groundHeightAt) position.y = groundHeightAt(position.x, position.z) + footOffset
-
+  if (groundHeightAt) position.y = groundHeightAt(position.x, position.z)
   group.position.copy(position)
   scene.add(group)
+  const anchor = group.position.clone()
 
-  const sizeMultiplier = getSizeMultiplier(anatomy.size)
+  let model: CreatureModel | null = null
+  let shellFur: ShellFur | null = null
+  const grow = () => {
+    if (!models) return
+    model = models.buildCreatureModel(genome, anatomy, streamFor)
+    model.mesh.castShadow = true
+    model.mesh.receiveShadow = true
+    // Trial: shell fur on furry creatures, built on first use when the setting is on
+    if (models.wantsShellFur(anatomy)) shellFur = models.createShellFur(model)
+    group.add(model.mesh)
+    if (groundHeightAt) {
+      const feet = -model.floor * group.scale.y
+      anchor.y += feet
+      group.position.y += feet
+    }
+  }
+
   const motion = streamFor('motion')
   const behaviorRand = streamFor('behavior')
 
   // Animation parameters
   const floatAmplitude = (0.35 + motion() * 0.4) * (groundHeightAt ? 0 : 1)
   const floatSpeed = 0.4 + motion() * 0.5
-  const flapSpeed = 2.0 + motion() * 2.0
+  // Wingbeats a second: small wings beat faster
+  const flapSpeed =
+    (0.8 + motion() * 0.5) /
+    { tiny: 0.55, small: 0.75, medium: 1, large: 1.35, huge: 1.7 }[anatomy.size]
   const tailSpeed = 1.0 + motion() * 1.5
   const blinkInterval = 2.5 + motion() * 3.5
   let blinkTimer = blinkInterval * motion()
-  // Fliers beat their wings wide; everything else only ruffles them
-  const flapAmplitude = anatomy.locomotion === 'fly' ? 0.55 : 0.15
 
   // Enhanced behavior system
-  const anchor = group.position.clone()
   const timeOffset = motion() * 1000
   let behaviorState: BehaviorState = 'idle'
   let behaviorTimer = 0
@@ -190,19 +167,15 @@ function buildCreature(
 
   // Gait state: how fast the creature is actually moving drives stride length and rate
   let moveFactor = 0
+  let speed = 0
   let gaitPhase = motion() * TAU
   let lastX = anchor.x
   let lastZ = anchor.z
+  let frame = Math.floor(motion() * 8)
 
   // Territory setup for territorial creatures
   const territoryCenter = anatomy.temperament === 'territorial' ? anchor.clone() : undefined
   const territoryRadius = anatomy.temperament === 'territorial' ? 8 + motion() * 12 : undefined
-
-  const setMouthOpen = (open: number) => {
-    if (!lowerJaw) return
-    const clamped = Math.max(0, Math.min(1, open))
-    lowerJaw.rotation.x = -0.1 - clamped * 0.7
-  }
 
   const getDistanceTo = (other: CreatureInstance): number => {
     return group.position.distanceTo(other.group.position)
@@ -254,174 +227,132 @@ function buildCreature(
     poseTimer = internalBehaviorState.poseTimer
   }
 
+  // Smoothed parts of the pose, eased toward what the creature is doing
+  const pose: PoseInput = {
+    time: 0,
+    stride: 0,
+    pace: 0,
+    mouth: 0,
+    blink: 0,
+    lookYaw: 0,
+    lookPitch: 0,
+    eyeYaw: 0,
+    eyePitch: 0,
+    flap: 0,
+    effort: 1,
+    sway: tailSpeed,
+  }
+
+  /** Head and eyes follow the camera when it is close and in front; otherwise they wander. */
+  const updateLook = (dt: number, time: number, camera: THREE.Camera | undefined) => {
+    let yaw = Math.sin(time * 0.31) * Math.sin(time * 0.13 + 1) * 0.55 * (1 - moveFactor * 0.6)
+    let pitch = Math.sin(time * 0.23 + 2) * 0.12
+    let watching = false
+    const head = model && model.rig.head >= 0 ? model.bones[model.rig.head] : null
+    if (camera && head && group.position.distanceTo(camera.position) < NOTICE_M) {
+      _toCamera.subVectors(camera.position, _headAt.setFromMatrixPosition(head.matrixWorld))
+      const flat = Math.hypot(_toCamera.x, _toCamera.z)
+      const turn = wrapAngle(Math.atan2(_toCamera.x, _toCamera.z) - facingYaw)
+      if (Math.abs(turn) < 1.9) {
+        yaw = Math.max(-0.95, Math.min(0.95, turn))
+        pitch = Math.max(-0.5, Math.min(0.5, Math.atan2(_toCamera.y, flat)))
+        watching = true
+        pose.eyeYaw = Math.max(-0.35, Math.min(0.35, turn - pose.lookYaw))
+        pose.eyePitch = Math.max(-0.25, Math.min(0.25, pitch - pose.lookPitch))
+      }
+    }
+    const ease = Math.min(1, dt * 3)
+    pose.lookYaw += (yaw - pose.lookYaw) * ease
+    pose.lookPitch += (pitch - pose.lookPitch) * ease
+    if (!watching) {
+      pose.eyeYaw += (yaw * 0.3 - pose.eyeYaw) * ease
+      pose.eyePitch += (0 - pose.eyePitch) * ease
+    }
+  }
+
   const update = (
     dt: number,
     tSec: number,
     camera?: THREE.Camera,
     allCreatures?: CreatureInstance[]
   ) => {
+    if (!model && group.visible) buildWithinBudget(tSec, grow)
     updateBehaviorState(dt, camera, allCreatures)
 
-    // Measure real movement so legs only stride when the creature travels
-    if (dt > 0) {
-      const speed = Math.hypot(anchor.x - lastX, anchor.z - lastZ) / dt
-      moveFactor += (Math.min(1, speed / FULL_STRIDE_SPEED) - moveFactor) * Math.min(1, dt * 6)
-    }
+    // Measure real movement so legs only stride when the creature travels, and face it
+    const dx = anchor.x - lastX
+    const dz = anchor.z - lastZ
     lastX = anchor.x
     lastZ = anchor.z
-    gaitPhase += dt * (2.5 + 5 * moveFactor)
+    if (dt > 0) {
+      const now = Math.hypot(dx, dz) / dt
+      const ease = Math.min(1, dt * 6)
+      speed += (now - speed) * ease
+      moveFactor += (Math.min(1, now / FULL_STRIDE_SPEED) - moveFactor) * ease
+      if (now > 0.12) {
+        targetYaw = Math.atan2(dx, dz)
+        internalBehaviorState.targetYaw = targetYaw
+      }
+    }
+    // Feet slide back under the body exactly as fast as the body moves over them
+    const drop = model?.legDrop ?? 0
+    const rate =
+      drop > 0
+        ? Math.min(13, (TAU * STANCE * speed) / (STEP_REACH * drop * Math.max(0.12, moveFactor)))
+        : 2.5 + 5 * moveFactor
+    gaitPhase += dt * rate
+    pose.flap += dt * flapSpeed * getWingFlapSpeedMultiplier(behaviorState)
 
     // Ground-bound creatures follow the terrain; the rest float
+    const time = tSec + timeOffset
     if (groundHeightAt) {
-      const target = groundHeightAt(anchor.x, anchor.z) + footOffset
+      const target = groundHeightAt(anchor.x, anchor.z) - (model?.floor ?? 0) * group.scale.y
       anchor.y += (target - anchor.y) * Math.min(1, dt * 8)
     }
-    const upDown = memoizedSin((tSec + timeOffset) * floatSpeed) * floatAmplitude
-    // Walkers bounce slightly with each step
-    const stepBob = groundHeightAt
-      ? Math.abs(Math.sin(gaitPhase)) * 0.06 * sizeMultiplier * moveFactor
-      : 0
-    group.position.set(anchor.x, anchor.y + upDown + stepBob, anchor.z)
-
-    // Gentle body breathing
-    const s = 1.0 + memoizedSin((tSec + timeOffset) * 1.6) * 0.03
-    group.scale.setScalar(s)
-
-    // Apply behavior-based animations
-    setMouthOpen(getMouthOpenAmount(behaviorState))
+    const upDown = Math.sin(time * floatSpeed) * floatAmplitude
+    if (!groundHeightAt && options.groundHeightAt && model) {
+      // Fliers and drifters keep their feet and tendrils clear of the ground
+      const low = options.groundHeightAt(anchor.x, anchor.z) - model.floor * group.scale.y
+      const clear = low + floatAmplitude + 0.15
+      if (anchor.y < clear) anchor.y += (clear - anchor.y) * Math.min(1, dt * 4)
+    }
+    group.position.set(anchor.x, anchor.y + upDown, anchor.z)
     if (!groundHeightAt) applyBehaviorEffects(behaviorState, group, tSec)
 
     // Turn body towards target yaw smoothly
-    const yawDelta = ((targetYaw - facingYaw + TAU * 1.5) % TAU) - TAU / 2
-    facingYaw += Math.max(-1.5 * dt, Math.min(1.5 * dt, yawDelta))
+    const yawDelta = wrapAngle(targetYaw - facingYaw)
+    facingYaw += Math.max(-2.2 * dt, Math.min(2.2 * dt, yawDelta))
+    internalBehaviorState.facingYaw = facingYaw
     group.rotation.y = facingYaw
 
-    // Wings flapping (left wings are even indices; negative z lifts the tip)
-    for (let i = 0; i < wings.length; i++) {
-      const wing = wings[i]
-      const dir = i % 2 === 0 ? 1 : -1
-      const speedMultiplier = getWingFlapSpeedMultiplier(behaviorState)
-      const speed = flapSpeed * speedMultiplier
-      wing.rotation.z =
-        -dir * (QUARTER_PI * 0.6 + memoizedSin((tSec + timeOffset) * speed) * flapAmplitude)
-    }
-
-    // Tails sway around their mounting angle
-    for (const { object, x, y } of tailRest) {
-      object.rotation.y = y + memoizedSin((tSec + timeOffset) * tailSpeed) * 0.6
-      object.rotation.x = x + memoizedCos((tSec + timeOffset) * tailSpeed * 0.7) * 0.2
-    }
-
-    // Serpent bodies ripple head to tail, widening toward the tip and with speed
-    const rippleAmplitude = (0.05 + 0.12 * moveFactor) * sizeMultiplier
-    for (let i = 0; i < bodySegments.length; i++) {
-      const reach = i / Math.max(1, bodySegments.length - 1)
-      bodySegments[i].position.x = memoizedSin(gaitPhase * 0.8 - i * 0.7) * rippleAmplitude * reach
-    }
-
-    // Antennae wiggle
-    for (const { object, z } of antennaRest) {
-      object.rotation.z = z + memoizedSin((tSec + timeOffset) * 2.2) * 0.2
-    }
-
-    // Ears twitch
-    for (let i = 0; i < earRest.length; i++) {
-      const { object, z } = earRest[i]
-      object.rotation.z = z + memoizedSin((tSec + timeOffset) * 3.0 + i) * 0.15
-    }
-
-    // Horns subtle movement (breathing)
-    for (const { object, y } of hornRest) {
-      object.rotation.y = y + memoizedSin((tSec + timeOffset) * 0.5) * 0.05
-    }
-
-    // Spines subtle sway
-    for (let i = 0; i < spineRest.length; i++) {
-      const { object, x } = spineRest[i]
-      object.rotation.x = x + memoizedSin((tSec + timeOffset) * 1.5 + i * 0.5) * 0.08
-    }
-
-    // Fur tufts gentle wave
-    for (const { object, y } of furRest) {
-      object.rotation.y = y + memoizedSin((tSec + timeOffset) * 1.8) * 0.1
-    }
-
-    // Scales shimmer (subtle scale change)
-    for (let i = 0; i < scales.length; i++) {
-      const scale = scales[i]
-      const shimmer = 1.0 + memoizedSin((tSec + timeOffset) * 2.0 + i * 0.3) * 0.05
-      scale.scale.setScalar(shimmer)
-    }
-
-    // Limbs stride with the gait and sway gently at idle
-    updateLimbRigs(limbRigs, tSec + timeOffset, gaitPhase, moveFactor)
-
-    // Eyes blink (scale pupils)
+    // Blink now and then: shut and open again in a fifth of a second
     blinkTimer -= dt
-    if (blinkTimer <= 0) {
-      blinkTimer = blinkInterval + behaviorRand() * 1.5
-      for (const e of eyes) {
-        // Access pupil from userData (more reliable than child index)
-        const pupil = e.userData.pupil as THREE.Mesh
-        if (pupil) {
-          const targetScale = 0.1 + behaviorRand() * 0.5
-          pupil.scale.set(1, targetScale, 1)
-        }
-      }
+    if (blinkTimer < -0.2) blinkTimer = blinkInterval + behaviorRand() * 1.5
+    pose.blink = blinkTimer < 0 ? Math.sin((-blinkTimer / 0.2) * Math.PI) : 0
+
+    if (!model || !models || !group.visible) return
+    const distance = camera ? group.position.distanceTo(camera.position) : 0
+    shellFur?.update(camera ? distance : Number.POSITIVE_INFINITY)
+    // Far away, joints move less often; nobody can tell
+    frame++
+    if (distance > LOW_DETAIL_M ? frame % 8 !== 0 : distance > FULL_DETAIL_M && frame % 2 !== 0) {
+      return
     }
 
-    const distanceToCamera = camera
-      ? group.position.distanceTo(camera.position)
-      : Number.POSITIVE_INFINITY
-    shellFur?.update(distanceToCamera)
-
-    // Eye tracking - pupils follow camera when nearby
-    if (camera) {
-      const trackingDistance = 15 // Start tracking within 15 units
-
-      if (distanceToCamera < trackingDistance) {
-        for (const eye of eyes) {
-          const pupil = eye.userData.pupil as THREE.Mesh
-          const iris = eye.userData.iris as THREE.Mesh
-          const maxOffset = eye.userData.maxOffset as number
-
-          if (pupil && iris && maxOffset) {
-            // Get world position of eye
-            eye.getWorldPosition(_scratchEyeWorldPos)
-
-            // Calculate direction to camera
-            _scratchDirToCam.subVectors(camera.position, _scratchEyeWorldPos).normalize()
-
-            // Convert to local space of the eye
-            eye.getWorldQuaternion(_scratchEyeQuat)
-            _scratchLocalDir.copy(_scratchDirToCam).applyQuaternion(_scratchEyeQuat.invert())
-
-            // Calculate offset for pupil (constrained to maxOffset)
-            const offsetX = Math.max(
-              -maxOffset,
-              Math.min(maxOffset, _scratchLocalDir.x * maxOffset * 2)
-            )
-            const offsetY = Math.max(
-              -maxOffset,
-              Math.min(maxOffset, _scratchLocalDir.y * maxOffset * 2)
-            )
-
-            // Smoothly move pupil and iris
-            const smoothing = 0.1
-            pupil.position.x += (offsetX - pupil.position.x) * smoothing
-            pupil.position.y += (offsetY - pupil.position.y) * smoothing
-
-            iris.position.x += (offsetX * 0.7 - iris.position.x) * smoothing
-            iris.position.y += (offsetY * 0.7 - iris.position.y) * smoothing
-          }
-        }
-      }
-    }
+    updateLook(dt, time, camera)
+    pose.time = time
+    pose.stride = gaitPhase
+    pose.pace = moveFactor
+    pose.mouth += (getMouthOpenAmount(behaviorState) - pose.mouth) * Math.min(1, dt * 8)
+    models.poseCreature(model, pose)
   }
 
   const reactToPhoto = () => {
     poseTimer = 2.5 + behaviorRand() * 2.0
+    internalBehaviorState.poseTimer = poseTimer
   }
+
+  if (!options.later) grow()
 
   const creatureInstance: CreatureInstance = {
     group,
@@ -441,4 +372,9 @@ function buildCreature(
   }
 
   return creatureInstance
+}
+
+/** The same angle, between -pi and pi. */
+function wrapAngle(angle: number): number {
+  return ((((angle + Math.PI) % TAU) + TAU) % TAU) - Math.PI
 }

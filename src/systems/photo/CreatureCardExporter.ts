@@ -1,6 +1,7 @@
 import { log } from '@core/utils'
 import type { CreatureInstance, Genome } from '@systems/creatures'
 import * as THREE from 'three'
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { generateCreatureName } from './scoring'
 
 export interface CreatureCardMetadata {
@@ -76,7 +77,8 @@ export class CreatureCardExporter {
     log.debug(`Exporting creature card for: ${creatureName}`)
 
     // Clone creature group for isolated rendering
-    const creatureClone = creature.group.clone(true)
+    const creatureClone = cloneSkinned(creature.group)
+    creatureClone.updateMatrixWorld(true)
 
     // Center and scale creature for card
     const box = new THREE.Box3().setFromObject(creatureClone)

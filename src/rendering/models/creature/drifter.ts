@@ -25,7 +25,15 @@ export function growFloater(print: Blueprint): void {
   print.step = 0.055
 
   const puffy = torsoShape === 'cloud'
-  print.add({ a: [0, 0.02, 0], ra: [w, h], caps: [long, long], k: 0.05, bone: bell, tag: 'bell', flow: flow(0.5) })
+  print.add({
+    a: [0, 0.02, 0],
+    ra: [w, h],
+    caps: [long, long],
+    k: 0.05,
+    bone: bell,
+    tag: 'bell',
+    flow: flow(0.5),
+  })
   if (puffy) {
     // Swollen lobes melted into the dome, no two alike
     const lobes = 5
@@ -33,7 +41,11 @@ export function growFloater(print: Blueprint): void {
       const a = (i / (lobes - 1)) * Math.PI + 0.2
       const r = mix(0.42, 0.62, rand())
       print.add({
-        a: [Math.max(0, Math.sin(a)) * w * 0.62, h * mix(0.05, 0.42, rand()), Math.cos(a) * long * 0.68],
+        a: [
+          Math.max(0, Math.sin(a)) * w * 0.62,
+          h * mix(0.05, 0.42, rand()),
+          Math.cos(a) * long * 0.68,
+        ],
         ra: [w * r, h * r * 1.05],
         caps: [long * r, long * r],
         k: 0.09,
@@ -42,11 +54,35 @@ export function growFloater(print: Blueprint): void {
         flow: flow(mix(0.3, 0.8, i / lobes)),
       })
     }
-    print.add({ a: [0, h * 0.62, -0.05], ra: [w * 0.55, h * 0.5], caps: [long * 0.55, long * 0.55], k: 0.1, bone: bell, tag: 'bell', flow: flow(0.4) })
+    print.add({
+      a: [0, h * 0.62, -0.05],
+      ra: [w * 0.55, h * 0.5],
+      caps: [long * 0.55, long * 0.55],
+      k: 0.1,
+      bone: bell,
+      tag: 'bell',
+      flow: flow(0.4),
+    })
   }
   // A lip around the rim, and the hollow underneath
-  print.add({ a: [0, -h * 0.4, 0], ra: [w * 1.05, h * 0.2], caps: [long * 1.05, long * 1.05], k: 0.1, bone: bell, tag: 'bell', flow: flow(0.1) })
-  print.add({ a: [0, -h * 0.98, 0], ra: [w * 0.82, h * 0.62], caps: [long * 0.82, long * 0.82], k: 0.05, carve: true, bone: bell, tag: 'bell' })
+  print.add({
+    a: [0, -h * 0.4, 0],
+    ra: [w * 1.05, h * 0.2],
+    caps: [long * 1.05, long * 1.05],
+    k: 0.1,
+    bone: bell,
+    tag: 'bell',
+    flow: flow(0.1),
+  })
+  print.add({
+    a: [0, -h * 0.98, 0],
+    ra: [w * 0.82, h * 0.62],
+    caps: [long * 0.82, long * 0.82],
+    k: 0.05,
+    carve: true,
+    bone: bell,
+    tag: 'bell',
+  })
 
   if (hasHead) {
     growHead(print, {
@@ -67,7 +103,11 @@ export function growFloater(print: Blueprint): void {
       const a = v * Math.PI * 2
       const ripple = Math.sin(a * waves) * 0.045 * u
       const r = 0.98 + 0.1 * Math.sin(u * 2) + ripple
-      return [Math.sin(a) * w * r, -h * 0.5 - u * skirt + Math.cos(a * waves) * 0.018 * u, Math.cos(a) * long * r]
+      return [
+        Math.sin(a) * w * r,
+        -h * 0.5 - u * skirt + Math.cos(a * waves) * 0.018 * u,
+        Math.cos(a) * long * r,
+      ]
     }
     sheet(out, {
       rows: 5,
@@ -75,7 +115,11 @@ export function growFloater(print: Blueprint): void {
       at,
       pull: () => [[bell, 1]],
       paint: (u, v) => ({
-        color: mixColour(mixColour(coat.body, coat.accent, u), coat.belly, 0.35 + 0.35 * Math.sin(v * Math.PI * 2 * waves)),
+        color: mixColour(
+          mixColour(coat.body, coat.accent, u),
+          coat.belly,
+          0.35 + 0.35 * Math.sin(v * Math.PI * 2 * waves)
+        ),
         gloss: 0.3,
         pattern: 0.2,
         flow: 0.1,
@@ -111,14 +155,23 @@ export function growFloater(print: Blueprint): void {
       tube(out, {
         points: [addScaled(root, [0, 1, 0], 0.06), ...points],
         radius: (t) => {
-          const r = 0.052 * (1 - t) ** 0.8 * (1 + 0.5 * Math.exp(-((t / 0.12) ** 2))) + 0.0045 * (t < 0.985 ? 1 : 0.1)
+          const r =
+            0.052 * (1 - t) ** 0.8 * (1 + 0.5 * Math.exp(-((t / 0.12) ** 2))) +
+            0.0045 * (t < 0.985 ? 1 : 0.1)
           return [r, r]
         },
         rings: 22,
         sides: 8,
-        chain: [{ bone: bell, from: 0 }, ...bones.map((bone, k) => ({ bone, from: 0.05 + k * 0.23 }))],
+        chain: [
+          { bone: bell, from: 0 },
+          ...bones.map((bone, k) => ({ bone, from: 0.05 + k * 0.23 })),
+        ],
         paint: (t, angle, _p, n) => {
-          const paint = skinPaint(coat, { up: n[1] * 0.4 + 0.3, far: t, fold: 0.25 * (1 - t), face: 0, grain: 0.3, flow: t }, 0.3)
+          const paint = skinPaint(
+            coat,
+            { up: n[1] * 0.4 + 0.3, far: t, fold: 0.25 * (1 - t), face: 0, grain: 0.3, flow: t },
+            0.3
+          )
           // Pale suckers down the inside
           const inner = Math.max(0, -Math.cos(angle)) * (0.5 + 0.5 * Math.sin(t * 90))
           return { ...paint, color: mixColour(paint.color, coat.belly, inner * 0.7), pattern: 0.4 }
@@ -139,7 +192,11 @@ export function growFloater(print: Blueprint): void {
           const wide = 0.075 * Math.sin(Math.PI * Math.min(1, 0.25 + u * 0.75))
           const k = v * 2 - 1
           const frill = Math.sin(u * 30 + k * 2) * 0.03 * Math.abs(k)
-          return [c * (1 + u) + Math.cos(a + 1.57) * k * wide + Math.cos(a) * frill, -h * 0.35 - u * length, s * (1 + u) + Math.sin(a + 1.57) * k * wide + Math.sin(a) * frill]
+          return [
+            c * (1 + u) + Math.cos(a + 1.57) * k * wide + Math.cos(a) * frill,
+            -h * 0.35 - u * length,
+            s * (1 + u) + Math.sin(a + 1.57) * k * wide + Math.sin(a) * frill,
+          ]
         },
         pull: () => [[bell, 1]],
         paint: (u) => ({ color: mixColour(coat.accent, coat.belly, 0.3 + 0.5 * u), gloss: 0.3 }),
@@ -177,8 +234,26 @@ export function growCluster(print: Blueprint): void {
   print.faceted = true
   print.grain = 0.6
   print.step = 0.085
-  print.add({ a: [0, 0, 0], ra: [w * 0.92, h * 0.66], caps: [long * 0.92, long * 0.92], k: 0.05, bone: core, tag: 'bell', flow: flow(0.5) })
-  print.add({ a: [0, -h * 0.3, -0.02], b: [0, -h * 0.85, -0.05], ra: [w * 0.66, long * 0.66], rb: [w * 0.2, long * 0.2], up: [0, 0, 1], k: 0.12, bone: core, tag: 'bell', flow: [0.4, 0] })
+  print.add({
+    a: [0, 0, 0],
+    ra: [w * 0.92, h * 0.66],
+    caps: [long * 0.92, long * 0.92],
+    k: 0.05,
+    bone: core,
+    tag: 'bell',
+    flow: flow(0.5),
+  })
+  print.add({
+    a: [0, -h * 0.3, -0.02],
+    b: [0, -h * 0.85, -0.05],
+    ra: [w * 0.66, long * 0.66],
+    rb: [w * 0.2, long * 0.2],
+    up: [0, 0, 1],
+    k: 0.12,
+    bone: core,
+    tag: 'bell',
+    flow: [0.4, 0],
+  })
   const lumps = boxy ? 6 : 4
   for (let i = 0; i < lumps; i++) {
     const a = (i / (lumps - 1)) * Math.PI
@@ -218,13 +293,33 @@ export function growCluster(print: Blueprint): void {
       if (!spot) continue
       const top = Math.max(0, y)
       const size = mix(0.17, 0.5, top ** 1.4) * mix(0.75, 1.25, rand()) * mix(0.85, 1.2, genes.limb)
-      const lean = normalize(add(add(scale(direction, 1.4), scale(spot.n, 0.6)), [0, 0.45 * Math.sign(y + 0.2), -0.1]))
+      const lean = normalize(
+        add(add(scale(direction, 1.4), scale(spot.n, 0.6)), [0, 0.45 * Math.sign(y + 0.2), -0.1])
+      )
       const root = addScaled(spot.p, lean, -0.25 * size)
-      crystal(out, root, lean, { length: size * 1.2, radius: size * mix(0.15, 0.24, rand()) }, [[core, 1]], coat.crystal, rand() * 6)
+      crystal(
+        out,
+        root,
+        lean,
+        { length: size * 1.2, radius: size * mix(0.15, 0.24, rand()) },
+        [[core, 1]],
+        coat.crystal,
+        rand() * 6
+      )
       // A smaller one leaning off its side
       if (i % 2 === 0) {
-        const off = normalize(add(lean, [mix(-0.8, 0.8, rand()), mix(-0.2, 0.5, rand()), mix(-0.6, 0.6, rand())]))
-        crystal(out, root, off, { length: size * 0.85, radius: size * 0.13 }, [[core, 1]], coat.crystal, rand() * 6)
+        const off = normalize(
+          add(lean, [mix(-0.8, 0.8, rand()), mix(-0.2, 0.5, rand()), mix(-0.6, 0.6, rand())])
+        )
+        crystal(
+          out,
+          root,
+          off,
+          { length: size * 0.85, radius: size * 0.13 },
+          [[core, 1]],
+          coat.crystal,
+          rand() * 6
+        )
       }
     }
   })
@@ -243,8 +338,24 @@ export function growCluster(print: Blueprint): void {
     print.finish((out) => {
       const axis = normalize([Math.sin(a) * 0.35, 1, Math.cos(a) * 0.35])
       // Pointed at both ends
-      crystal(out, addScaled(at, axis, -0.1 * size), axis, { length: size, radius: size * 0.2 }, [[bone, 1]], coat.crystal, turn)
-      crystal(out, addScaled(at, axis, 0.1 * size), scale(axis, -1), { length: size * 0.72, radius: size * 0.2 }, [[bone, 1]], coat.crystal, turn)
+      crystal(
+        out,
+        addScaled(at, axis, -0.1 * size),
+        axis,
+        { length: size, radius: size * 0.2 },
+        [[bone, 1]],
+        coat.crystal,
+        turn
+      )
+      crystal(
+        out,
+        addScaled(at, axis, 0.1 * size),
+        scale(axis, -1),
+        { length: size * 0.72, radius: size * 0.2 },
+        [[bone, 1]],
+        coat.crystal,
+        turn
+      )
     })
   }
 

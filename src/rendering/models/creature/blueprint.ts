@@ -94,6 +94,8 @@ export class Blueprint {
   readonly flesh: Flesh[] = []
   readonly focus: Focus[] = []
   readonly finishes: Finish[] = []
+  /** Parts of the body with no flesh of their own that a ray should still hit. */
+  readonly solids: Array<{ bone: number; radius: number }> = []
   head: HeadFrame | null = null
   readonly rig: Rig = {
     root: 0,
@@ -120,7 +122,7 @@ export class Blueprint {
   readonly coat: Coat
   readonly roll: (family: PartFamily) => Random
   /** Grid spacing for the skin, away from the head and feet. */
-  step = 0.05
+  step = 0.055
   /** How shiny the bare skin is. */
   gloss = 0
   /** How much fur, scale or feather texture the skin carries. */
@@ -157,11 +159,7 @@ export class Blueprint {
 /** A point in the head's frame, in creature space. */
 export function inHead(head: HeadFrame, x: number, y: number, z: number): V3 {
   const { centre: c, up: u, forward: f, radius: r } = head
-  return [
-    c[0] + x * r,
-    c[1] + (y * u[1] + z * f[1]) * r,
-    c[2] + (y * u[2] + z * f[2]) * r,
-  ]
+  return [c[0] + x * r, c[1] + (y * u[1] + z * f[1]) * r, c[2] + (y * u[2] + z * f[2]) * r]
 }
 
 /** A direction in the head's frame, in creature space. */
@@ -179,7 +177,7 @@ const FAR_ALONG: Record<string, readonly [number, number]> = {
   jaw: [0.25, 0.6],
   muzzle: [0.2, 0.92],
   nose: [1, 1],
-  limb: [0, 0.8],
+  limb: [0.05, 0.8],
   foot: [1, 1],
   tail: [0, 0.35],
 }
@@ -190,6 +188,7 @@ export class Skin {
   private readonly print: Blueprint
   private readonly solid: Flesh[]
   private readonly near: number[] = []
+  private readonly picked: number[] = []
 
   constructor(print: Blueprint, grid: FieldGrid) {
     this.print = print
@@ -240,35 +239,43 @@ export class Skin {
   read(p: V3): { pull: Pull; far: number; face: number; flow: number; lip: Paint['lip'] } {
     const [x, y, z] = p
     const ax = Math.abs(x)
+    const solid = this.solid
     const near = this.near
-    near.length = 0
+    const picked = this.picked
     let closest = Infinity
     let upperLip = Infinity
     let lowerLip = Infinity
-    const count = this.solid.length
-    for (let i = 0; i < count; i++) {
-      const f = this.solid[i]
-      const d = f.distance(ax, y, z)
-      near.push(d)
-      if (d < closest) closest = d
-      if (f.tag === 'jaw') lowerLip = Math.min(lowerLip, d)
-      else if (f.tag === 'muzzle') upperLip = Math.min(upperLip, d)
+    let count = 0
+    // Skin is always close to the flesh under it; look at everything only if nothing was
+    for (let pass = 0; pass < 2 && count === 0; pass++) {
+      for (let i = 0; i < solid.length; i++) {
+        const f = solid[i]
+        if (pass === 0 && !f.near(ax, y, z)) continue
+        const d = f.distance(ax, y, z)
+        picked[count] = i
+        near[count++] = d
+        if (d < closest) closest = d
+        if (f.tag === 'jaw') lowerLip = Math.min(lowerLip, d)
+        else if (f.tag === 'muzzle') upperLip = Math.min(upperLip, d)
+      }
     }
-    const pulls = new Map<number, number>()
+    const pull: Array<[number, number]> = []
     let total = 0
     let far = 0
     let face = 0
     let flow = 0
     for (let i = 0; i < count; i++) {
-      const f = this.solid[i]
-      const reach = 0.035 + 0.55 * f.girth
-      let w = 1 - (near[i] - closest) / reach
+      const f = solid[picked[i]]
+      let w = 1 - (near[i] - closest) / f.reach
       if (w <= 0) continue
       w *= w
       // Limbs let go of the middle of the body, so left and right legs never tear it
       if (f.bone !== f.twin) w *= smoothstep(0, 0.05, ax) + 1e-4
       const bone = x >= 0 ? f.bone : f.twin
-      pulls.set(bone, (pulls.get(bone) ?? 0) + w)
+      let slot = 0
+      while (slot < pull.length && pull[slot][0] !== bone) slot++
+      if (slot < pull.length) pull[slot][1] += w
+      else pull.push([bone, w])
       const t = f.along(ax, y, z)
       const [f0, f1] = FAR_ALONG[f.tag]
       far += w * (f0 + (f1 - f0) * t)
@@ -276,12 +283,13 @@ export class Skin {
       flow += w * (f.flow0 + (f.flow1 - f.flow0) * t)
       total += w
     }
-    const pull = [...pulls].sort((a, b) => b[1] - a[1]).slice(0, 4)
+    if (pull.length > 1) pull.sort((a, b) => b[1] - a[1])
     let lip: Paint['lip']
     const head = this.print.head
-    if (head && lowerLip < Infinity) {
+    if (head && lowerLip < Infinity && upperLip < Infinity) {
       const spread = Math.max(upperLip, lowerLip) / head.radius
-      lip = [(lowerLip - upperLip) / head.radius, 1 - smoothstep(0.1, 0.2, spread)]
+      if (spread < 0.2)
+        lip = [(lowerLip - upperLip) / head.radius, 1 - smoothstep(0.1, 0.2, spread)]
     }
     return { pull, far: far / total, face: face / total, flow: flow / total, lip }
   }

@@ -5,8 +5,8 @@
  */
 
 import type { Blueprint } from './blueprint'
-import { mixColour } from './head'
 import { skinPaint } from './coat'
+import { mixColour } from './head'
 import { ball, tube } from './surface'
 import { addScaled, mix, normalize, sub, type V3 } from './vec'
 
@@ -232,7 +232,8 @@ export function growLeg(print: Blueprint, plan: LegPlan): void {
                 [x, ground[1] + 0.004, ground[2] + 0.018 * T],
                 [x, ground[1] - 0.05, ground[2] + 0.04 * T],
               ],
-              radius: (t) => (t > 0.97 ? [0.0005, 0.0005] : [mix(0.023, 0.028, t) * T, mix(0.034, 0.052, t) * T]),
+              radius: (t) =>
+                t > 0.97 ? [0.0005, 0.0005] : [mix(0.023, 0.028, t) * T, mix(0.034, 0.052, t) * T],
               rings: 6,
               sides: 8,
               up: [0, 0, 1],
@@ -285,7 +286,14 @@ function growToes(
           (_p, n) =>
             skinPaint(
               print.coat,
-              { up: n[1], far: 1, fold: n[1] < -0.3 ? 0.5 : 0.05, face: 0, grain: print.grain * 0.7, flow: read.flow },
+              {
+                up: n[1],
+                far: 1,
+                fold: n[1] < -0.3 ? 0.5 : 0.05,
+                face: 0,
+                grain: print.grain * 0.7,
+                flow: read.flow,
+              },
               print.gloss
             ),
           5
@@ -370,8 +378,7 @@ function finishBirdFoot(
           rings: 10,
           sides: 6,
           chain: [{ bone: toes, from: 0 }],
-          paint: (t, angle) =>
-            t > 0.74 ? { color: hornTip, gloss: 0.65 } : bare(t * 0.6, angle),
+          paint: (t, angle) => (t > 0.74 ? { color: hornTip, gloss: 0.65 } : bare(t * 0.6, angle)),
         })
       }
     }

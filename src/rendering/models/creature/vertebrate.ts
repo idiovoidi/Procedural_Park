@@ -7,11 +7,11 @@
 
 import { stretch } from '@systems/creatures/genome/stretch'
 import type { Anatomy, BodyType } from '@systems/creatures/types'
-import { getBodyTypeScale } from '../body-types'
+import { growArms } from './arms'
 import type { Blueprint } from './blueprint'
+import { getBodyTypeScale } from './body-types'
 import { growHead, headStyle, isBat } from './head'
 import { type FootStyle, growLeg } from './legs'
-import { growArms } from './arms'
 import { growTails } from './tail'
 import { addScaled, mix, mix3, normalize, rotate, type V3 } from './vec'
 import { growFoldedWings, growWings } from './wings'
@@ -37,7 +37,18 @@ export type Build = {
   shoulders: number
 }
 
-const FRAME: Record<BodyType, { leg: number; heavy: number; neck: number; head: number; tuck: number; sag: number; shoulders: number }> = {
+const FRAME: Record<
+  BodyType,
+  {
+    leg: number
+    heavy: number
+    neck: number
+    head: number
+    tuck: number
+    sag: number
+    shoulders: number
+  }
+> = {
   chubby: { leg: 0.72, heavy: 1.18, neck: 0.6, head: 1.08, tuck: 0, sag: 0.75, shoulders: 0.3 },
   sleek: { leg: 1.06, heavy: 0.86, neck: 1.1, head: 0.92, tuck: 0.8, sag: 0, shoulders: 0.4 },
   muscular: { leg: 0.95, heavy: 1.25, neck: 0.85, head: 0.98, tuck: 0.5, sag: 0.1, shoulders: 1 },
@@ -47,7 +58,10 @@ const FRAME: Record<BodyType, { leg: number; heavy: number; neck: number; head: 
 }
 
 /** What each torso shape does to the outline. */
-const OUTLINE: Record<Anatomy['torsoShape'], { wide: number; tall: number; long: number; even: number }> = {
+const OUTLINE: Record<
+  Anatomy['torsoShape'],
+  { wide: number; tall: number; long: number; even: number }
+> = {
   sphere: { wide: 1.14, tall: 1.14, long: 0.84, even: 0.4 },
   ellipsoid: { wide: 0.92, tall: 0.9, long: 1.05, even: 0.2 },
   capsule: { wide: 0.98, tall: 0.96, long: 1.12, even: 0.9 },
@@ -95,7 +109,8 @@ function footStyle(print: Blueprint): FootStyle {
   if (bodyPlan === 'winged_biped') return 'claw'
   if (hasScales || archetype === 'crystalline') return 'claw'
   if (bodyType === 'bulky' || bodyType === 'chubby') return 'pad'
-  if (bodyType === 'lanky' || (bodyType === 'muscular' && print.roll('limbs')() < 0.45)) return 'hoof'
+  if (bodyType === 'lanky' || (bodyType === 'muscular' && print.roll('limbs')() < 0.45))
+    return 'hoof'
   return 'paw'
 }
 
@@ -355,7 +370,11 @@ export function growBiped(print: Blueprint): void {
   const { archetype, bodyType } = print.anatomy
   const bird = archetype === 'aerial' && !isBat(print)
   // Birds and lizards lean over their legs; others stand more upright
-  const lean = bird ? 0.45 : { chubby: 0.95, compact: 0.78, muscular: 0.66, lanky: 0.62, sleek: 0.46, bulky: 0.75 }[bodyType]
+  const lean = bird
+    ? 0.45
+    : { chubby: 0.95, compact: 0.78, muscular: 0.66, lanky: 0.45, sleek: 0.4, bulky: 0.75 }[
+        bodyType
+      ]
   const leg = 0.74 * b.leg
   const w = 0.19 * b.wide
   const h = 0.19 * b.tall
@@ -371,13 +390,13 @@ export function growBiped(print: Blueprint): void {
   growLeg(print, {
     parent: hips,
     root: [w * 0.74 * b.hips, hip[1] + h * 0.05, hip[2] + 0.02],
-    ground: [Math.max(0.115, w * 0.78), 0.045, hip[2] + reach * mix(0.5, 0.22, lean)],
+    ground: [Math.max(0.13, w * 0.82), 0.045, hip[2] + reach * mix(0.5, 0.22, lean)],
     end: 'hind',
     heavy: b.heavy * (bird ? 1 : 1.16),
     foot: footStyle(print),
     phase: 0,
     flow: 0.3,
-    bend: bird ? 1.1 : 1.05,
+    bend: bird ? 1.1 : 1.4,
     blend: 0.12,
   })
   if (bird && print.anatomy.wingCount === 0) {
@@ -438,7 +457,11 @@ export function growFlier(print: Blueprint): void {
   const spine = print.bone(hips, mix3(hip, rib, 0.45))
   const chest = print.bone(spine, mix3(hip, rib, 0.8))
   print.rig.chest = chest
-  growTrunk(print, { ...b, chest: b.chest * 1.12, hips: b.hips * 0.85 }, { hip, rib, w, h, reach, bones: [hips, spine, chest] })
+  growTrunk(
+    print,
+    { ...b, chest: b.chest * 1.12, hips: b.hips * 0.85 },
+    { hip, rib, w, h, reach, bones: [hips, spine, chest] }
+  )
 
   // Legs trail back under the body in flight
   const leg = 0.4 * b.leg

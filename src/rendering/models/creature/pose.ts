@@ -26,7 +26,7 @@ export type PoseInput = {
   /** Eyes alone, on top of the head's turn. */
   eyeYaw: number
   eyePitch: number
-  /** Wingbeats per second and how far they swing, 0..1. */
+  /** Wingbeats so far, and how far they swing, 0..1. */
   flap: number
   effort: number
   /** How fast tails and tendrils sway. */
@@ -59,7 +59,12 @@ export function poseCreature(model: CreatureModel, input: PoseInput): void {
     const settle = 0.004 * breath * (1 - pace)
     bones[rig.root].position.y = rest[rig.root * 3 + 1] + (bob - 0.012 * pace + settle) * size
     turn(rig.root, 0, Math.sin(stride) * 0.03 * pace, Math.sin(stride) * 0.035 * pace)
-    turn(rig.chest, (four ? 0.02 : 0.05) * pace * Math.sin(stride * 2), -Math.sin(stride) * 0.05 * pace, 0)
+    turn(
+      rig.chest,
+      (four ? 0.02 : 0.05) * pace * Math.sin(stride * 2),
+      -Math.sin(stride) * 0.05 * pace,
+      0
+    )
     for (const leg of rig.legs) poseLeg(model, leg, stride, pace, bob - 0.012 * pace + settle)
   } else {
     for (const leg of rig.legs) {
@@ -110,7 +115,8 @@ export function poseCreature(model: CreatureModel, input: PoseInput): void {
   const links = rig.neck.length
   const nod = Math.sin(stride * 2) * 0.03 * pace + 0.018 * breath
   const share = links > 0 ? 0.5 / links : 0
-  for (const bone of rig.neck) turn(bone, -input.lookPitch * share + nod * 0.5, input.lookYaw * share, 0)
+  for (const bone of rig.neck)
+    turn(bone, -input.lookPitch * share + nod * 0.5, input.lookYaw * share, 0)
   if (rig.head >= 0) {
     const own = links > 0 ? 0.5 : 0.35
     turn(rig.head, -input.lookPitch * own - nod, input.lookYaw * own, Math.sin(time * 0.37) * 0.05)
@@ -130,7 +136,12 @@ export function poseCreature(model: CreatureModel, input: PoseInput): void {
     const { bone, side } = rig.ears[i]
     // Mostly still, with a quick flick now and then
     const flick = Math.max(0, Math.sin(time * 0.9 + i * 2.1) - 0.93) * 6
-    turn(bone, Math.sin(time * 14) * flick * 0.4 - 0.1 * pace, side * flick * 0.6, side * Math.sin(time * 0.8 + i) * 0.05)
+    turn(
+      bone,
+      Math.sin(time * 14) * flick * 0.4 - 0.1 * pace,
+      side * flick * 0.6,
+      side * Math.sin(time * 0.8 + i) * 0.05
+    )
   }
   for (let i = 0; i < rig.feelers.length; i++) {
     const line = rig.feelers[i]
@@ -150,7 +161,7 @@ export function poseCreature(model: CreatureModel, input: PoseInput): void {
   }
 
   for (const wing of rig.wings) {
-    const beat = time * input.flap * TAU - wing.row * 0.7
+    const beat = input.flap * TAU - wing.row * 0.7
     const reach = wing.beat * input.effort
     // The wrist and tip lag the shoulder, so the wing rolls through each beat
     const s = Math.sin(beat)
@@ -163,7 +174,12 @@ export function poseCreature(model: CreatureModel, input: PoseInput): void {
       turn(wing.bones[0], 0, 0, wing.side * (0.02 * s + shrug * 0.4))
       continue
     }
-    turn(wing.bones[0], -0.12 * late * reach, wing.side * (0.85 * fold + 0.08 * late * reach), wing.side * (s * reach + 0.1 - 0.12 * fold))
+    turn(
+      wing.bones[0],
+      -0.12 * late * reach,
+      wing.side * (0.85 * fold + 0.08 * late * reach),
+      wing.side * (s * reach + 0.1 - 0.12 * fold)
+    )
     turn(wing.bones[1], 0, wing.side * 0.2 * fold, wing.side * (late * reach * 0.55 - 0.05))
     turn(wing.bones[2], 0, wing.side * 0.45 * fold, wing.side * (later * reach * 0.5))
   }
@@ -190,7 +206,8 @@ export function poseCreature(model: CreatureModel, input: PoseInput): void {
   for (const shard of rig.orbit) {
     const a = shard.phase + time * 0.35
     const at = shard.bone * 3
-    const r = Math.hypot(rest[at], rest[at + 2]) * (1 + 0.05 * Math.sin(time * 0.9 + shard.phase * 3))
+    const r =
+      Math.hypot(rest[at], rest[at + 2]) * (1 + 0.05 * Math.sin(time * 0.9 + shard.phase * 3))
     bones[shard.bone].position.set(
       Math.sin(a) * r,
       rest[at + 1] + Math.sin(time * 1.1 + shard.phase * 2) * 0.05 * size,

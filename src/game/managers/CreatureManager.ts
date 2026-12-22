@@ -65,6 +65,7 @@ export class CreatureManager {
       const genome = generateGenome(hashSeed(GAME_CONFIG.WORLD_SEED, index))
       return spawnCreatureNearPath(this.scene, this.curve, genome, {
         groundHeightAt: this.groundHeightAt,
+        later: true,
       })
     })
 
@@ -94,6 +95,7 @@ export class CreatureManager {
       }
       return spawnCreatureAt(this.scene, new THREE.Vector3(x, height?.(x, z) ?? 0, z), genome, {
         groundHeightAt: height,
+        later: true,
       })
     })
     this.applyNight()

@@ -8,7 +8,7 @@ import type { Blueprint, HeadFrame, Skin, Spot } from './blueprint'
 import { headDirection, inHead } from './blueprint'
 import { hsl, skinPaint } from './coat'
 import { mixColour } from './head'
-import { crystal, type Surface, tube } from './surface'
+import { ball, crystal, type Surface, tube } from './surface'
 import { add, addScaled, cross, mix, normalize, rotate, scale, sub, type V3 } from './vec'
 
 export function growOrnaments(print: Blueprint): void {
@@ -20,6 +20,7 @@ export function growOrnaments(print: Blueprint): void {
   }
   if (anatomy.spineCount > 0 && anatomy.spineType !== 'none') growSpines(print)
   if (anatomy.furTufts) growMane(print)
+  if (anatomy.hasScales) growPlates(print)
   if (anatomy.archetype === 'crystalline') growCrystals(print)
 }
 
@@ -47,9 +48,24 @@ function growEars(print: Blueprint, head: HeadFrame): void {
       }
       const root = addScaled(spot.p, spot.n, -0.08 * R)
       const shape = {
-        pointed: { points: [dir(0.35, 1, -0.15), dir(0.2, 1, -0.05)], size: 1.05, wide: 0.3, blunt: 0.75 },
-        round: { points: [dir(0.6, 0.9, -0.1), dir(0.3, 1, 0)], size: 0.62, wide: 0.36, blunt: 0.36 },
-        floppy: { points: [dir(1, 0.35, -0.1), dir(0.35, -1, 0.1)], size: 1.15, wide: 0.3, blunt: 0.42 },
+        pointed: {
+          points: [dir(0.35, 1, -0.15), dir(0.2, 1, -0.05)],
+          size: 1.05,
+          wide: 0.3,
+          blunt: 0.75,
+        },
+        round: {
+          points: [dir(0.6, 0.9, -0.1), dir(0.3, 1, 0)],
+          size: 0.62,
+          wide: 0.36,
+          blunt: 0.36,
+        },
+        floppy: {
+          points: [dir(1, 0.35, -0.1), dir(0.35, -1, 0.1)],
+          size: 1.15,
+          wide: 0.3,
+          blunt: 0.42,
+        },
       }[earType]
       const size = shape.size * long * R
       const mid = addScaled(root, shape.points[0], size * 0.45)
@@ -83,24 +99,47 @@ function cup(
     for (let r = 0; r <= rows; r++) {
       const u = r / rows
       const axis = normalize(sub(at(Math.min(1, u + 0.05)), at(Math.max(0, u - 0.05))))
-      const front = normalize(addScaled(open, axis, -(open[0] * axis[0] + open[1] * axis[1] + open[2] * axis[2])))
+      const front = normalize(
+        addScaled(open, axis, -(open[0] * axis[0] + open[1] * axis[1] + open[2] * axis[2]))
+      )
       const across = cross(front, axis)
       const breadth =
-        wide * (0.55 + 0.45 * Math.sin(Math.min(1, u * 2.2) * 1.57)) * Math.max(0.02, 1 - u ** (1 / Math.max(0.05, 1 - blunt * 0.6)) ) ** blunt
+        wide *
+        (0.55 + 0.45 * Math.sin(Math.min(1, u * 2.2) * 1.57)) *
+        Math.max(0.02, 1 - u ** (1 / Math.max(0.05, 1 - blunt * 0.6))) ** blunt
       const c = at(u)
       for (let k = 0; k <= columns; k++) {
         const v = (k / columns) * 2 - 1
         // Curled forward at the edges
         const curl = v * 1.15
         let p = addScaled(c, across, Math.sin(curl) * breadth)
-        p = addScaled(p, front, (1 - Math.cos(curl)) * breadth * 0.9 + (layer === 1 ? wide * 0.09 * (1 - v * v) : 0))
+        p = addScaled(
+          p,
+          front,
+          (1 - Math.cos(curl)) * breadth * 0.9 + (layer === 1 ? wide * 0.09 * (1 - v * v) : 0)
+        )
         const face = normalize(addScaled(scale(front, Math.cos(curl)), across, -Math.sin(curl)))
         const n = layer === 1 ? face : scale(face, -1)
         const rim = Math.max(Math.abs(v), u) ** 4
         const paint =
           layer === 1
-            ? { color: scale(mixColour(coat.bare, coat.belly, rim), 0.42 + 0.5 * rim), gloss: 0, grain: 0.2 }
-            : skinPaint(coat, { up: 0.3, far: u ** 2 * 0.95, fold: 0.3 * Math.max(0, 1 - u * 4), face: 0.8, grain: print.grain, flow: 1.4 }, print.gloss)
+            ? {
+                color: scale(mixColour(coat.bare, coat.belly, rim), 0.42 + 0.5 * rim),
+                gloss: 0,
+                grain: 0.2,
+              }
+            : skinPaint(
+                coat,
+                {
+                  up: 0.3,
+                  far: u ** 2 * 0.95,
+                  fold: 0.3 * Math.max(0, 1 - u * 4),
+                  face: 0.8,
+                  grain: print.grain,
+                  flow: 1.4,
+                },
+                print.gloss
+              )
         out.vertex(p, n, paint, [[bone, 1]])
       }
     }
@@ -114,7 +153,11 @@ function cup(
   }
 }
 
-const mixPoint = (a: V3, b: V3, t: number): V3 => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)]
+const mixPoint = (a: V3, b: V3, t: number): V3 => [
+  mix(a[0], b[0], t),
+  mix(a[1], b[1], t),
+  mix(a[2], b[2], t),
+]
 
 /** A gill-like frill: rays with skin between them, fanned back from the cheek. */
 function frill(
@@ -127,7 +170,12 @@ function frill(
 ): void {
   fin(print, out, {
     root: (v) => addScaled(spot.p, dir(0, 1, 0), mix(0.28, -0.5, v) * size),
-    tip: (v) => addScaled(spot.p, normalize(add(dir(0.5, 0, -1), scale(dir(0, 1, 0), mix(1.1, -0.8, v)))), size * mix(0.95, 0.6, v)),
+    tip: (v) =>
+      addScaled(
+        spot.p,
+        normalize(add(dir(0.5, 0, -1), scale(dir(0, 1, 0), mix(1.1, -0.8, v)))),
+        size * mix(0.95, 0.6, v)
+      ),
     rays: 5,
     pull: [[bone, 1]],
     sag: 0.05 * size,
@@ -139,7 +187,9 @@ export type FinPlan = {
   root: (v: number) => V3
   tip: (v: number) => V3
   rays: number
-  pull: ReadonlyArray<readonly [number, number]> | ((u: number, v: number) => Array<readonly [number, number]>)
+  pull:
+    | ReadonlyArray<readonly [number, number]>
+    | ((u: number, v: number) => Array<readonly [number, number]>)
   sag?: number
   solid?: boolean
 }
@@ -167,9 +217,16 @@ export function fin(print: Blueprint, out: Surface, plan: FinPlan): void {
       // Rays stand proud of the skin between them
       const slope = Math.sin(v * plan.rays * Math.PI * 2) * 0.5 * (1 - u * 0.5)
       const n = normalize(addScaled(flat, normalize(dv), slope))
-      const q = plan.sag ? addScaled(p, flat, plan.sag * Math.sin(u * 2.2) * Math.sin(v * Math.PI)) : p
-      const base = mixColour(coat.body, coat.accent, Math.min(1, 0.35 + u))
-      const color = mixColour(mixColour(base, coat.points, 0.55 * u ** 3), scale(base, 0.6), 0.5 * ray(v) * (1 - u * 0.4))
+      const q = plan.sag
+        ? addScaled(p, flat, plan.sag * Math.sin(u * 2.2) * Math.sin(v * Math.PI))
+        : p
+      // Starts as the skin it grows from
+      const base = mixColour(coat.body, coat.accent, Math.min(1, 0.05 + 1.5 * u))
+      const color = mixColour(
+        mixColour(base, coat.points, 0.55 * u ** 3),
+        scale(base, 0.6),
+        0.5 * ray(v) * Math.min(1, u * 4) * (1 - u * 0.4)
+      )
       const pull = typeof plan.pull === 'function' ? plan.pull(u, v) : [...plan.pull]
       out.vertex(q, n, { color, gloss: 0.35, pattern: 0.35 * (1 - u), flow: v, grain: 0.2 }, pull)
     }
@@ -214,7 +271,15 @@ function growHorns(print: Blueprint, head: HeadFrame): void {
         const pull = skin.pullAt(spot.p)
         const chain = [{ bone: pull[0]?.[0] ?? head.bone, from: 0 }]
         if (archetype === 'crystalline') {
-          crystal(out, from, d(0.4, 1, -0.35), { length: size * 1.35, radius: 0.13 * R }, [[chain[0].bone, 1]], print.coat.crystal, root.x * 4 + s)
+          crystal(
+            out,
+            from,
+            d(0.4, 1, -0.35),
+            { length: size * 1.35, radius: 0.13 * R },
+            [[chain[0].bone, 1]],
+            print.coat.crystal,
+            root.x * 4 + s
+          )
           continue
         }
         if (hornType === 'antler') {
@@ -284,7 +349,10 @@ function antler(
   chain: Array<{ bone: number; from: number }>
 ): void {
   const { horn, hornTip } = print.coat
-  const paint = (t: number) => ({ color: mixColour(horn, mixColour(horn, hornTip, 0.7), t), gloss: 0.12 })
+  const paint = (t: number) => ({
+    color: mixColour(horn, mixColour(horn, hornTip, 0.7), t),
+    gloss: 0.12,
+  })
   const beam: V3[] = [from]
   for (const [direction, distance] of [
     [d(0.5, 1, -0.5), 0.36],
@@ -295,7 +363,14 @@ function antler(
     beam.push(addScaled(beam[beam.length - 1], direction, distance * size))
   }
   const r = size * 0.062
-  tube(out, { points: beam, radius: (t) => [r * (1 - t) ** 0.55 + 0.001, r * (1 - t) ** 0.55 + 0.001], rings: 16, sides: 7, chain, paint })
+  tube(out, {
+    points: beam,
+    radius: (t) => [r * (1 - t) ** 0.55 + 0.001, r * (1 - t) ** 0.55 + 0.001],
+    rings: 16,
+    sides: 7,
+    chain,
+    paint,
+  })
   const tines: Array<[number, V3, V3, number]> = [
     [0.4, d(0.15, 0.55, 1), d(0, 1, 0.6), 0.42],
     [1.7, d(0.2, 0.9, 0.7), d(0, 1, 0.1), 0.4],
@@ -306,7 +381,14 @@ function antler(
     const root = mixPoint(beam[i], beam[i + 1], at - i)
     const a = addScaled(root, first, long * 0.5 * size)
     const b = addScaled(a, then, long * 0.5 * size)
-    tube(out, { points: [root, a, b], radius: (t) => [r * 0.7 * (1 - t) ** 0.6 + 0.001, r * 0.7 * (1 - t) ** 0.6 + 0.001], rings: 8, sides: 6, chain, paint })
+    tube(out, {
+      points: [root, a, b],
+      radius: (t) => [r * 0.7 * (1 - t) ** 0.6 + 0.001, r * 0.7 * (1 - t) ** 0.6 + 0.001],
+      rings: 8,
+      sides: 6,
+      chain,
+      paint,
+    })
   }
 }
 
@@ -318,7 +400,11 @@ function growFeelers(print: Blueprint, head: HeadFrame): void {
   rand()
   const long = mix(1.3, 2.3, rand()) * R
   const pairs = Math.floor(antennaCount / 2)
-  const roots = Array.from({ length: pairs }, (_, i) => ({ x: 0.3 + 0.26 * i, z: 0.55 - 0.35 * i, size: 1 - 0.25 * i }))
+  const roots = Array.from({ length: pairs }, (_, i) => ({
+    x: 0.3 + 0.26 * i,
+    z: 0.55 - 0.35 * i,
+    size: 1 - 0.25 * i,
+  }))
   if (antennaCount % 2 === 1) roots.push({ x: 0, z: 0.5, size: 1.1 })
   print.finish((out, skin) => {
     const { coat } = print
@@ -351,14 +437,20 @@ function growFeelers(print: Blueprint, head: HeadFrame): void {
         tube(out, {
           points,
           radius: (t) => {
-            const bead = antennaType === 'simple' ? 1 + 0.8 * Math.exp(-(((t - 0.95) / 0.05) ** 2)) + 0.12 * Math.sin(t * 60) : 1
+            const bead =
+              antennaType === 'simple'
+                ? 1 + 0.8 * Math.exp(-(((t - 0.95) / 0.05) ** 2)) + 0.12 * Math.sin(t * 60)
+                : 1
             const v = r * mix(1, 0.5, t) * bead * (t > 0.99 ? 0.05 : 1)
             return [v, v]
           },
           rings: 20,
           sides: 6,
           chain,
-          paint: (t) => ({ color: mixColour(coat.points, glow ? scale(coat.crystal.tip, 1.5) : coat.accent, t), gloss: 0.3 }),
+          paint: (t) => ({
+            color: mixColour(coat.points, glow ? scale(coat.crystal.tip, 1.5) : coat.accent, t),
+            gloss: 0.3,
+          }),
         })
         if (antennaType === 'feathered') comb(print, out, points, d, size, bones[2], bones[1])
       }
@@ -448,14 +540,25 @@ function growSpines(print: Blueprint): void {
       const lean = normalize(addScaled(spot.n, [0, 0, -1], 0.75))
       const from = addScaled(spot.p, spot.n, -0.015)
       tube(out, {
-        points: [from, addScaled(from, spot.n, size * 0.6), addScaled(addScaled(from, spot.n, size * 0.6), lean, size * 0.6)],
+        points: [
+          from,
+          addScaled(from, spot.n, size * 0.6),
+          addScaled(addScaled(from, spot.n, size * 0.6), lean, size * 0.6),
+        ],
         // Blades: long along the back, thin across it
-        radius: (v) => [size * 0.1 * (1 - v) ** 0.7 + 0.0005, size * 0.36 * (1 - v) ** 0.8 + 0.0005],
+        radius: (v) => [
+          size * 0.1 * (1 - v) ** 0.7 + 0.0005,
+          size * 0.36 * (1 - v) ** 0.8 + 0.0005,
+        ],
         rings: 5,
         sides: 6,
         up: [0, 0, 1],
         chain: [{ bone: skin.pullAt(spot.p)[0]?.[0] ?? 0, from: 0 }],
-        paint: (v) => ({ color: mixColour(mixColour(coat.back, coat.accent, 0.5), coat.hornTip, v * 0.8), gloss: 0.35, grain: 0.3 }),
+        paint: (v) => ({
+          color: mixColour(mixColour(coat.back, coat.accent, 0.5), coat.hornTip, v * 0.8),
+          gloss: 0.35,
+          grain: 0.3,
+        }),
       })
     }
     if (spineType === 'tail') tailSpines(print, out)
@@ -486,6 +589,66 @@ function tailSpines(print: Blueprint, out: Surface): void {
   }
 }
 
+/** Armour: keeled plates in the accent colour, in staggered rows over the back. */
+function growPlates(print: Blueprint): void {
+  const swims = print.anatomy.bodyPlan === 'swimmer'
+  const rows = 12
+  print.finish((out, skin) => {
+    const { coat, bones, rig } = print
+    const line: V3[] = []
+    if (rig.wave) for (const b of rig.wave.bones) line.unshift(bones[b].at)
+    else {
+      for (let b = rig.chest; b > 0; b = bones[b].parent) line.unshift(bones[b].at)
+      if (line.length === 1) line.unshift(add(line[0], [0, 0, -0.3]))
+      if (rig.neck.length > 0) line.push(bones[rig.neck[0]].at)
+    }
+    const first = line[0]
+    // Reach past the hips, to the end of the back
+    if (!rig.wave) line.unshift(add(first, scale(normalize(sub(first, line[1])), 0.1)))
+    for (let r = 0; r < rows; r++) {
+      const t = (r + 0.4) / rows
+      const at = t * (line.length - 1)
+      const k = Math.min(line.length - 2, Math.floor(at))
+      const from = mixPoint(line[k], line[k + 1], at - k)
+      const along = normalize(sub(line[k + 1], line[k]))
+      let up: V3 = normalize([0, along[2], -along[1]])
+      if (up[1] < 0) up = scale(up, -1)
+      const size = mix(0.55, 1, Math.sin(Math.PI * mix(0.15, 0.95, t))) * (swims ? 0.045 : 0.05)
+      const across = r % 2 === 0 ? 5 : 4
+      for (let i = 0; i < across; i++) {
+        const a = (i - (across - 1) / 2) * 0.4
+        const spot = skin.cast([0, from[1], from[2]], rotate(up, along, a))
+        if (!spot) continue
+        const back = normalize(
+          addScaled(
+            scale(along, -1),
+            spot.n,
+            (along[0] * spot.n[0] + along[1] * spot.n[1] + along[2] * spot.n[2]) * 1 + 0.16
+          )
+        )
+        const wide = size * (1 - 0.1 * Math.abs(i - (across - 1) / 2))
+        ball(
+          out,
+          addScaled(spot.p, spot.n, -0.002),
+          [wide * 0.72, wide * 0.34, wide * 1.05],
+          back,
+          spot.n,
+          skin.pullAt(spot.p),
+          (_p, n) => ({
+            color: scale(
+              mixColour(coat.accent, coat.back, 0.1),
+              0.8 + 0.35 * Math.max(0, n[0] * spot.n[0] + n[1] * spot.n[1] + n[2] * spot.n[2])
+            ),
+            gloss: 0.3,
+            grain: 0.2,
+          }),
+          4
+        )
+      }
+    }
+  })
+}
+
 /** Long hair: a mane down the neck and shoulders and a ruff on the chest, in overlapping locks. */
 function growMane(print: Blueprint): void {
   const { head } = print
@@ -498,7 +661,7 @@ function growMane(print: Blueprint): void {
     const path: V3[] = [inHead(head, 0, 0.1, 0.05), inHead(head, 0, 0, -0.35)]
     for (const b of [...print.rig.neck].reverse()) path.push(bones[b].at)
     path.push(bones[print.rig.chest].at)
-    const rows = 15
+    const rows = 13
     for (let r = 0; r < rows; r++) {
       const t = r / (rows - 1)
       const at = t * (path.length - 1)
@@ -507,17 +670,24 @@ function growMane(print: Blueprint): void {
       const along = normalize(sub(path[k + 1], path[k]))
       let up: V3 = normalize([0, along[2], -along[1]])
       if (up[1] < 0 || (Math.abs(up[1]) < 0.3 && up[2] > 0)) up = scale(up, -1)
-      const locks = 9
+      const locks = 8
       for (let i = 0; i < locks; i++) {
-        const a = ((i + (r % 2) * 0.5) / (locks - 0.5) - 0.5) * 2 * mix(0.75, 1.5, Math.sin(t * Math.PI))
+        const a =
+          ((i + (r % 2) * 0.5) / (locks - 0.5) - 0.5) * 2 * mix(0.75, 1.5, Math.sin(t * Math.PI))
         const spot = skin.cast([0, c[1], c[2]], rotate(up, along, a))
         if (!spot) continue
         const long = (0.12 + 0.08 * Math.sin(t * Math.PI)) * full * mix(0.8, 1.2, rand())
         // Locks lie back along the neck and hang down at the sides
-        const lie = normalize(add(add(scale(along, 0.75), scale(spot.n, 0.12)), [0, -0.7 * Math.abs(Math.sin(a)), 0]))
+        const lie = normalize(
+          add(add(scale(along, 0.75), scale(spot.n, 0.12)), [0, -0.7 * Math.abs(Math.sin(a)), 0])
+        )
         const from = addScaled(spot.p, spot.n, -0.012)
         const p1 = addScaled(addScaled(from, spot.n, long * 0.13), lie, long * 0.4)
-        const p2 = addScaled(p1, normalize(addScaled(addScaled(lie, [0, -1, 0], 0.45), spot.n, -0.25)), long * 0.62)
+        const p2 = addScaled(
+          p1,
+          normalize(addScaled(addScaled(lie, [0, -1, 0], 0.45), spot.n, -0.25)),
+          long * 0.62
+        )
         const shade = mix(0.75, 1.1, rand())
         tube(out, {
           points: [from, p1, p2],
@@ -525,11 +695,14 @@ function growMane(print: Blueprint): void {
             const w = long * 0.2 * Math.sin(Math.PI * Math.min(1, 0.4 + v * 0.6)) + 0.0005
             return [w, w * 0.34]
           },
-          rings: 5,
-          sides: 5,
+          rings: 4,
+          sides: 4,
           up: spot.n,
           chain: [{ bone: skin.pullAt(spot.p)[0]?.[0] ?? 0, from: 0 }],
-          paint: (v) => ({ color: scale(mixColour(coat.back, coat.points, 0.35 + 0.5 * v), shade), grain: 1 }),
+          paint: (v) => ({
+            color: scale(mixColour(coat.back, coat.points, 0.35 + 0.5 * v), shade),
+            grain: 1,
+          }),
         })
       }
     }
@@ -550,12 +723,25 @@ function growCrystals(print: Blueprint): void {
       const t = (i + rand() * 0.7) / count
       const from = mixPoint(chest, hips, t * 1.25 - 0.15)
       const a = (rand() - 0.5) * (spined ? 1.1 : 2)
-      const spot = skin.cast([0, from[1], from[2]], [Math.sin(a), Math.cos(a), (rand() - 0.5) * 0.4])
+      const spot = skin.cast(
+        [0, from[1], from[2]],
+        [Math.sin(a), Math.cos(a), (rand() - 0.5) * 0.4]
+      )
       if (!spot) continue
       const size = mix(0.07, 0.2, rand() ** 1.5) * (1 - 0.4 * Math.abs(a)) * (spined ? 1.35 : 1)
-      const lean = normalize(add(add(spot.n, [0, 0.35, -0.35]), [(rand() - 0.5) * 0.5, 0, (rand() - 0.5) * 0.5]))
+      const lean = normalize(
+        add(add(spot.n, [0, 0.35, -0.35]), [(rand() - 0.5) * 0.5, 0, (rand() - 0.5) * 0.5])
+      )
       const bone = skin.pullAt(spot.p)
-      crystal(out, addScaled(spot.p, spot.n, -0.2 * size), lean, { length: size, radius: size * mix(0.16, 0.26, rand()) }, bone, print.coat.crystal, rand() * 6)
+      crystal(
+        out,
+        addScaled(spot.p, spot.n, -0.2 * size),
+        lean,
+        { length: size, radius: size * mix(0.16, 0.26, rand()) },
+        bone,
+        print.coat.crystal,
+        rand() * 6
+      )
     }
   })
 }

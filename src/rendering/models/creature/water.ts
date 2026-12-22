@@ -1,5 +1,6 @@
 /** Creatures with no legs: serpents, and swimmers from slim fish to whales. */
 
+import type { Anatomy } from '@systems/creatures/types'
 import type { Blueprint } from './blueprint'
 import { skinPaint } from './coat'
 import { growHead } from './head'
@@ -26,7 +27,9 @@ export function growSerpent(print: Blueprint): void {
     [0, lie + raise * 0.34, 0.12],
     [0, lie + 0.01, -0.06],
     [0, lie * 0.98, -0.3],
-    ...[0.25, 0.45, 0.65, 0.83, 1].map((t): V3 => [0, mix(lie, 0.014, t ** 1.5), -0.3 - t * (long - 0.5)]),
+    ...[0.25, 0.45, 0.65, 0.83, 1].map(
+      (t): V3 => [0, mix(lie, 0.014, t ** 1.5), -0.3 - t * (long - 0.5)]
+    ),
   ]
   const profile = [0.66, 0.74, 0.86, 1, 1.1, 1.14, 1.08, 0.88, 0.56, 0.02]
   const count = 13
@@ -41,6 +44,7 @@ export function growSerpent(print: Blueprint): void {
     parent = print.bone(parent, curveAt(line, mix(first, 0.98, i / count)))
     bones.push(parent)
   }
+  for (const bone of bones.slice(0, 8)) print.solids.push({ bone, radius: thick * 1.1 })
   const neck1 = print.bone(base, curveAt(line, 0.22))
   const neck2 = print.bone(neck1, curveAt(line, 0.1))
   print.rig.neck.push(neck1, neck2)
@@ -90,7 +94,14 @@ export function growSerpent(print: Blueprint): void {
         const plate = 0.88 + 0.12 * Math.sin(t * 260)
         const paint = skinPaint(
           coat,
-          { up: Math.cos(angle) * 0.9 + n[1] * 0.1, far: t > 0.8 ? (t - 0.8) * 4.5 : 0, fold: 0, face: 0, grain: 1, flow: 1.4 - t * 1.6 },
+          {
+            up: Math.cos(angle) * 0.9 + n[1] * 0.1,
+            far: t > 0.8 ? (t - 0.8) * 4.5 : 0,
+            fold: 0,
+            face: 0,
+            grain: 1,
+            flow: 1.4 - t * 1.6,
+          },
           print.gloss
         )
         return { ...paint, color: scale(paint.color, mix(1, plate, below)), grain: 1 - below }
@@ -106,12 +117,23 @@ export function growSerpent(print: Blueprint): void {
         const t = mix(0.4, 0.985, v)
         const k = Math.min(count - 1, Math.max(0, ((t - first) / (0.98 - first)) * count))
         const i = Math.floor(k)
-        return i + 1 < count ? [[bones[i], 1 - (k - i)], [bones[i + 1], k - i]] : [[bones[i], 1]]
+        return i + 1 < count
+          ? [
+              [bones[i], 1 - (k - i)],
+              [bones[i + 1], k - i],
+            ]
+          : [[bones[i], 1]]
       }
       const height = mix(0.11, 0.2, rand())
       fin(print, out, {
         root: (v) => at(mix(0.4, 0.985, v)),
-        tip: (v) => add(at(mix(0.4, 0.985, v)), [0, height * (0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, v * 0.8 + 0.12))) + (v > 0.85 ? 0.05 : 0), -0.09]),
+        tip: (v) =>
+          add(at(mix(0.4, 0.985, v)), [
+            0,
+            height * (0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, v * 0.8 + 0.12))) +
+              (v > 0.85 ? 0.05 : 0),
+            -0.09,
+          ]),
         rays: 13,
         pull,
       })
@@ -120,14 +142,19 @@ export function growSerpent(print: Blueprint): void {
   growWings(print, { parent: base, root: [thick * 0.6, lie + raise * 0.5, 0.06], row: 0.3 })
 }
 
+const finPairs = (sets: Anatomy['limbSets']): number =>
+  Math.max(1, Math.floor((sets[0]?.count ?? 2) / 2))
+
 export function growSwimmer(print: Blueprint): void {
   const b = readBuild(print)
   const rand = print.roll('limbs')
   const { bodyType, genes, limbSets, tailType } = print.anatomy
   // Whales beat their flukes up and down; fish sweep their tails side to side
   const whale = bodyType === 'bulky' || (bodyType === 'muscular' && rand() < 0.3)
-  const deep = whale ? 1 : { sleek: 0.92, muscular: 1.3 }[bodyType as 'sleek' | 'muscular'] ?? 1.1
-  const slim = whale ? 1.05 : { sleek: 0.72, muscular: 0.7 }[bodyType as 'sleek' | 'muscular'] ?? 0.8
+  const deep = whale ? 1 : ({ sleek: 0.92, muscular: 1.3 }[bodyType as 'sleek' | 'muscular'] ?? 1.1)
+  const slim = whale
+    ? 1.05
+    : ({ sleek: 0.72, muscular: 0.7 }[bodyType as 'sleek' | 'muscular'] ?? 0.8)
   const half = 0.72 * b.long ** 0.8
   const w = 0.2 * b.wide ** 0.7 * slim
   const h = 0.2 * b.tall ** 0.8 * deep
@@ -181,18 +208,68 @@ export function growSwimmer(print: Blueprint): void {
   const long = mix(0.35, whale ? 0.7 : 1.05, rand() ** 1.4)
   const centre: V3 = [0, 0.02, 0.72 * half]
   const at = (x: number, y: number, z: number): V3 => [x * R, centre[1] + y * R, centre[2] + z * R]
-  print.add({ a: at(0, 0.1, 0.05), b: at(0, -0.06, 0.5 + long), ra: [0.66 * R, 0.62 * R], rb: [0.26 * R, 0.2 * R], k: 0.3 * R, bone: headBone, tag: 'muzzle', flow: [1, 1.2] })
-  const face = growHead(print, { centre, forward: [0, 0, 1], radius: R, parent: headBone, style: 'fish', flow: 1 })
+  print.add({
+    a: at(0, 0.1, 0.05),
+    b: at(0, -0.06, 0.5 + long),
+    ra: [0.66 * R, 0.62 * R],
+    rb: [0.26 * R, 0.2 * R],
+    k: 0.3 * R,
+    bone: headBone,
+    tag: 'muzzle',
+    flow: [1, 1.2],
+  })
+  const face = growHead(print, {
+    centre,
+    forward: [0, 0, 1],
+    radius: R,
+    parent: headBone,
+    style: 'fish',
+    flow: 1,
+  })
   face.reach = 0.5 + long + 0.22
-  print.add({ a: at(0, -0.3, 0.05), b: at(0, -0.32, 0.44 + long), ra: [0.52 * R, 0.24 * R], rb: [0.22 * R, 0.1 * R], k: 0.07 * R, bone: print.rig.jaw, tag: 'jaw', flow: [1, 1.2] })
+  print.add({
+    a: at(0, -0.3, 0.05),
+    b: at(0, -0.32, 0.44 + long),
+    ra: [0.52 * R, 0.24 * R],
+    rb: [0.22 * R, 0.1 * R],
+    k: 0.07 * R,
+    bone: print.rig.jaw,
+    tag: 'jaw',
+    flow: [1, 1.2],
+  })
   if (!whale) {
     // Gill cover: a plate with a lip behind the cheek
-    print.add({ a: [0.72 * w, centre[1] - 0.05 * R, 0.46 * half], ra: [0.32 * w, 0.62 * h], caps: [0.12 * half, 0.17 * half], k: 0.03, bone: headBone, twin: headBone, tag: 'head', flow: [0.95, 0.95] })
+    print.add({
+      a: [0.72 * w, centre[1] - 0.05 * R, 0.46 * half],
+      ra: [0.32 * w, 0.62 * h],
+      caps: [0.12 * half, 0.17 * half],
+      k: 0.03,
+      bone: headBone,
+      twin: headBone,
+      tag: 'head',
+      flow: [0.95, 0.95],
+    })
+  }
+
+  // Flesh gathers where the side fins leave the body
+  for (let i = 0; i < finPairs(limbSets); i++) {
+    print.add({
+      a: [0.74 * w * (1 - 0.3 * i), -0.36 * h, (0.36 - 0.58 * i) * half],
+      b: [(0.98 * w + 0.03) * (1 - 0.3 * i), -0.5 * h, (0.22 - 0.58 * i) * half],
+      ra: [0.07 * (1 - 0.35 * i), 0.055 * (1 - 0.3 * i)],
+      rb: [0.075 * (1 - 0.35 * i), 0.018],
+      k: 0.09,
+      bone: bones[i === 0 ? 0 : 2],
+      tag: 'trunk',
+      flow: [0.6, 0.6],
+    })
   }
 
   const S = mix(0.85, 1.25, genes.limb)
-  const pairs = Math.max(1, Math.floor((limbSets[0]?.count ?? 2) / 2))
-  const finBones = Array.from({ length: pairs }, (_, i) => print.pair(i === 0 ? chest : bones[2], [0.72 * w, -0.3 * h, (0.3 - 0.58 * i) * half]))
+  const pairs = finPairs(limbSets)
+  const finBones = Array.from({ length: pairs }, (_, i) =>
+    print.pair(i === 0 ? chest : bones[2], [0.72 * w, -0.3 * h, (0.3 - 0.58 * i) * half])
+  )
   const lobes = print.anatomy.tailCount === 2 || tailType === 'fur' ? 0.55 : mix(0.2, 0.45, rand())
   const sail = mix(0.75, 1.3, rand())
   const tailSize = mix(0.75, 1.25, genes.tail)
@@ -207,10 +284,16 @@ export function growSwimmer(print: Blueprint): void {
         if (!hit) continue
         if (print.bones[bone]) print.bones[bone].at = hit.p
         const reach = 0.42 * half * S * (whale ? 1.15 : 0.95) * (i === 0 ? 1 : 0.62)
-        const root = addScaled(hit.p, hit.n, -0.03)
+        const root = addScaled(hit.p, hit.n, -0.045)
         fin(print, out, {
-          root: (v) => add(root, [0, 0.02 * (1 - v), mix(0.09, -0.12, v) * half * (i === 0 ? 1 : 0.7)]),
-          tip: (v) => add(root, [m * reach * mix(1, 0.4, v), -reach * mix(0.3, 0.42, v), -reach * mix(0.5, 0.95, v)]),
+          root: (v) =>
+            add(root, [0, 0.02 * (1 - v), mix(0.09, -0.12, v) * half * (i === 0 ? 1 : 0.7)]),
+          tip: (v) =>
+            add(root, [
+              m * reach * mix(1, 0.4, v),
+              -reach * mix(0.3, 0.42, v),
+              -reach * mix(0.5, 0.95, v),
+            ]),
           rays: whale ? 1 : 6,
           pull: [[bone, 1]],
           sag: 0.02 * half,
@@ -219,23 +302,32 @@ export function growSwimmer(print: Blueprint): void {
       }
     }
     if (print.anatomy.spineCount === 0 || whale) {
-    // Back fin
-    const back = (z: number): V3 => skin.cast([0, 0.02, z * half], [0, 1, 0])?.p ?? [0, h, z * half]
-    const start = whale ? -0.2 : 0.3
-    const end = whale ? -0.42 : -0.42
-    const boneAt = (v: number): Pull => {
-      const z = mix(start, end, v)
-      return skin.pullAt(back(z))
-    }
-    const dorsal = Array.from({ length: 9 }, (_, i) => back(mix(start, end, i / 8)))
-    const pulls = Array.from({ length: 9 }, (_, i) => boneAt(i / 8))
-    const height = (whale ? 0.16 : 0.27) * half * sail
-    fin(print, out, {
-      root: (v) => add(curveAt(dorsal, v), [0, -0.012, 0]),
-      tip: (v) => add(curveAt(dorsal, v), [0, height * (whale ? 1 - 0.8 * v : 0.45 + 0.75 * Math.sin(Math.PI * Math.min(1, v * 0.7 + 0.18)) - 0.3 * v), -height * mix(0.75, 0.55, v)]),
-      rays: whale ? 1 : 9,
-      pull: (_u, v) => pulls[Math.round(v * 8)],
-    })
+      // Back fin
+      const back = (z: number): V3 =>
+        skin.cast([0, 0.02, z * half], [0, 1, 0])?.p ?? [0, h, z * half]
+      const start = whale ? -0.2 : 0.3
+      const end = whale ? -0.42 : -0.42
+      const boneAt = (v: number): Pull => {
+        const z = mix(start, end, v)
+        return skin.pullAt(back(z))
+      }
+      const dorsal = Array.from({ length: 9 }, (_, i) => back(mix(start, end, i / 8)))
+      const pulls = Array.from({ length: 9 }, (_, i) => boneAt(i / 8))
+      const height = (whale ? 0.16 : 0.27) * half * sail
+      fin(print, out, {
+        root: (v) => add(curveAt(dorsal, v), [0, -0.012, 0]),
+        tip: (v) =>
+          add(curveAt(dorsal, v), [
+            0,
+            height *
+              (whale
+                ? 1 - 0.8 * v
+                : 0.45 + 0.75 * Math.sin(Math.PI * Math.min(1, v * 0.7 + 0.18)) - 0.3 * v),
+            -height * mix(0.75, 0.55, v),
+          ]),
+        rays: whale ? 1 : 9,
+        pull: (_u, v) => pulls[Math.round(v * 8)],
+      })
     }
     // Tail fin: two lobes, upright for fish, level for whales
     const end5 = spot(5)
@@ -249,7 +341,10 @@ export function growSwimmer(print: Blueprint): void {
     fin(print, out, {
       root: (v) => {
         const k = (v * 2 - 1) * 0.02
-        return add(end5, whale ? [k * half * 3, 0, -0.03 * half] : [0, k * half * 3.4, -0.03 * half])
+        return add(
+          end5,
+          whale ? [k * half * 3, 0, -0.03 * half] : [0, k * half * 3.4, -0.03 * half]
+        )
       },
       tip: (v) => add(end5, lobe(v)),
       rays: whale ? 2 : 10,

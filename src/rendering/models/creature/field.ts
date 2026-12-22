@@ -86,6 +86,8 @@ export class Flesh {
   readonly max: V3
   /** Typical radius, for how far its pull on the skin reaches. */
   readonly girth: number
+  /** How close to this flesh, beyond the closest, still feels its bone. */
+  readonly reach: number
 
   constructor(shape: FleshShape) {
     const { a } = shape
@@ -117,6 +119,7 @@ export class Flesh {
     this.flow0 = shape.flow?.[0] ?? 0
     this.flow1 = shape.flow?.[1] ?? this.flow0
     this.girth = (this.wa + this.ha + this.wb + this.hb) / 4
+    this.reach = 0.035 + 0.55 * this.girth
     this.min = [0, 0, 0]
     this.max = [0, 0, 0]
     for (let i = 0; i < 3; i++) {
@@ -156,6 +159,20 @@ export class Flesh {
     const gu = qu / h
     const go = qo / cap
     return (k0 * (k0 - 1)) / Math.sqrt(gs * gs + gu * gu + go * go)
+  }
+
+  /** Whether a point is near enough to matter to the skin there. */
+  near(x: number, y: number, z: number): boolean {
+    const m = this.reach + 0.05
+    const { min, max } = this
+    return (
+      x > min[0] - m &&
+      x < max[0] + m &&
+      y > min[1] - m &&
+      y < max[1] + m &&
+      z > min[2] - m &&
+      z < max[2] + m
+    )
   }
 
   /** Where along its axis (0..1) a point is. */
@@ -302,31 +319,40 @@ function lastAtMost(lines: Float64Array, v: number): number {
   return low
 }
 
+// The cell the last read fell in: the next one is nearly always close by
+let hintX = 0
+let hintY = 0
+let hintZ = 0
+
+/** The cell of `lines` that holds `v`, walking from `hint`. */
+function cellOf(lines: Float64Array, v: number, hint: number): number {
+  let i = hint < lines.length - 1 ? hint : lines.length - 2
+  while (i > 0 && lines[i] > v) i--
+  while (i < lines.length - 2 && lines[i + 1] < v) i++
+  return i
+}
+
 /** The field between grid points. */
 export function readField(grid: FieldGrid, x: number, y: number, z: number): number {
   const { xs, ys, zs, values } = grid
   const nx = xs.length
-  const ny = ys.length
-  const i = Math.min(xs.length - 2, lastAtMost(xs, x))
-  const j = Math.min(ys.length - 2, lastAtMost(ys, y))
-  const k = Math.min(zs.length - 2, lastAtMost(zs, z))
+  const i = cellOf(xs, x, hintX)
+  const j = cellOf(ys, y, hintY)
+  const k = cellOf(zs, z, hintZ)
+  hintX = i
+  hintY = j
+  hintZ = k
   const u = Math.min(1, Math.max(0, (x - xs[i]) / (xs[i + 1] - xs[i])))
   const v = Math.min(1, Math.max(0, (y - ys[j]) / (ys[j + 1] - ys[j])))
   const w = Math.min(1, Math.max(0, (z - zs[k]) / (zs[k + 1] - zs[k])))
-  const at = i + nx * (j + ny * k)
-  const up = nx
-  const on = nx * ny
-  const near = mix(
-    mix(values[at], values[at + 1], u),
-    mix(values[at + up], values[at + up + 1], u),
-    v
-  )
-  const far = mix(
-    mix(values[at + on], values[at + on + 1], u),
-    mix(values[at + on + up], values[at + on + up + 1], u),
-    v
-  )
-  return mix(near, far, w)
+  const at = i + nx * (j + ys.length * k)
+  const on = at + nx * ys.length
+  const a = values[at] + (values[at + 1] - values[at]) * u
+  const b = values[at + nx] + (values[at + nx + 1] - values[at + nx]) * u
+  const c = values[on] + (values[on + 1] - values[on]) * u
+  const d = values[on + nx] + (values[on + nx + 1] - values[on + nx]) * u
+  const near = a + (b - a) * v
+  return near + (c + (d - c) * v - near) * w
 }
 
 export type FieldMesh = { positions: number[]; normals: number[]; indices: number[] }
@@ -452,9 +478,9 @@ function fieldNormals(grid: FieldGrid, positions: number[]): number[] {
     const x = positions[v]
     const y = positions[v + 1]
     const z = positions[v + 2]
-    const ex = 0.75 * cellAt(xs, x)
-    const ey = 0.75 * cellAt(ys, y)
-    const ez = 0.75 * cellAt(zs, z)
+    const ex = 0.75 * cellAt(xs, x, hintX)
+    const ey = 0.75 * cellAt(ys, y, hintY)
+    const ez = 0.75 * cellAt(zs, z, hintZ)
     const gx = (readField(grid, x + ex, y, z) - readField(grid, x - ex, y, z)) / ex
     const gy = (readField(grid, x, y + ey, z) - readField(grid, x, y - ey, z)) / ey
     const gz = (readField(grid, x, y, z + ez) - readField(grid, x, y, z - ez)) / ez
@@ -464,7 +490,7 @@ function fieldNormals(grid: FieldGrid, positions: number[]): number[] {
   return normals
 }
 
-function cellAt(lines: Float64Array, v: number): number {
-  const i = Math.min(lines.length - 2, lastAtMost(lines, v))
+function cellAt(lines: Float64Array, v: number, hint: number): number {
+  const i = cellOf(lines, v, hint)
   return lines[i + 1] - lines[i]
 }
