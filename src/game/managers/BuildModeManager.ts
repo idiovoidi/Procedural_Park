@@ -7,6 +7,8 @@ import {
   type BuildResult,
   type BuildTarget,
   type BuildTool,
+  costLabel,
+  describeMaterials,
   GROUND_LABELS,
   TOOL_LABELS,
 } from '@systems/build'
@@ -122,7 +124,7 @@ export class BuildModeManager {
           tool === 'ground'
             ? `Ground: ${GROUND_LABELS[this.controller.getGroundType()]}`
             : `${TOOL_LABELS[tool]}${this.controller.toolLock(tool) ? ' 🔒' : ''}`,
-        cost: this.controller.toolCost(tool),
+        cost: costLabel(this.controller.toolCost(tool), this.controller.toolMaterials(tool)),
       }))
     )
     hud.setActive(this.controller.getTool())
@@ -280,10 +282,12 @@ export class BuildModeManager {
     if (target.action === 'remove') {
       parts.push(`Remove ${target.label}`)
       if (target.refund > 0) parts.push(`+🪙 ${target.refund}`)
+      if (target.materialRefund) parts.push(`+${describeMaterials(target.materialRefund)}`)
     } else {
       parts.push(`${target.action === 'replace' ? 'Replace with' : 'Build'} ${target.label}`)
       const net = target.cost - target.refund
       if (net > 0) parts.push(`-🪙 ${net}`)
+      if (target.materials) parts.push(`-${describeMaterials(target.materials)}`)
     }
     hud.setStatus(parts.join('  '), 'good')
   }
