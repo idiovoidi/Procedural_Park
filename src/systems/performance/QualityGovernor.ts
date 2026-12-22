@@ -14,14 +14,16 @@ export interface QualityPreset {
   /** Cap on the renderer's pixel ratio (a cheap way to cut fill cost on dense screens). */
   pixelRatio: number
   shadows: boolean
+  /** Share of the grass that is drawn (0..1). */
+  foliage: number
   /** Residents farther than this from the camera are left frozen (metres). */
   residentRange: number
 }
 
 export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
-  0: { pixelRatio: 1, shadows: false, residentRange: 35 },
-  1: { pixelRatio: 1.5, shadows: true, residentRange: 50 },
-  2: { pixelRatio: 2, shadows: true, residentRange: 70 },
+  0: { pixelRatio: 1, shadows: false, foliage: 0.3, residentRange: 35 },
+  1: { pixelRatio: 1.5, shadows: true, foliage: 0.65, residentRange: 50 },
+  2: { pixelRatio: 2, shadows: true, foliage: 1, residentRange: 70 },
 }
 
 export interface GovernorOptions {

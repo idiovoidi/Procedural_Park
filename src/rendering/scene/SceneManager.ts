@@ -1,7 +1,10 @@
 import { disposeThreeObject, log } from '@core/utils'
 import { type ShaderConfig, ShaderManager } from '@rendering/shaders'
+import { themeFor } from '@rendering/world/themes'
+import { WorldView } from '@rendering/world/WorldView'
 import { parkFootprints } from '@systems/layout/park-sites'
 import { WorldLayout } from '@systems/layout/WorldLayout'
+import { HUB_ID } from '@systems/maps'
 import { TerrainSystem } from '@systems/terrain'
 import { buildTrackPath, type StationDef, trackFootprints } from '@systems/track/track-path'
 import * as THREE from 'three'
@@ -27,11 +30,8 @@ export class SceneManager {
   private trackObject: THREE.Object3D | null = null
   public environmentInteractions: EnvironmentInteractions
   public parkStructures: ParkStructures
-  private directionalLight: THREE.DirectionalLight
-  private ambientLight: THREE.AmbientLight
-  /** Soft sky/ground fill so the undersides of foliage and rocks are not pitch black. */
-  private hemisphereLight: THREE.HemisphereLight
-  public sky: THREE.Mesh | null = null
+  /** Light, sky, air and grass round the camera. */
+  private world: WorldView
   private shaderManager: ShaderManager
   private onShaderManagerRecreated: ((manager: ShaderManager) => void) | null = null
   private currentDayNightMode: 'day' | 'night' = 'day'
@@ -40,8 +40,6 @@ export class SceneManager {
   constructor(container: HTMLElement) {
     // Scene setup
     this.scene = new THREE.Scene()
-    this.scene.background = new THREE.Color('#4a6b5a') // Much lighter initial background
-    this.scene.fog = new THREE.Fog(0x4a6b5a, 50, 450)
 
     // Clear any existing Three.js canvas to prevent WebGL context conflicts
     const existingCanvas = container.querySelector('canvas')
@@ -66,14 +64,7 @@ export class SceneManager {
     this.terrainSystem = new TerrainSystem(this.scene)
     this.environmentInteractions = new EnvironmentInteractions(this.scene)
 
-    // Initialize lights
-    this.directionalLight = new THREE.DirectionalLight(0xffffff, 2.2)
-    this.ambientLight = new THREE.AmbientLight(0x406080, 0.6)
-    this.hemisphereLight = new THREE.HemisphereLight(0xaac4dc, 0x4a5a38, 0.6)
-
-    // Setup lighting
-    this.setupLighting()
-    this.setDayNightMode('day')
+    this.world = new WorldView(this.scene, this.renderer, themeFor(HUB_ID))
 
     // Generate sophisticated terrain first
     this.terrainSystem.generateTerrain(42)
@@ -129,62 +120,22 @@ export class SceneManager {
     if (this.trackObject) this.trackObject.visible = visible
   }
 
-  /** Rebuild the ground: the hub (seed 42, flat park) or an expedition map (open wilds). */
-  public loadTerrain(seed: number, hub: boolean): void {
-    this.terrainSystem.generateTerrain(seed, hub)
-  }
-
-  private setupLighting() {
-    this.directionalLight.position.set(5, 10, 3)
-    this.directionalLight.castShadow = true
-    this.directionalLight.shadow.mapSize.width = 2048
-    this.directionalLight.shadow.mapSize.height = 2048
-    this.directionalLight.shadow.camera.near = 0.5
-    this.directionalLight.shadow.camera.far = 50
-    this.directionalLight.shadow.camera.left = -20
-    this.directionalLight.shadow.camera.right = 20
-    this.directionalLight.shadow.camera.top = 20
-    this.directionalLight.shadow.camera.bottom = -20
-
-    this.scene.add(this.directionalLight, this.ambientLight, this.hemisphereLight)
+  /** Go to a map: the hub (seed 42, flat park) or an expedition's own land, light and air. */
+  public loadTerrain(seed: number, mapId: string): void {
+    const theme = themeFor(mapId)
+    this.terrainSystem.generateTerrain(seed, mapId === HUB_ID, theme)
+    this.world.setTheme(theme)
   }
 
   public getDayNightMode(): 'day' | 'night' {
     return this.currentDayNightMode
   }
 
-  public setDayNightMode(mode: 'day' | 'night') {
+  /** Bring on day or night: a few seconds of dusk or dawn, or `instant`ly. */
+  public setDayNightMode(mode: 'day' | 'night', instant = false) {
     this.currentDayNightMode = mode
-    if (mode === 'day') {
-      this.directionalLight.color.set(0xffffff)
-      this.directionalLight.intensity = 2.2
-      this.ambientLight.color.set(0x406080)
-      this.ambientLight.intensity = 0.6
-      this.hemisphereLight.intensity = 0.6
-      if (this.scene.fog) {
-        this.scene.fog.color.set(0x87ceeb)
-        ;(this.scene.fog as THREE.Fog).near = 50
-        ;(this.scene.fog as THREE.Fog).far = 450
-      }
-      this.scene.background = new THREE.Color(0x87ceeb)
-    } else {
-      this.directionalLight.color.set(0x406080)
-      this.directionalLight.intensity = 1.2 // Brighter night lighting
-      this.ambientLight.color.set(0x203040) // Lighter night ambient
-      this.ambientLight.intensity = 0.5
-      this.hemisphereLight.intensity = 0.15
-      if (this.scene.fog) {
-        this.scene.fog.color.set(0x2a3a4a) // Much lighter night fog
-        ;(this.scene.fog as THREE.Fog).near = 50
-        ;(this.scene.fog as THREE.Fog).far = 450
-      }
-      this.scene.background = new THREE.Color(0x2a3a4a) // Lighter night background
-    }
+    this.world.setNight(mode === 'night', instant)
   }
-
-  // Removed createGround() - now handled by TerrainSystem
-
-  // Removed createEnvironment() - now handled by TerrainSystem
 
   public render(camera: THREE.Camera, deltaTime: number = 0) {
     // Update shader manager's camera reference without destroying pipeline
@@ -192,11 +143,15 @@ export class SceneManager {
       this.shaderManager.setCamera(camera)
     }
 
+    this.world.follow(camera)
+    this.terrainSystem.follow(camera.position)
+
     // Use shader manager for rendering with post-processing
     this.shaderManager.render(deltaTime)
   }
 
-  public update(time: number) {
+  public update(time: number, deltaSeconds = 0) {
+    this.world.update(time, deltaSeconds)
     // Update park structure animations
     if (this.parkStructures) {
       this.parkStructures.update(time)
@@ -261,10 +216,10 @@ export class SceneManager {
   }
 
   /** Apply a graphics quality: pixel density cap and shadows. Costs a resize, so call it rarely. */
-  public setQuality(preset: { pixelRatio: number; shadows: boolean }): void {
+  public setQuality(preset: { pixelRatio: number; shadows: boolean; foliage: number }): void {
     this.pixelRatioCap = preset.pixelRatio
     this.renderer.shadowMap.enabled = preset.shadows
-    this.directionalLight.castShadow = preset.shadows
+    this.world.setQuality(preset.shadows, preset.foliage)
     // Shadow-casting changes need every material to be rebuilt once.
     this.scene.traverse((o) => {
       const m = (o as THREE.Mesh).material
@@ -326,6 +281,8 @@ export class SceneManager {
     if (this.shaderManager) {
       this.shaderManager.dispose()
     }
+
+    this.world.dispose()
 
     if (this.terrainSystem) {
       this.terrainSystem.dispose()

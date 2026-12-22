@@ -1,157 +1,173 @@
-import { TAU } from '@core/constants'
-import { disposeThreeObject } from '@core/utils'
+import { GroundMap } from '@rendering/world/ground-map'
+import { buildLand } from '@rendering/world/land'
+import type { Scatter } from '@rendering/world/scatter'
+import { themeFor, type WorldTheme } from '@rendering/world/themes'
+import { buildWater } from '@rendering/world/water'
+import { buildLandmarks, growWilds, type WildsContext } from '@rendering/world/wilds'
 import * as THREE from 'three'
-import { BIOME_CONFIGS, generateBiomeMap } from './biome-generator'
-import { createRng } from './noise-utils'
-import { createHeightSampler, MAP_SIZE } from './terrain-height'
-import { buildLandmarks } from './terrain-landmarks'
-import { buildTerrainMesh, buildWater } from './terrain-mesh'
-import { buildMountainRing } from './terrain-props'
-import { type ScatterContext, scatterProps } from './terrain-scatter'
+import { generateBiomeMap } from './biome-generator'
+import { noise2D } from './noise-utils'
+import { createHeightSampler, MAP_SIZE, wildness } from './terrain-height'
 import type { BiomeType } from './types'
 
+/** Cells along each side of the biome grid. */
+const BIOME_CELLS = 100
+/** The kept lawn of the park, sRGB, and how tall it stands (0..1). */
+const LAWN = new THREE.Color(0x6f8f3f)
+const LAWN_GRASS = 0.46
+/** Water reaches well past the land, to the feet of the mountains. */
+const WATER_SPAN = 2.6
+
+/** Everything built for one map. The hub's is kept while the player is away. */
+interface Land {
+  group: THREE.Group
+  ground: GroundMap
+  wilds: Scatter
+  heightAt: (x: number, z: number) => number
+  biomes: BiomeType[][]
+}
+
 export class TerrainSystem {
-  private scene: THREE.Scene
-  private terrainGroup: THREE.Group
-  private mountains: THREE.Mesh | null = null
-  private biomeMap: BiomeType[][] = []
-  private currentBiomes: Set<BiomeType> = new Set()
-  private heightSampler: (x: number, z: number) => number = () => 0
+  private readonly scene: THREE.Scene
   private readonly mapSize = MAP_SIZE
-  /** Cells along each side of the biome grid. */
-  private readonly resolution = 100
-  /** Quads along each side of the rendered mesh. */
-  private readonly meshSegments = 150
+  private hub: Land | null = null
+  private away: Land | null = null
+  private current: Land | null = null
 
   constructor(scene: THREE.Scene) {
     this.scene = scene
-    this.terrainGroup = new THREE.Group()
-    this.terrainGroup.name = 'Terrain'
-    this.scene.add(this.terrainGroup)
-    this.addDistantMountains()
   }
 
   /** `hub` keeps the flat park at the centre; expedition maps pass false for open wilds. */
-  public generateTerrain(seed: number = 42, hub = true) {
-    this.clearTerrain()
-
-    this.heightSampler = createHeightSampler(seed, hub)
-    this.biomeMap = generateBiomeMap(this.sampleHeightGrid(), this.resolution, seed + 1000)
-
-    this.currentBiomes.clear()
-    for (let x = 0; x < this.resolution; x++) {
-      for (let z = 0; z < this.resolution; z++) {
-        this.currentBiomes.add(this.biomeMap[x][z])
-      }
+  public generateTerrain(seed: number = 42, hub = true, theme: WorldTheme = themeFor('hub')) {
+    if (this.current) this.current.group.visible = false
+    if (this.away) {
+      this.discard(this.away)
+      this.away = null
     }
-
-    this.terrainGroup.add(
-      buildTerrainMesh({
-        mapSize: this.mapSize,
-        segments: this.meshSegments,
-        heightAt: this.heightSampler,
-        groundColorAt: (x, z, out) => this.blendGroundColor(x, z, out),
-      }),
-      buildWater(this.mapSize * 2.4)
-    )
-
-    const context: ScatterContext = {
-      seed: seed + 2000,
-      mapSize: this.mapSize,
-      heightAt: (x, z) => this.getHeightAt(x, z),
-      biomeAt: (x, z) => this.getBiomeAt(x, z),
+    let land = hub ? this.hub : null
+    if (!land) {
+      land = this.build(seed, hub, theme)
+      this.scene.add(land.group)
+      if (hub) this.hub = land
+      else this.away = land
     }
-    this.terrainGroup.add(scatterProps(context), buildLandmarks(context))
-
-    this.updateSceneLighting()
+    land.group.visible = true
+    land.ground.commit()
+    this.current = land
   }
 
-  private clearTerrain() {
-    while (this.terrainGroup.children.length > 0) {
-      const child = this.terrainGroup.children[0]
-      this.terrainGroup.remove(child)
-      disposeThreeObject(child)
+  private build(seed: number, hub: boolean, theme: WorldTheme): Land {
+    const heightAt = createHeightSampler(seed, { flatPark: hub, ...theme.land })
+    const biomes = generateBiomeMap(
+      this.sampleHeights(heightAt),
+      BIOME_CELLS,
+      seed + 1000,
+      theme.biome
+    )
+    const ground = new GroundMap(this.mapSize)
+    ground.fill(heightAt, this.groundPainter(biomes, theme, hub))
+
+    const context: WildsContext = {
+      seed: seed + 2000,
+      mapSize: this.mapSize,
+      theme,
+      hub,
+      heightAt,
+      biomeAt: (x, z) => this.lookup(biomes, x, z),
     }
-    this.currentBiomes.clear()
+    const wilds = growWilds(context)
+    const group = new THREE.Group()
+    group.name = 'Terrain'
+    group.add(
+      buildLand(this.mapSize, heightAt),
+      buildWater(this.mapSize * WATER_SPAN, theme.water),
+      wilds.build(),
+      buildLandmarks(context)
+    )
+    return { group, ground, wilds, heightAt, biomes }
+  }
+
+  /** The colour, stoniness and grass of any spot: neighbouring biomes fade into each other. */
+  private groundPainter(biomes: BiomeType[][], theme: WorldTheme, hub: boolean) {
+    const looks = Object.fromEntries(
+      Object.entries(theme.ground).map(([biome, look]) => [
+        biome,
+        { ...look, color: new THREE.Color(look.tint) },
+      ])
+    ) as unknown as Record<BiomeType, { color: THREE.Color; grass: number; rock: number }>
+    const last = BIOME_CELLS - 1.001
+    return (x: number, z: number, out: THREE.Color) => {
+      const fx = Math.min(last, Math.max(0, (x / this.mapSize + 0.5) * BIOME_CELLS - 0.5))
+      const fz = Math.min(last, Math.max(0, (z / this.mapSize + 0.5) * BIOME_CELLS - 0.5))
+      const x0 = Math.floor(fx)
+      const z0 = Math.floor(fz)
+      const tx = fx - x0
+      const tz = fz - z0
+      out.setRGB(0, 0, 0)
+      let grass = 0
+      let rock = 0
+      for (const [cx, cz, w] of [
+        [x0, z0, (1 - tx) * (1 - tz)],
+        [x0 + 1, z0, tx * (1 - tz)],
+        [x0, z0 + 1, (1 - tx) * tz],
+        [x0 + 1, z0 + 1, tx * tz],
+      ]) {
+        const look = looks[biomes[cx][cz]]
+        out.r += look.color.r * w
+        out.g += look.color.g * w
+        out.b += look.color.b * w
+        grass += look.grass * w
+        rock += look.rock * w
+      }
+      if (hub) {
+        const kept = 1 - wildness(x, z)
+        out.lerp(LAWN, kept * 0.85)
+        grass += (LAWN_GRASS - grass) * kept
+        rock *= 1 - kept
+      }
+      // Tussocks and thin places
+      grass *= 0.8 + 0.45 * noise2D(x * 0.13, z * 0.13)
+      return { rock, grass }
+    }
+  }
+
+  private discard(land: Land): void {
+    land.wilds.dispose()
+    for (const child of [...land.group.children]) {
+      const meshes = child instanceof THREE.Mesh ? [child] : child.children
+      for (const mesh of meshes as THREE.Mesh[]) {
+        // Giants share their shape with the woods; every other mesh here is this map's own
+        if (mesh.geometry && !SHARED_SHAPES.has(mesh.name)) mesh.geometry.dispose()
+      }
+    }
+    land.ground.dispose()
+    land.group.removeFromParent()
   }
 
   public dispose() {
-    this.clearTerrain()
-    if (this.mountains) {
-      disposeThreeObject(this.mountains)
-      this.mountains = null
-    }
-    this.scene.remove(this.terrainGroup)
+    for (const land of [this.hub, this.away]) if (land) this.discard(land)
+    this.hub = null
+    this.away = null
+    this.current = null
+  }
+
+  /** The paths, paving, lamplight and grass of the map on screen. */
+  public getGround(): GroundMap | null {
+    return this.current?.ground ?? null
+  }
+
+  /** Skip drawing plants too far off to see. Call once a frame. */
+  public follow(eye: THREE.Vector3): void {
+    this.current?.wilds.cull(eye)
   }
 
   /** Heights at the centre of each biome cell, indexed [x][z]. */
-  private sampleHeightGrid(): number[][] {
-    const grid: number[][] = []
-    for (let x = 0; x < this.resolution; x++) {
-      grid[x] = []
-      for (let z = 0; z < this.resolution; z++) {
-        const wx = ((x + 0.5) / this.resolution - 0.5) * this.mapSize
-        const wz = ((z + 0.5) / this.resolution - 0.5) * this.mapSize
-        grid[x][z] = this.heightSampler(wx, wz)
-      }
-    }
-    return grid
-  }
-
-  /** Bilinear blend of the four nearest cells' ground colours, so biomes fade into each other. */
-  private blendGroundColor(x: number, z: number, out: THREE.Color) {
-    const fx = Math.min(
-      this.resolution - 1.001,
-      Math.max(0, ((x + this.mapSize / 2) / this.mapSize) * this.resolution - 0.5)
+  private sampleHeights(heightAt: (x: number, z: number) => number): number[][] {
+    const at = (i: number) => ((i + 0.5) / BIOME_CELLS - 0.5) * this.mapSize
+    return Array.from({ length: BIOME_CELLS }, (_, x) =>
+      Array.from({ length: BIOME_CELLS }, (_, z) => heightAt(at(x), at(z)))
     )
-    const fz = Math.min(
-      this.resolution - 1.001,
-      Math.max(0, ((z + this.mapSize / 2) / this.mapSize) * this.resolution - 0.5)
-    )
-    const x0 = Math.floor(fx)
-    const z0 = Math.floor(fz)
-    const tx = fx - x0
-    const tz = fz - z0
-
-    const corner = (cx: number, cz: number) => BIOME_CONFIGS[this.biomeMap[cx][cz]].groundColor
-    out.setRGB(0, 0, 0)
-    const weights: Array<[number, number, number]> = [
-      [x0, z0, (1 - tx) * (1 - tz)],
-      [x0 + 1, z0, tx * (1 - tz)],
-      [x0, z0 + 1, (1 - tx) * tz],
-      [x0 + 1, z0 + 1, tx * tz],
-    ]
-    for (const [cx, cz, w] of weights) {
-      const c = corner(cx, cz)
-      out.r += c.r * w
-      out.g += c.g * w
-      out.b += c.b * w
-    }
-  }
-
-  private updateSceneLighting() {
-    // Dominant biome among the cells the player can actually see (skip the sunken map edge)
-    const counts = new Map<BiomeType, number>()
-    const margin = Math.floor(this.resolution * 0.125)
-    for (let x = margin; x < this.resolution - margin; x++) {
-      for (let z = margin; z < this.resolution - margin; z++) {
-        const biome = this.biomeMap[x][z]
-        counts.set(biome, (counts.get(biome) ?? 0) + 1)
-      }
-    }
-
-    let dominant: BiomeType = 'forest'
-    let max = 0
-    for (const [biome, count] of counts) {
-      if (count > max) {
-        max = count
-        dominant = biome
-      }
-    }
-
-    const config = BIOME_CONFIGS[dominant]
-    this.scene.background = config.fogColor
-    this.scene.fog = new THREE.Fog(config.fogColor.getHex(), 60, 380)
   }
 
   /**
@@ -163,36 +179,22 @@ export class TerrainSystem {
   }
 
   public getHeightAt(x: number, z: number): number {
-    return this.heightSampler(x, z)
+    return this.current?.heightAt(x, z) ?? 0
+  }
+
+  private lookup(biomes: BiomeType[][], x: number, z: number): BiomeType {
+    const cx = Math.floor((x / this.mapSize + 0.5) * BIOME_CELLS)
+    const cz = Math.floor((z / this.mapSize + 0.5) * BIOME_CELLS)
+    return biomes[cx]?.[cz] ?? 'forest'
   }
 
   public getBiomeAt(x: number, z: number): BiomeType {
-    const mapX = Math.floor(((x + this.mapSize / 2) / this.mapSize) * this.resolution)
-    const mapZ = Math.floor(((z + this.mapSize / 2) / this.mapSize) * this.resolution)
-
-    if (mapX >= 0 && mapX < this.resolution && mapZ >= 0 && mapZ < this.resolution) {
-      return this.biomeMap[mapX][mapZ]
-    }
-    return 'forest'
+    return this.current ? this.lookup(this.current.biomes, x, z) : 'forest'
   }
 
   public getCurrentBiomes(): BiomeType[] {
-    return Array.from(this.currentBiomes)
-  }
-
-  private addDistantMountains() {
-    const mesh = new THREE.Mesh(
-      buildMountainRing(createRng(7), this.mapSize * 1.1, 22),
-      new THREE.MeshStandardMaterial({
-        vertexColors: true,
-        flatShading: true,
-        roughness: 1,
-        metalness: 0,
-      })
-    )
-    mesh.name = 'DistantMountains'
-    mesh.rotation.y = TAU * 0.13
-    this.mountains = mesh
-    this.scene.add(mesh)
+    return [...new Set(this.current?.biomes.flat() ?? [])]
   }
 }
+
+const SHARED_SHAPES = new Set(['AncientTree', 'CrystalSpire'])

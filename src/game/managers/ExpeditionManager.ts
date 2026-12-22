@@ -50,7 +50,7 @@ export class ExpeditionManager {
     const experiment = creatures.getExperimentCreature()
 
     if (mapId === HUB_ID) {
-      scene.loadTerrain(HUB_TERRAIN_SEED, true)
+      scene.loadTerrain(HUB_TERRAIN_SEED, HUB_ID)
       scene.setHubVisible(true)
       build.setHubOpen(true)
       residents.setVisible(true)
@@ -68,7 +68,7 @@ export class ExpeditionManager {
     build.setHubOpen(false)
     residents.setVisible(false)
     if (experiment) experiment.group.visible = false
-    scene.loadTerrain(def.seed, false)
+    scene.loadTerrain(def.seed, def.id)
     creatures.spawnFounders(generateWildPopulation(def), ARRIVAL)
     capture.applyCaptured() // founders already crated stay gone
     camera.teleport(ARRIVAL.x, ARRIVAL.z)

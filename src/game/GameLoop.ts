@@ -125,7 +125,7 @@ export class GameLoop {
       this.updateMiniMap()
 
       // Update park animations
-      scene.update(now / 1000)
+      scene.update(now / 1000, dt)
     }
 
     // Update multiplayer (even when paused for connection state)
