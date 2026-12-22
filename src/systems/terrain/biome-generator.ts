@@ -1,86 +1,15 @@
-import * as THREE from 'three'
 import { createRng, noise2D } from './noise-utils'
-import type { BiomeConfig, BiomeType } from './types'
+import type { BiomeType } from './types'
 
-export const BIOME_CONFIGS: Record<BiomeType, BiomeConfig> = {
-  forest: {
-    name: 'Enchanted Forest',
-    groundColor: new THREE.Color(0x4a6b3f), // Lighter forest green
-    fogColor: new THREE.Color(0x5a7f5a), // Lighter forest fog
-    fogDensity: 0.02,
-    ambientLightColor: new THREE.Color(0x5a7b5a),
-    directionalLightColor: new THREE.Color(0xffffff),
-    vegetationDensity: 0.8,
-    rockDensity: 0.3,
-    waterLevel: -0.5,
-    specialFeatures: ['ancient_trees', 'mushroom_rings', 'fireflies'],
-  },
-  meadow: {
-    name: 'Sunlit Meadow',
-    groundColor: new THREE.Color(0x6a8b4f), // Brighter meadow green
-    fogColor: new THREE.Color(0x87ceeb),
-    fogDensity: 0.01,
-    ambientLightColor: new THREE.Color(0x87ceeb),
-    directionalLightColor: new THREE.Color(0xffeaa7),
-    vegetationDensity: 0.6,
-    rockDensity: 0.1,
-    waterLevel: -1.0,
-    specialFeatures: ['flower_patches', 'tall_grass', 'butterflies'],
-  },
-  rocky: {
-    name: 'Stone Peaks',
-    groundColor: new THREE.Color(0x7a7a7a), // Lighter stone gray
-    fogColor: new THREE.Color(0x696969),
-    fogDensity: 0.015,
-    ambientLightColor: new THREE.Color(0x708090),
-    directionalLightColor: new THREE.Color(0xffd700),
-    vegetationDensity: 0.2,
-    rockDensity: 0.9,
-    waterLevel: -2.0,
-    specialFeatures: ['stone_arches', 'crystal_formations', 'wind_erosion'],
-  },
-  wetland: {
-    name: 'Mystic Wetlands',
-    groundColor: new THREE.Color(0x4f6f4f), // Lighter wetland green
-    fogColor: new THREE.Color(0x6f8f8f), // Lighter wetland fog
-    fogDensity: 0.025,
-    ambientLightColor: new THREE.Color(0x4682b4),
-    directionalLightColor: new THREE.Color(0xe6e6fa),
-    vegetationDensity: 0.7,
-    rockDensity: 0.2,
-    waterLevel: 0.2,
-    specialFeatures: ['lily_pads', 'mist_effects', 'glowing_plants'],
-  },
-  crystal_cave: {
-    name: 'Crystal Caverns',
-    groundColor: new THREE.Color(0x3a3a5e), // Much lighter cave floor
-    fogColor: new THREE.Color(0x46516e), // Lighter crystal cave fog
-    fogDensity: 0.03,
-    ambientLightColor: new THREE.Color(0x5a5a9a),
-    directionalLightColor: new THREE.Color(0xda70d6),
-    vegetationDensity: 0.1,
-    rockDensity: 0.4,
-    waterLevel: -1.5,
-    specialFeatures: ['crystal_clusters', 'glowing_veins', 'stalactites'],
-  },
-  floating_islands: {
-    name: 'Sky Islands',
-    groundColor: new THREE.Color(0x8fbc8f),
-    fogColor: new THREE.Color(0x87ceeb),
-    fogDensity: 0.005,
-    ambientLightColor: new THREE.Color(0x87ceeb),
-    directionalLightColor: new THREE.Color(0xffffff),
-    vegetationDensity: 0.5,
-    rockDensity: 0.3,
-    waterLevel: -10.0,
-    specialFeatures: ['floating_rocks', 'wind_currents', 'cloud_wisps'],
-  },
-}
-
+/**
+ * Work out which biome each cell of the map is, from how high it lies and two slow noise fields.
+ * `lean` lets a map favour its own kinds (see the themes in `src/rendering/world/themes.ts`).
+ */
 export function generateBiomeMap(
   heightMap: number[][],
   resolution: number,
-  seed: number
+  seed: number,
+  lean?: (natural: BiomeType, height: number, noise: number) => BiomeType
 ): BiomeType[][] {
   const rand = createRng(seed)
   const biomeMap: BiomeType[][] = []
@@ -111,6 +40,7 @@ export function generateBiomeMap(
         biome = 'floating_islands'
       }
 
+      if (lean) biome = lean(biome, height, noise2D(x * 0.09 + 50, z * 0.09 + 20) * 0.5 + 0.5)
       biomeMap[x][z] = biome
     }
   }

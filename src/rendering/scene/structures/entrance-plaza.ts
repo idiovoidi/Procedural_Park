@@ -1,183 +1,187 @@
 import { TAU } from '@core/constants'
+import { Kit, PAINT } from '@rendering/world/kit'
+import { createPoolMaterial } from '@rendering/world/water'
+import { PLAZA_SITE } from '@systems/layout/park-sites'
 import * as THREE from 'three'
+import { type Structure, setDown } from './structure'
 
-export function buildEntrancePlaza(): THREE.Group {
-  const plazaGroup = new THREE.Group()
-  plazaGroup.name = 'EntrancePlaza'
+/** Where each spout lands, and how its arc is built. */
+const SPOUTS = 9
+const SPOUT_REACH = 1.55
 
-  // Plaza floor (decorative paving)
-  const plazaGeometry = new THREE.CircleGeometry(15, 32)
-  const plazaMaterial = new THREE.MeshStandardMaterial({
-    color: 0xcccccc,
-    roughness: 0.8,
-    metalness: 0.1,
+/** A lamp post with an arm either side. */
+function lampPost(kit: Kit, x: number, z: number, turn: number): void {
+  kit.group({ at: [x, 0, z], turn: [0, turn, 0] }, () => {
+    kit.turned(
+      [
+        [0.3, -0.1],
+        [0.28, 0.12],
+        [0.17, 0.22],
+        [0.12, 0.7],
+        [0.075, 0.85],
+        [0.055, 3.6],
+        [0.09, 3.68],
+        [0.03, 3.95],
+        [0.001, 4.02],
+      ],
+      [0, 0, 0],
+      PAINT.iron,
+      'metal',
+      12
+    )
+    for (const side of [-1, 1]) {
+      kit.bent(
+        [
+          [0, 3.25, 0],
+          [side * 0.32, 3.6, 0],
+          [side * 0.62, 3.62, 0],
+          [side * 0.72, 3.45, 0],
+        ],
+        0.026,
+        PAINT.iron
+      )
+    }
+    kit.lantern([0.72, 3.18, 0], 1.25, 1)
+    kit.lantern([-0.72, 3.18, 0], 1.25, 1)
+    // The two lanterns share one light between them
+    kit.lamps.length -= 2
+    kit.light([0, 3.2, 0], 17, PAINT.lamp, false, 16)
   })
-  const plaza = new THREE.Mesh(plazaGeometry, plazaMaterial)
-  plaza.rotation.x = -Math.PI / 2
-  plaza.position.set(0, 0.1, 45)
-  plaza.receiveShadow = true
-  plazaGroup.add(plaza)
+}
 
-  // Decorative pattern on plaza (concentric circles)
-  for (let i = 1; i <= 3; i++) {
-    const ringGeometry = new THREE.RingGeometry(i * 4, i * 4 + 0.3, 32)
-    const ringMaterial = new THREE.MeshStandardMaterial({
-      color: 0x8b7355,
-      roughness: 0.9,
+/** The entrance plaza: a tiered stone fountain ringed by benches, planters and lamp posts. */
+export function buildEntrancePlaza(): Structure {
+  const kit = new Kit()
+  // Basin, with a broad lip to sit on
+  kit.turned(
+    [
+      [3.55, -0.1],
+      [3.5, 0.16],
+      [3.2, 0.2],
+      [3.16, 0.5],
+      [3.38, 0.56],
+      [3.38, 0.7],
+      [2.86, 0.7],
+      [2.82, 0.12],
+    ],
+    [0, 0, 0],
+    PAINT.stone,
+    'masonry',
+    48
+  )
+  // Pedestal and the two bowls it carries
+  kit.turned(
+    [
+      [0.72, 0],
+      [0.62, 0.55],
+      [0.36, 0.72],
+      [0.3, 1.1],
+      [0.5, 1.28],
+      [1.3, 1.52],
+      [1.42, 1.68],
+      [1.3, 1.7],
+      [0.9, 1.56],
+      [0.24, 1.5],
+      [0.2, 2.02],
+      [0.36, 2.14],
+      [0.68, 2.28],
+      [0.74, 2.39],
+      [0.66, 2.4],
+      [0.12, 2.3],
+      [0.09, 2.6],
+      [0.15, 2.7],
+      [0.1, 2.86],
+      [0.001, 2.94],
+    ],
+    [0, 0, 0],
+    PAINT.stone,
+    'plaster',
+    36
+  )
+
+  for (let i = 0; i < 4; i++) {
+    const angle = (i / 4) * TAU
+    kit.bench({
+      at: [Math.sin(angle) * 9.4, 0.02, Math.cos(angle) * 9.4],
+      turn: [0, angle + Math.PI, 0],
     })
-    const ring = new THREE.Mesh(ringGeometry, ringMaterial)
-    ring.rotation.x = -Math.PI / 2
-    ring.position.set(0, 0.15, 45)
-    plazaGroup.add(ring)
+  }
+  for (const [x, z] of [
+    [10.5, 6.4],
+    [-10.5, 6.4],
+    [10.5, -6.4],
+    [-10.5, -6.4],
+  ]) {
+    lampPost(kit, x, z, Math.atan2(x, z))
+  }
+  // Round stone planters; the garden fills them
+  for (const p of PLANTERS) {
+    kit.turned(
+      [
+        [0.92, -0.1],
+        [0.98, 0.1],
+        [0.95, 0.5],
+        [1.04, 0.56],
+        [1.02, 0.66],
+        [0.84, 0.66],
+        [0.82, 0.5],
+        [0, 0.5],
+      ],
+      [p.x, 0, p.z],
+      PAINT.darkStone,
+      'masonry',
+      20
+    )
   }
 
-  // Central fountain
-  const fountainBase = new THREE.CylinderGeometry(3, 3.5, 1, 16)
-  const fountainMaterial = new THREE.MeshStandardMaterial({
-    color: 0x888888,
-    roughness: 0.6,
-    metalness: 0.3,
-  })
-  const base = new THREE.Mesh(fountainBase, fountainMaterial)
-  base.position.set(0, 0.5, 45)
-  base.castShadow = true
-  base.receiveShadow = true
-  plazaGroup.add(base)
+  const pool = createPoolMaterial(0x3f7f8c)
+  const flat = (radius: number, y: number) => {
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(radius, 40).rotateX(-Math.PI / 2), pool)
+    disc.position.y = y
+    disc.receiveShadow = true
+    return disc
+  }
+  const water = [flat(2.9, 0.56), flat(1.24, 1.66), flat(0.62, 2.38)]
 
-  // Fountain bowl
-  const bowlGeometry = new THREE.SphereGeometry(2, 16, 16, 0, TAU, 0, Math.PI / 2)
-  const bowlMaterial = new THREE.MeshStandardMaterial({
-    color: 0x6699cc,
+  // Spouts arc from the middle bowl into the basin; beads of light run down them
+  const spray = new THREE.MeshStandardMaterial({
+    color: 0xd9eef2,
     transparent: true,
-    opacity: 0.7,
+    opacity: 0.5,
     roughness: 0.1,
-    metalness: 0.8,
+    depthWrite: false,
   })
-  const bowl = new THREE.Mesh(bowlGeometry, bowlMaterial)
-  bowl.position.set(0, 1, 45)
-  plazaGroup.add(bowl)
-
-  // Water effect (simple blue sphere)
-  const waterGeometry = new THREE.SphereGeometry(1.8, 16, 16)
-  const waterMaterial = new THREE.MeshStandardMaterial({
-    color: 0x4488ff,
-    transparent: true,
-    opacity: 0.6,
-    roughness: 0.1,
-  })
-  const water = new THREE.Mesh(waterGeometry, waterMaterial)
-  water.position.set(0, 1.2, 45)
-  water.scale.y = 0.3
-  plazaGroup.add(water)
-
-  // Benches around plaza (4 benches)
-  const benchPositions = [
-    { x: 10, z: 45, rotation: Math.PI / 2 },
-    { x: -10, z: 45, rotation: -Math.PI / 2 },
-    { x: 0, z: 55, rotation: 0 },
-    { x: 0, z: 35, rotation: Math.PI },
-  ]
-
-  benchPositions.forEach((pos) => {
-    const bench = createBench()
-    bench.position.set(pos.x, 0, pos.z)
-    bench.rotation.y = pos.rotation
-    plazaGroup.add(bench)
-  })
-
-  // Lamp posts (4 around plaza)
-  const lampPositions = [
-    { x: 12, z: 52 },
-    { x: -12, z: 52 },
-    { x: 12, z: 38 },
-    { x: -12, z: 38 },
-  ]
-
-  lampPositions.forEach((pos) => {
-    const lamp = createLampPost()
-    lamp.position.set(pos.x, 0, pos.z)
-    plazaGroup.add(lamp)
-  })
-
-  return plazaGroup
+  const arcs: THREE.BufferGeometry[] = []
+  const falls = new THREE.Group()
+  falls.name = 'FountainSpray'
+  for (let i = 0; i < SPOUTS; i++) {
+    const angle = (i / SPOUTS) * TAU
+    const points = [0, 0.25, 0.5, 0.75, 1].map((t) => {
+      const r = 1.36 + (SPOUT_REACH - 0.35) * t
+      return new THREE.Vector3(
+        Math.sin(angle) * r,
+        1.7 + 0.5 * t - 1.68 * t * t,
+        Math.cos(angle) * r
+      )
+    })
+    arcs.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 14, 0.03, 5))
+  }
+  for (const arc of arcs) falls.add(new THREE.Mesh(arc, spray))
+  const structure = setDown('EntrancePlaza', kit, { x: PLAZA_SITE.x, z: PLAZA_SITE.z, rot: 0 }, [
+    ...water,
+    falls,
+  ])
+  structure.animate = (time) => {
+    falls.children.forEach((arc, i) => {
+      arc.scale.y = 1 + Math.sin(time * 7 + i * 1.9) * 0.012
+    })
+    spray.opacity = 0.46 + Math.sin(time * 9) * 0.05
+  }
+  return structure
 }
 
-function createBench(): THREE.Group {
-  const benchGroup = new THREE.Group()
-
-  const woodMaterial = new THREE.MeshStandardMaterial({
-    color: 0x8b4513,
-    roughness: 0.8,
-  })
-
-  // Seat
-  const seatGeometry = new THREE.BoxGeometry(2, 0.2, 0.6)
-  const seat = new THREE.Mesh(seatGeometry, woodMaterial)
-  seat.position.y = 0.5
-  seat.castShadow = true
-  benchGroup.add(seat)
-
-  // Backrest
-  const backGeometry = new THREE.BoxGeometry(2, 0.8, 0.1)
-  const back = new THREE.Mesh(backGeometry, woodMaterial)
-  back.position.set(0, 0.9, -0.25)
-  back.castShadow = true
-  benchGroup.add(back)
-
-  // Legs (4)
-  const legGeometry = new THREE.CylinderGeometry(0.08, 0.08, 0.5, 8)
-  const legPositions = [
-    { x: -0.8, z: 0.2 },
-    { x: 0.8, z: 0.2 },
-    { x: -0.8, z: -0.2 },
-    { x: 0.8, z: -0.2 },
-  ]
-
-  legPositions.forEach((pos) => {
-    const leg = new THREE.Mesh(legGeometry, woodMaterial)
-    leg.position.set(pos.x, 0.25, pos.z)
-    leg.castShadow = true
-    benchGroup.add(leg)
-  })
-
-  return benchGroup
-}
-
-function createLampPost(): THREE.Group {
-  const lampGroup = new THREE.Group()
-
-  // Post
-  const postGeometry = new THREE.CylinderGeometry(0.1, 0.15, 4, 8)
-  const postMaterial = new THREE.MeshStandardMaterial({
-    color: 0x333333,
-    metalness: 0.7,
-    roughness: 0.3,
-  })
-  const post = new THREE.Mesh(postGeometry, postMaterial)
-  post.position.y = 2
-  post.castShadow = true
-  lampGroup.add(post)
-
-  // Lamp head
-  const lampGeometry = new THREE.SphereGeometry(0.4, 16, 16)
-  const lampMaterial = new THREE.MeshStandardMaterial({
-    color: 0xffffcc,
-    emissive: 0xffff88,
-    emissiveIntensity: 0.8,
-    transparent: true,
-    opacity: 0.9,
-  })
-  const lamp = new THREE.Mesh(lampGeometry, lampMaterial)
-  lamp.position.y = 4.3
-  lampGroup.add(lamp)
-
-  // Light source
-  const light = new THREE.PointLight(0xffffcc, 1.5, 20)
-  light.position.y = 4.3
-  light.castShadow = true
-  light.shadow.mapSize.width = 512
-  light.shadow.mapSize.height = 512
-  lampGroup.add(light)
-
-  return lampGroup
-}
+/** Planter centres, measured from the middle of the plaza. */
+export const PLANTERS = [1, 3, 5, 7].map((k) => ({
+  x: Math.sin((k / 8) * TAU + 0.36) * 8.6,
+  z: Math.cos((k / 8) * TAU + 0.36) * 8.6,
+}))

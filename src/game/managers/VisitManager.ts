@@ -1,5 +1,6 @@
 import { ParkView } from '@rendering/park/ParkView'
 import type { CreatureInstance } from '@systems/creatures'
+import { buildZoneFootprint } from '@systems/layout/park-sites'
 import { PenGrid } from '@systems/park'
 import { Roster } from '@systems/roster'
 import type { ParkSnapshotData } from '@systems/social'
@@ -53,7 +54,9 @@ export class VisitManager {
 
     build.setHubOpen(false) // hides and locks the guest's own park
     residents.setVisible(false)
-    this.view = new ParkView(scene.scene, grid, heightAt)
+    this.view = new ParkView(scene.scene, grid, heightAt, scene.terrainSystem.getGround())
+    // Trees and shrubs make room for the friend's land, and the map shows it
+    scene.layout.add(buildZoneFootprint(grid.getBounds()))
     this.residents = new ResidentManager({ scene: scene.scene, roster, grid, camera, heightAt })
     ui.showToast(
       `🏡 Visiting your friend’s park: ${grid.getPens().length} pen(s), ${roster.count()} creatures`,

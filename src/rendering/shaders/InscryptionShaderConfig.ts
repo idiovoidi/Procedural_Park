@@ -9,8 +9,8 @@ import type { ShaderConfig } from './types'
  * - Overall effect creates a mysterious, atmospheric look
  */
 export const INSCRYPTION_SHADER_DEFAULTS: ShaderConfig = {
-  // Enable shader by default
-  enabled: true,
+  // The game starts with a clear picture; players turn the filter on with V
+  enabled: false,
 
   // Luminance threshold of 0.3 provides optimal balance between dark and bright areas
   // Values below this threshold get aggressive posterization

@@ -10,7 +10,7 @@ export const SHADER_DEBUG_PANEL_HTML = `
       <div class="panel-content">
         <div class="setting-group">
           <label>
-            <input type="checkbox" id="shader-enabled" checked />
+            <input type="checkbox" id="shader-enabled" />
             Enable Inscryption Shader
           </label>
           <small>Toggle shader on/off for comparison</small>
