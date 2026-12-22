@@ -21,6 +21,7 @@ import {
   sampleGrid,
   sampleGrownGrid,
   surfaceBox,
+  trimHidden,
 } from './sdf'
 import { type BodyBounds, boundsFromBox, getHeadPosition, shapeForTorso } from './sockets'
 
@@ -213,6 +214,12 @@ const SCULPT_CELLS = 26
 const NECK_MIN_CELLS = 1.6
 
 /**
+ * Skin this far inside the skull (as a share of its radii) is cut from the mesh: the skull
+ * hides it. A little short of the full skull, so the cut edge stays well out of sight.
+ */
+const SKULL_TRIM = 0.92
+
+/**
  * The ellipsoids of a sculpted body: chest, hips, belly and sometimes a hump, sized from the
  * creature's proportions and a few rolls of its body stream. How heavy the chest is against
  * the hips, how much the belly sags and whether there is a hump give outlines the primitive
@@ -272,18 +279,20 @@ function buildSculptedGeometry(
   let mesh: SdfMesh
   if (anatomy.hasHead) {
     const thickness = 0.8 + rand() * 0.4
-    const neck = neckFor(
-      parts[0],
-      headCenterIn(anatomy, bodyBox),
-      getHeadRadii(anatomy),
-      thickness,
-      NECK_MIN_CELLS * grid.step
-    )
+    const head = headCenterIn(anatomy, bodyBox)
+    const skull = getHeadRadii(anatomy)
+    const neck = neckFor(parts[0], head, skull, thickness, NECK_MIN_CELLS * grid.step)
     const box = neckBox(neck)
     const grown = growGrid(grid, box)
     const samples = sampleGrownGrid(body, grown, grid, bodySamples)
     blendIntoGrid(samples, grown, box, neckField(neck), neck.blend)
-    mesh = meshGrid(withNeck(body, neck), samples, grown, uvBox)
+    // The neck's end and throat sit inside the skull: a third of the skin nobody can see
+    mesh = trimHidden(meshGrid(withNeck(body, neck), samples, grown, uvBox), (x, y, z) => {
+      const dx = (x - head[0]) / skull.rx
+      const dy = (y - head[1]) / skull.ry
+      const dz = (z - head[2]) / skull.rz
+      return dx * dx + dy * dy + dz * dz < SKULL_TRIM * SKULL_TRIM
+    })
   } else {
     mesh = meshGrid(body, bodySamples, grid, uvBox)
   }

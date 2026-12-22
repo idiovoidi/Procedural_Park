@@ -8,6 +8,8 @@ Shell fur is off by default. It needs a real graphics card to judge, so try it o
   Greenwood leans terrestrial and has more.
 - Walk up to it. Within about 12 m its body should look furry: short strands in the body's own
   colours and pattern, darker at the roots. From 12 to 22 m the fur thins; past 22 m it is gone.
+- Look at the face of a furry creature with a head: no fur strands should poke out of its head
+  or face. On an oval body, the fur should be the same length on the sides as on the ends.
 - Check the fur follows the body when the creature walks, turns and breathes, and that nothing
   flickers or shows stripes where the shells meet.
 - Watch the frame rate (or the Graphics: Auto toast) with two or three furry creatures close by,

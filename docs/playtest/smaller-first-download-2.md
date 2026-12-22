@@ -12,3 +12,6 @@ when first opened if that comes sooner:
   and the right coin balance; `Escape` closes the topmost one and focus goes back to the belt.
 - Quick check of the worst case: open the game and press `U` straight away, before the 2
   seconds are up. The market should open after a very short pause, not stay shut.
+- Same for the park map and online play: press `Tab` twice quickly straight after start (or
+  click the online play button twice). The map, or the online play dialog, should end up closed,
+  not open.
