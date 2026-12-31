@@ -2,7 +2,7 @@ import { ParkView } from '@rendering/park/ParkView'
 import type { CreatureInstance } from '@systems/creatures'
 import { buildZoneFootprint } from '@systems/layout/park-sites'
 import { PenGrid } from '@systems/park'
-import { Roster } from '@systems/roster'
+import { type OwnedCreature, Roster } from '@systems/roster'
 import type { ParkSnapshotData } from '@systems/social'
 import { visitedTeam } from '@systems/staff'
 import type { GameSystems } from '../SystemsCoordinator'
@@ -20,6 +20,7 @@ export class VisitManager {
   private view: ParkView | null = null
   private residents: ResidentManager | null = null
   private employees: EmployeeManager | null = null
+  private roster: Roster | null = null
 
   constructor(systems: GameSystems) {
     this.systems = systems
@@ -32,6 +33,14 @@ export class VisitManager {
   /** The friend's creatures currently drawn (for photographing). */
   public getInstances(): CreatureInstance[] {
     return this.residents?.getInstances() ?? []
+  }
+
+  /** The friend's creatures currently drawn, with what is known of each. */
+  public getCreatures(): Array<{ creature: Readonly<OwnedCreature>; instance: CreatureInstance }> {
+    return (this.residents?.getDrawn() ?? []).flatMap(({ creatureId, instance }) => {
+      const creature = this.roster?.get(creatureId)
+      return creature ? [{ creature, instance }] : []
+    })
   }
 
   /** Per-frame: the friend's creatures wander in their pens. */
@@ -64,6 +73,7 @@ export class VisitManager {
     this.view = new ParkView(scene.scene, grid, heightAt, scene.terrainSystem.getGround())
     // Trees and shrubs make room for the friend's land, and the map shows it
     scene.layout.add(buildZoneFootprint(grid.getBounds()))
+    this.roster = roster
     this.residents = new ResidentManager({ scene: scene.scene, roster, grid, camera, heightAt })
     this.employees = new EmployeeManager({
       scene: scene.scene,
@@ -93,6 +103,7 @@ export class VisitManager {
     this.residents = null
     train?.setCopying(false)
     railway.showOwn()
+    this.roster = null
     build.setHubOpen(true)
     residents.setVisible(true)
     employees.setVisible(true)

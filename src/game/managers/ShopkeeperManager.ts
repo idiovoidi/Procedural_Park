@@ -52,7 +52,6 @@ export class ShopkeeperManager {
         (error) => log.error('The shopkeeper failed to download; the shop key still works', error)
       )
     })
-    input.on('world.use', () => this.use())
     // Clicking on them with the crosshair works as the key does
     scene.getCanvas().addEventListener('mousedown', (e) => {
       if (e.button === 0 && input.isPointerLocked()) this.use()
@@ -88,8 +87,13 @@ export class ShopkeeperManager {
     }
   }
 
-  /** Open the shop if the player is at the counter. Returns whether they were. */
+  /** Open the shop from its counter, or close it again. Returns whether it did either. */
   public use(): boolean {
+    const shop = this.systems.ui.getFoodStore()
+    if (shop.isOpen()) {
+      shop.close()
+      return true
+    }
     if (!this.isFaced()) return false
     this.openShop()
     return true

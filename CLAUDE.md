@@ -39,7 +39,7 @@ Direct pushes to `main` are refused, so every change goes in through a pull requ
 - Stock sounds must be CC0 or public domain, with a row in
   `src/systems/audio/recordings/CREDITS.md` (a test checks). Sound code loads after the first click.
 - Game keys: `J` build, `Z` breeding den, `U` market, `F` feed, `L` bait, `Y` crate, `Q` collect
-  bins, `T` photo, `B` food inventory, `K` Ranch Book, `1` to `6` contracts, employees, travel,
-  friends, arena, stock, `0` sound on or off, `Tab` park map, `E` use a globe or the shop counter. Build mode
-  has its own keys. The full list is in
+  bins, `T` photo, `B` food inventory, `X` creature stats, `K` Ranch Book, `1` to `6` contracts,
+  employees, travel, friends, arena, stock, `0` sound on or off, `Tab` park map, `E` use a globe or
+  the shop counter. Build mode has its own keys. The full list is in
   `src/systems/input/InputManager.ts` and the in-game `H` panel.
