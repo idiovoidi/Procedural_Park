@@ -240,3 +240,16 @@ describe('contract board', () => {
     ).toBe(false)
   })
 })
+
+describe('a vet on the team', () => {
+  it('raises what a buyer pays for the creatures they look after', () => {
+    const { roster, board, paid } = setup()
+    const contract = board.getContracts().find((c) => c !== null) as Contract
+    const mine = roster.add(matchFor(contract, 0), { ageStage: 'adult' })
+    board.setCreatureBonus((id) => (id === mine.id ? 0.25 : 0))
+    const reward = Math.round(contract.reward * 1.25)
+    expect(board.rewardFor(contract, mine.id)).toBe(reward)
+    expect(board.fulfil(contract.id, mine.id)).toMatchObject({ ok: true, reward })
+    expect(paid[0][0]).toBe(reward)
+  })
+})

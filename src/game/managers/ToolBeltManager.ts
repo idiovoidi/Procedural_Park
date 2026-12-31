@@ -64,7 +64,13 @@ const MENUS: ToolBeltSlot[] = [
   },
   { id: 'book', icon: 'book', label: 'Ranch', key: 'K', about: 'Your creatures, species and park' },
   { id: 'board', icon: 'board', label: 'Contracts', key: '1', about: 'What buyers are asking for' },
-  { id: 'staff', icon: 'staff', label: 'Keepers', key: '2', about: 'Hire keepers for your pens' },
+  {
+    id: 'staff',
+    icon: 'staff',
+    label: 'Employees',
+    key: '2',
+    about: 'Hire and train people to look after your creatures',
+  },
   { id: 'maps', icon: 'maps', label: 'Travel', key: '3', about: 'Travel to wild places' },
   { id: 'trade', icon: 'trade', label: 'Friends', key: '4', about: 'Trade and visit' },
   { id: 'arena', icon: 'arena', label: 'Arena', key: '5', about: 'Friendly fights' },
@@ -210,7 +216,7 @@ export class ToolBeltManager {
     const { production, park, care } = this.systems
     if (residents === 0) return []
     const keeper = this.systems.staff
-    if (keeper.hasKeeper(penId) && keeper.isUnpaid(penId)) return ['Keeper unpaid: not working']
+    if (keeper.isUnpaid(penId)) return ['Keeper unpaid: not working']
     const farms = park.getPen(penId)?.props.farm ?? 0
     if (farms > 0 && !care.getFarmFood(penId)) {
       return ['Farm idle: nobody here eats berries or fish well']

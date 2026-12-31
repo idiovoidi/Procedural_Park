@@ -21,6 +21,8 @@ export interface Sample {
   pens: number
   /** Coins earned from sales (resources and creatures) over the last 10 minutes, per minute. */
   incomePerMinute: number
+  /** Coins from everything sold so far, less food and wages. */
+  profit: number
   /** Share of creature-cycles spent starving so far (0..1). */
   starvingShare: number
   /** Highest rarity (0..1) among owned creatures. */
@@ -82,6 +84,11 @@ export function runSim({ minutes, policy, seed }: SimOptions): SimReport {
       adults: creatures.filter((c) => c.ageStage === 'adult').length,
       pens: w.grid.getPens().length,
       incomePerMinute: (sales() - past) / span,
+      profit:
+        sales() +
+        (w.currency.earned.contracts ?? 0) -
+        (w.currency.spent.foodPurchases ?? 0) -
+        (w.currency.spent.wages ?? 0),
       starvingShare: w.stats.creatureCycles
         ? w.stats.starvingCreatureCycles / w.stats.creatureCycles
         : 0,

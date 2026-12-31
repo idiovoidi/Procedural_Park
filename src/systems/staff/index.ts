@@ -1,6 +1,6 @@
 /**
  * Staff
- * Barrel export for keepers and the breeders' assistant
+ * Barrel export for the park's employees and the breeders' assistant
  */
 
 export { type AssistantTargetOption, assistantTargets, targetId } from './assistantTargets'
@@ -12,10 +12,15 @@ export {
   type PairScore,
   scorePair,
 } from './BreedersAssistant'
+export * from './jobs'
 export {
+  type Employee,
   type HireResult,
   type StaffDeps,
+  type StaffHireResult,
   type StaffSnapshot,
+  type StaffStatus,
   StaffSystem,
   type StaffWallet,
+  visitedTeam,
 } from './StaffSystem'

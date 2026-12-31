@@ -37,6 +37,14 @@ export interface CreatureSale {
   coins: number
 }
 
+/** What the park's employees add to its prices (0.1 = 10% more). */
+export interface MarketBonuses {
+  /** On all goods. */
+  goods?: () => number
+  /** On one creature. */
+  creature?: (creatureId: string) => number
+}
+
 export interface MarketSnapshot {
   version: 1
   demand: Partial<Record<ResourceType, number>>
@@ -78,11 +86,26 @@ export class MarketSystem {
   private readonly purse: CoinPurse
   private demand = new Map<ResourceType, number>()
   private listeners = new Set<() => void>()
+  private bonuses: MarketBonuses = {}
 
   constructor(roster: Roster, inventory: ResourceInventory, purse: CoinPurse) {
     this.roster = roster
     this.inventory = inventory
     this.purse = purse
+  }
+
+  public setBonuses(bonuses: MarketBonuses): void {
+    this.bonuses = bonuses
+  }
+
+  /** How much more goods sell for than the base price at the same demand (1 = no more). */
+  public getGoodsFactor(): number {
+    return 1 + (this.bonuses.goods?.() ?? 0)
+  }
+
+  /** What a creature would fetch, with what the park's care adds. */
+  public priceOf(creature: Pick<OwnedCreature, 'id' | 'genome' | 'ageStage'>): number {
+    return Math.round(creatureValue(creature) * (1 + (this.bonuses.creature?.(creature.id) ?? 0)))
   }
 
   // ---- Resources -------------------------------------------------------------------------
@@ -94,7 +117,7 @@ export class MarketSystem {
 
   /** Coins the next single unit would fetch right now. */
   public getUnitPrice(type: ResourceType): number {
-    return MARKET.BASE_UNIT_PRICE[type] * this.getDemand(type)
+    return MARKET.BASE_UNIT_PRICE[type] * this.getDemand(type) * this.getGoodsFactor()
   }
 
   /** What selling `units` of a resource would pay, without selling anything. */
@@ -106,7 +129,12 @@ export class MarketSystem {
       total += MARKET.BASE_UNIT_PRICE[type] * demand
       demand = Math.max(MARKET.MIN_DEMAND, demand - MARKET.DEMAND_DROP_PER_UNIT)
     }
-    return { type, units: count, coins: Math.floor(total), demandAfter: demand }
+    return {
+      type,
+      units: count,
+      coins: Math.floor(total * this.getGoodsFactor()),
+      demandAfter: demand,
+    }
   }
 
   /**
@@ -153,14 +181,14 @@ export class MarketSystem {
 
   public quoteCreature(creatureId: string): number | null {
     const creature = this.roster.get(creatureId)
-    return creature ? creatureValue(creature) : null
+    return creature ? this.priceOf(creature) : null
   }
 
   /** Sell an owned creature: it leaves the roster and the coins arrive. */
   public sellCreature(creatureId: string): CreatureSale | null {
     const creature = this.roster.get(creatureId)
     if (!creature) return null
-    const coins = creatureValue(creature)
+    const coins = this.priceOf(creature)
     const name = creature.name
     this.roster.remove(creatureId)
     if (coins > 0) this.purse.addMoney(coins, `Sold ${name}`)

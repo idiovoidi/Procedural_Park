@@ -76,8 +76,9 @@ test('inbreeding is flagged, and a keeper looks after a pen', async ({ page }) =
   // Hire a keeper with real clicks; with no food and nobody feeding, the pen stays fed.
   await page.click('#park-nav [data-tool=staff]')
   await expect(page.locator('#staff-panel')).toBeVisible()
-  await page.locator('#staff-panel .sp-row', { hasText: penName }).locator('button:has-text("Hire")').click()
-  await expect(page.locator('#staff-panel .sp-row', { hasText: penName })).toContainText('Dismiss', { timeout: 15_000 })
+  await page.locator('#staff-panel [data-job=keeper] button').click()
+  const keeper = page.locator('#staff-panel .sp-row', { hasText: 'Level 1 keeper' })
+  await expect(keeper).toContainText(penName, { timeout: 15_000 })
 
   const after = await page.evaluate(() => {
     const s = sys()
