@@ -1,2 +1,3 @@
 export { AudioManager } from './AudioManager'
-export type { AmbientSound, AudioSettings, SoundEffect } from './types'
+export type { SoundScene, Speaker, Utterance } from './soundtrack'
+export type { AudioSettings, SoundEffect } from './types'

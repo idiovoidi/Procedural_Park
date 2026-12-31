@@ -343,8 +343,7 @@ GAME_CONFIG (src/core/constants/game-config.ts)
 │   ├── PHOTO_SCORE_EXCELLENT: 80
 │   └── PHOTO_SCORE_GOOD: 40
 └── Audio volumes
-    ├── AUDIO_CREATURE_BASE: 0.4
-    └── AUDIO_FOREST_AMBIENT: 0.6
+    └── SOUND: levels, music, background, train and creature voices
 ```
 
 ### Usage Pattern

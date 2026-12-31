@@ -139,6 +139,12 @@ export class InputManager {
     })
     this.addBinding({ action: 'ui.timeOfDay', key: 'n', contexts: ['game', 'build'], priority: 2 })
     this.addBinding({
+      action: 'ui.toggleSound',
+      key: '0',
+      contexts: ['game', 'ui', 'build'],
+      priority: 2,
+    })
+    this.addBinding({
       action: 'ui.toggleMap',
       key: 'Tab',
       contexts: ['game', 'ui', 'build'],

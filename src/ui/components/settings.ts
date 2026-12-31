@@ -31,7 +31,7 @@ const TOUCH: readonly Choice[] = [
   ['off', 'Off'],
 ]
 
-/** Settings. DisplaySettingsManager binds the display controls by their ids. */
+/** Settings. DisplaySettingsManager binds the display controls and game/sound the volumes by their ids. */
 export class Settings extends Dialog {
   private slider: HTMLInputElement
   private speedLabel: HTMLSpanElement
@@ -79,6 +79,17 @@ export class Settings extends Dialog {
       setting('highContrast', 'High contrast', '', toggle('highContrast')),
       setting('reducedMotion', 'Reduce motion and flicker', '', toggle('reducedMotion')),
       setting('showCreatureInfo', 'Name the creature ahead of you', '', info),
+      el('h3', undefined, 'Sound'),
+      setting('soundOn', 'Sound', 'Press 0 to turn it on or off.', toggle('soundOn', true)),
+      setting('soundMaster', 'Overall volume', '', volume('soundMaster')),
+      setting('soundMusic', 'Music', '', volume('soundMusic')),
+      setting(
+        'soundAmbient',
+        'Background',
+        'Wind, water, birds and the train.',
+        volume('soundAmbient')
+      ),
+      setting('soundEffects', 'Effects', 'Creatures, footsteps and menus.', volume('soundEffects')),
       el('h3', undefined, 'Playing'),
       setting('touchSelect', 'Touch controls', '', choices('touchSelect', TOUCH)),
       setting('rideSpeed', 'Train speed', '', this.slider, this.speedLabel),
@@ -145,6 +156,15 @@ function toggle(id: string, on = false): HTMLInputElement {
   node.type = 'checkbox'
   node.id = id
   node.checked = on
+  return node
+}
+
+function volume(id: string): HTMLInputElement {
+  const node = el('input')
+  node.type = 'range'
+  node.id = id
+  node.max = '100'
+  node.step = '5'
   return node
 }
 

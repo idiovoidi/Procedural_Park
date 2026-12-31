@@ -344,9 +344,13 @@ export class UIManager {
     return this.saveLoadMenu
   }
 
+  /** Hears every toast, so news on screen can have a sound. */
+  public onToast?: (text: string) => void
+
   // Toast methods
   public showToast(text: string, duration?: number) {
     this.toast.show(text, duration)
+    this.onToast?.(text)
   }
 
   public showScoreToast(score: number) {

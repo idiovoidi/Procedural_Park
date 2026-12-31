@@ -31,6 +31,7 @@ export type InputAction =
   | 'ui.toggleMultiplayer'
   | 'ui.togglePlayerStats'
   | 'ui.timeOfDay'
+  | 'ui.toggleSound'
   | 'ui.toggleMap'
   // Shader actions
   | 'shader.toggle'

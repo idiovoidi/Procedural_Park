@@ -142,7 +142,7 @@ export class SystemsCoordinator {
     const cameraController = new CameraController(inputManager)
     const uiManager = new UIManager()
     const photoSystem = new PhotoSystem()
-    const audioManager = new AudioManager(cameraController.camera)
+    const audioManager = new AudioManager()
     const videoRecorder = new VideoRecorder(sceneManager.getCanvas())
     const debugPanel = new DebugPanel()
 
@@ -192,7 +192,6 @@ export class SystemsCoordinator {
     const creatureManager = new CreatureManager(
       sceneManager.scene,
       sceneManager.curve,
-      audioManager,
       cameraController,
       stateManager,
       sceneManager.parkStructures,
@@ -499,11 +498,7 @@ export class SystemsCoordinator {
     const { state, audio } = this.systems
     const config = state.getFlowStateManager().getCurrentConfig()
 
-    if (config.pauseAudio) {
-      audio.setAmbientVolume(0)
-    } else {
-      audio.setAmbientVolume(1)
-    }
+    audio.setPaused(config.pauseAudio ?? false)
   }
 
   /**

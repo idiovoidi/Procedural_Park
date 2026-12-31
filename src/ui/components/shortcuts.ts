@@ -78,6 +78,7 @@ const GROUPS: ReadonlyArray<readonly [title: string, keys: Keys]> = [
   [
     'Extras',
     [
+      ['0', 'Sound on or off'],
       ['F5', 'Quick save'],
       ['F9', 'Quick load'],
       ['V', 'Retro filter on or off'],
