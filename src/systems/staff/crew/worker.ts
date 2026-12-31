@@ -37,13 +37,17 @@ export interface Neighbour {
   id: string
   x: number
   z: number
-  /** How far from its middle to stand, in metres. */
+  /** Which way it faces, in radians. */
+  yaw: number
+  /** How far from its middle to stand, in metres, when beside it. */
   reach: number
 }
 
 export interface WorkPlace {
   grid: PenGrid
   creaturesIn(penId: string): Neighbour[]
+  /** Whether someone else is standing, or about to stand, right there. */
+  taken?(worker: Worker, at: Point): boolean
   /** Ask a creature to stand still for a while. */
   hold?(creatureId: string, seconds: number): void
 }
@@ -95,6 +99,16 @@ export class Worker {
   /** Take over an employee's latest state. */
   public setEmployee(employee: Readonly<Employee>): void {
     this.employee = employee
+  }
+
+  /** Where they are heading, or where they are. */
+  public getGoal(): Point {
+    return this.route.at(-1) ?? this
+  }
+
+  /** The creature they are with or on their way to, if any. */
+  public getCreature(): string | null {
+    return this.task?.creature ?? null
   }
 
   /** The pen they are busy in, if any. */
@@ -187,16 +201,15 @@ export class Worker {
     if (task.creature) {
       const c = this.place.creaturesIn(task.penId).find((n) => n.id === task.creature)
       if (!c) return null
-      // Come up on whichever side they are on, kept inside the fence
+      // Beside it, on the side they are on already if that is inside the fence
       const away = Math.atan2(this.x - c.x, this.z - c.z)
-      for (const turn of [0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, Math.PI]) {
-        const at = {
-          x: c.x + Math.sin(away + turn) * c.reach,
-          z: c.z + Math.cos(away + turn) * c.reach,
-        }
-        if (grid.getPenAtWorld(at.x, at.z)?.id === task.penId) return at
+      const near = c.yaw + (Math.sin(away - c.yaw) >= 0 ? Math.PI / 2 : -Math.PI / 2)
+      const inside: Point[] = []
+      for (const angle of [near, near + Math.PI, near + 0.6, near - 0.6, away, away + Math.PI]) {
+        const at = { x: c.x + Math.sin(angle) * c.reach, z: c.z + Math.cos(angle) * c.reach }
+        if (grid.getPenAtWorld(at.x, at.z)?.id === task.penId) inside.push(at)
       }
-      return { x: c.x, z: c.z }
+      return inside.find((at) => !this.place.taken?.(this, at)) ?? inside[0] ?? { x: c.x, z: c.z }
     }
     if (!task.prop) return null
     const { prop } = task

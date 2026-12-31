@@ -448,6 +448,10 @@ export const GAME_CONFIG = {
         WATER_COST: 5,
         /** How far from the middle of a trough or bin they stand. */
         PROP_REACH_M: 1.05,
+        /** The gap between a creature's side and whoever is looking after it. */
+        BESIDE_M: 0.46,
+        /** Nobody picks a spot to work that is nearer than this to someone else's. */
+        ELBOW_ROOM_M: 0.9,
         /** A creature further off than this has wandered away, and they go after it. */
         CREATURE_SLACK_M: 0.6,
         /** How long a creature waits for someone on their way to it. */
@@ -457,6 +461,9 @@ export const GAME_CONFIG = {
         /** Beyond this they stand still, and beyond the second they aren't drawn. */
         MOVE_WITHIN_M: 60,
         DRAW_WITHIN_M: 110,
+        SHADOW_WITHIN_M: 30,
+        /** Nearer than this they glance at the player. */
+        NOTICE_WITHIN_M: 5,
         /** How near, and how close to the middle of the view, to read who someone is. */
         READ_WITHIN_M: 9,
         READ_CONE: 0.94,

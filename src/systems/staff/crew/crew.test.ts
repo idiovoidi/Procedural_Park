@@ -92,7 +92,7 @@ describe('a worker on their round', () => {
     return { worker, seen, held, fastest, ...world }
   }
 
-  const cow: Neighbour = { id: 'c1', x: 8, z: 8, reach: 1.2 }
+  const cow: Neighbour = { id: 'c1', x: 8, z: 8, yaw: 0, reach: 1.2 }
 
   it('a keeper fills the trough, empties the bin and pats a creature', () => {
     const { pen } = park({ gate: true })

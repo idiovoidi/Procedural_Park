@@ -8,9 +8,6 @@ import type { PromptView } from '@ui/components/park-prompt'
 import type * as THREE from 'three'
 import type { ResidentManager } from './ResidentManager'
 
-/** How far from a creature's middle its carers stand, by size. */
-const REACH_M = { tiny: 0.6, small: 0.8, medium: 1.1, large: 1.5, huge: 2 }
-
 export interface EmployeeDeps {
   scene: THREE.Scene
   camera: CameraController
@@ -61,8 +58,8 @@ export class EmployeeManager {
           hold: (id, seconds) => residents.hold(id, seconds),
           creaturesIn: (penId) =>
             roster.getByPen(penId).flatMap((c) => {
-              const at = residents.getInstance(c.id)?.group.position
-              return at ? [{ id: c.id, x: at.x, z: at.z, reach: REACH_M[c.genome.size] }] : []
+              const group = residents.getInstance(c.id)?.group
+              return group ? [{ id: c.id, group }] : []
             }),
         })
         this.crew.setVisible(this.visible)
