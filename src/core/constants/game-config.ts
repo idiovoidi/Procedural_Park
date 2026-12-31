@@ -380,6 +380,15 @@ export const GAME_CONFIG = {
     },
     /** Longest gap simulated when loading a save (GDD 13.2, decision Q6). */
     OFFLINE_CAP_SECONDS: 8 * 60 * 60,
+    AWAY: {
+      /** A gap at least this long counts as the player being away. */
+      LEAST_SECONDS: 5 * 60,
+      /**
+       * While the player is away, employees pay for food and wages with goods they sell, and take
+       * at most this share of the coins, and of each good, that the player left.
+       */
+      STAFF_SHARE: 0.25,
+    },
 
     /** Ticks per production cycle: a creature yields output once per cycle. */
     PRODUCTION_CYCLE_TICKS: 60,

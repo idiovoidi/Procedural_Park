@@ -13,7 +13,10 @@ Open the menu with `2`, or **Employees** at the top.
 7. **Trouble:** spend all your coins. After a minute they stop, a sign floats over them and the menu says
    why. Earn some and they go back to work.
 8. **More pens:** press Change on someone of level 3 and give them a second pen.
-9. **On a phone:** hire, train and change pens from the menu.
+9. **Come back later:** note your coins, close the game with a keeper at work, and open it after ten minutes
+   or more. The creatures are fed, at least three quarters of your coins are there, and a message says
+   what was earned and spent. `2` shows it again.
+10. **On a phone:** hire, train and change pens from the menu.
 
 ## Please check
 

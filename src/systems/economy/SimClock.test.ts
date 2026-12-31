@@ -1,9 +1,12 @@
+import { GAME_CONFIG } from '@core/constants'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SimClock } from './SimClock'
 
 afterEach(() => {
   vi.restoreAllMocks()
 })
+
+const LEAST = GAME_CONFIG.ECONOMY.AWAY.LEAST_SECONDS
 
 describe('SimClock.advance', () => {
   it('runs one tick per simulated second', () => {
@@ -163,6 +166,23 @@ describe('SimClock.fastForward', () => {
     const clock = new SimClock(1)
     const eightHours = 8 * 60 * 60
     expect(clock.fastForward(eightHours * 5)).toBe(eightHours)
+  })
+
+  it('says when a gap is long enough to count as being away', () => {
+    const clock = new SimClock()
+    const heard: string[] = []
+    clock.onTick((tick) => {
+      if (tick === 1 || tick === LEAST) heard.push(`tick ${tick}`)
+    })
+    clock.onAway({ leave: () => heard.push('leave'), back: (s) => heard.push(`back ${s}`) })
+    clock.fastForward(LEAST)
+    expect(heard).toEqual(['leave', 'tick 1', `tick ${LEAST}`, `back ${LEAST}`])
+    clock.fastForward(LEAST - 1)
+    clock.advanceRealTime(LEAST - 1)
+    clock.advance(1)
+    expect(heard).toHaveLength(4)
+    clock.advanceRealTime(LEAST + 1)
+    expect(heard).toHaveLength(6)
   })
 
   it('honours an explicit cap and ignores invalid gaps', () => {

@@ -18,7 +18,8 @@ menu, `2`). Numbers: `GAME_CONFIG.ECONOMY.STAFF`.
   wage with every level.
 - One person looks after one pen, and one more pen every 3 levels. A pen has one person per job.
 - A groomer's price bonus counts for the share of the park's penned creatures they look after. A vet's counts for the creatures in the vet's own pens.
-- With no wage money they stop work, and carry on when there is some. Nobody leaves by themselves.
+- With no wage money they stop work (a keeper still empties the bins), and carry on when there is some.
+  Nobody leaves by themselves. Keepers are paid first.
 - Someone let go is not refunded.
 
 ## Keepers and food
@@ -27,6 +28,27 @@ A keeper gives each resident the food that costs least to feed it with, so every
 something it can eat. Food in the bag is free, so it goes first whenever there is enough of it to
 matter. In a pen too small for that they buy better food that takes less room. Food that nobody in the
 pen eats goes back in the bag. With no coins left, the pen gets whatever the bag has.
+
+Food bought for one creature isn't free for its neighbour: fish for a big swimmer is no reason to stop
+buying berries for a small bird.
+
+## While the player is away
+
+The game closed, or a gap of 5 minutes or more in a sleeping tab (`ECONOMY.AWAY`). Nobody is there to sell
+the goods, so without help a park has no income: a pen eats through any purse, then starves, and a starving
+creature makes nothing to sell. So while the player is away the team lives within the park's means
+(`AwayPurse`):
+
+- They sell goods to pay for food and wages, the most plentiful good first, and only as much as the bills
+  come to.
+- They leave at least three quarters of the coins, and of each good, that the player had. A park that
+  costs more than it makes goes hungry before it goes broke; food comes before the groomers' and
+  vets' wages.
+- On return a message says how long the park ran, what it earned and what went on food and wages. The
+  Employees menu states the rule and repeats the last figures.
+
+With the player there nothing changes: selling is their choice. A pen without a keeper is not fed, and the
+menu says which.
 
 ## Levels, and the late game
 

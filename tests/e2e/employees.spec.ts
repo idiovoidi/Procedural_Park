@@ -55,6 +55,7 @@ test('a hired keeper walks to the pen, works, is trained, and is still there tom
       put('fence', 6, mid)
     }
     put('trough', 1, 1)
+    put('bin', 5, 1)
     const genome = s.creatures
       .getAllCreatures()
       .map((i: { genome: { size: string } }) => i.genome)
@@ -104,5 +105,17 @@ test('a hired keeper walks to the pen, works, is trained, and is still there tom
   await expect
     .poll(() => page.evaluate(() => sys().staff.getTeam().map((e: { level: number }) => e.level)))
     .toEqual([2])
+
+  // Hours in a sleeping tab: the team paid its way, and the player hears what it cost
+  const left = await page.evaluate(() => {
+    const before = sys().currency.getBalance()
+    sys().simClock.fastForward(3 * 60 * 60)
+    return { before, after: sys().currency.getBalance() }
+  })
+  expect(left.after).toBeGreaterThanOrEqual(left.before * 0.75)
+  await expect(page.locator('#toast')).toContainText(/ran for 3 h .* on food and .* on wages/)
+  await page.click('#park-nav [data-tool=staff]')
+  await expect(page.locator('#staff-panel')).toContainText('at least 75% of your coins')
+  await expect(page.locator('#staff-panel')).toContainText('Last time the park earned')
   expect(errors.filter((e) => !/favicon|WebGL|GPU stall/i.test(e))).toEqual([])
 })

@@ -277,12 +277,17 @@ export class StaffSystem {
   /** Call once per economy tick; works only on feeding-cycle boundaries. */
   public tick(tick: number): void {
     if (tick <= 0 || tick % CYCLE !== 0 || this.team.size === 0) return
-    for (const e of this.team.values()) {
+    // Keepers first: when coins are short, food comes before anyone else's wage.
+    const team = [...this.team.values()]
+    team.sort((a, b) => Number(b.job === 'keeper') - Number(a.job === 'keeper'))
+    for (const e of team) {
       const pens = e.pens.filter((p) => this.d.grid.getPen(p))
       if (pens.length === 0) {
         e.status = 'resting'
         continue
       }
+      // Bins first, paid or not: the goods in them may be all there is to pay a wage with.
+      if (e.job === 'keeper') for (const penId of pens) this.d.production.collect(penId)
       if (!this.d.wallet.removeMoney(wageOf(e.job, e.level), 'Wages')) {
         e.status = 'unpaid'
         continue
@@ -296,6 +301,15 @@ export class StaffSystem {
       e.practice += loved ? S.FAVOURITE_PRACTICE : 1
     }
     this.refreshPriceBonus()
+    this.notify()
+  }
+
+  /** The player is back, and with them all their coins: whoever ran short carries on. */
+  public resume(): void {
+    for (const e of this.team.values()) {
+      const short = e.status === 'unpaid' || e.status === 'noFood'
+      if (short && this.d.wallet.canAfford(wageOf(e.job, e.level))) e.status = 'working'
+    }
     this.notify()
   }
 
@@ -315,7 +329,7 @@ export class StaffSystem {
   }
 
   private keep(e: Employee, penId: string, residents: ReturnType<Roster['getByPen']>): void {
-    const { care, production, bag, prices, wallet } = this.d
+    const { care, bag, prices, wallet } = this.d
     const price = 1 - keeperSaving(e.level)
     let broke = false
     const shelf: StoreShelf = {
@@ -328,7 +342,6 @@ export class StaffSystem {
       },
     }
     keepStocked(care, residents, penId, bag, shelf)
-    production.collect(penId)
     if (residents.length === 0) return
     if (care.getTroughCapacity(penId) === 0) e.status = 'noTrough'
     else if (broke && care.getTroughTotal(penId) < 1) e.status = 'noFood'

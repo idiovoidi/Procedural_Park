@@ -20,7 +20,7 @@ const genome = (overrides: Partial<Genome> = {}): Genome => ({
   ...overrides,
 })
 
-function setup(residents: Genome[], coins = 10_000) {
+function setup(residents: Genome[], coins = 10_000, prices = PRICES) {
   const grid = new PenGrid({ minX: 0, minZ: 0, maxX: 9, maxZ: 9 })
   for (let i = 1; i <= 4; i++) {
     grid.addFence({ x: i, z: 1, axis: 'h' })
@@ -48,7 +48,7 @@ function setup(residents: Genome[], coins = 10_000) {
   }
   let purse = coins
   const shelf = {
-    priceOf: (id: string) => PRICES[id],
+    priceOf: (id: string) => prices[id],
     pay: (n: number) => {
       if (n > purse) return false
       purse -= n
@@ -92,6 +92,21 @@ describe('a keeper stocking a pen', () => {
       tempted.round()
     }
     expect(tempted.coins()).toBeGreaterThanOrEqual(plain.coins())
+  })
+
+  it('does not feed one creature with the dearer food bought for its neighbour', () => {
+    // At the store's own prices: the big one's fish lies in the trough, more than enough of it
+    // to feed the tiny one, which berries feed at a third of the price.
+    const pair = [
+      genome({ archetype: 'aerial', size: 'tiny', rarity: 0.1 }),
+      genome({ archetype: 'aquatic', size: 'medium', rarity: 0.1 }),
+    ]
+    const prices = { berry: 10, meat: 25, fish: 25, crystal: 50, energy: 100 }
+    const s = setup(pair, 10_000, prices)
+    s.care.stock(s.penId, 'fish', 9)
+    const { bought } = s.round()
+    expect(bought.berry).toBeGreaterThan(5)
+    expect(bought.fish).toBe(1)
   })
 
   it('falls back on the bag when there are no coins', () => {

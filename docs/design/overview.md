@@ -47,6 +47,7 @@ peer-to-peer play with one friend.
 - Feeding and production each happen once per 60-tick cycle.
 - The clock keeps running while the player is on an expedition.
 - Closing the game and coming back simulates the gap, up to 8 hours (`OFFLINE_CAP_SECONDS`).
+  Employees then live off what the park earns ([employees.md](employees.md)).
 - The game autosaves every 2 minutes; `F5` / `F9` quick-save and quick-load.
 
 ## Where the money comes from and goes

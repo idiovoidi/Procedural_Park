@@ -144,7 +144,8 @@ export function keepStocked(
 /**
  * Servings of each food the residents will eat over the next few cycles, choosing for each the
  * one that costs least. Food that already lies in the pen or the bag is free, but only when there
- * is enough of it: a few leftovers must not talk a keeper into buying more of something dear.
+ * is enough of it (a few leftovers must not talk a keeper into buying more of something dear) and
+ * once those it is bought for have had theirs: one creature's fish is no gift to its neighbour.
  */
 function shoppingList(
   residents: ReadonlyArray<Resident>,
@@ -152,20 +153,28 @@ function shoppingList(
   shelf: StoreShelf,
   least: number
 ): Map<string, number> {
+  const meals = residents.map((c) => {
+    const options = goodFoods(c, least).map((d) => {
+      const servings = getFoodPerCycle(c.genome, d.efficiency) * BUY_CYCLES_AHEAD
+      return { id: d.foodId, servings, cost: servings * (shelf.priceOf(d.foodId) ?? Infinity) }
+    })
+    const [staple] = [...options].sort((a, b) => a.cost - b.cost || a.servings - b.servings)
+    return { options, staple }
+  })
   const free = new Map(owned)
+  const take = (id: string, servings: number) => free.set(id, (free.get(id) ?? 0) - servings)
+  for (const { staple } of meals) take(staple.id, staple.servings)
+
   const list = new Map<string, number>()
-  for (const c of residents) {
-    const options = goodFoods(c, least)
-      .map((d) => {
-        const servings = getFoodPerCycle(c.genome, d.efficiency) * BUY_CYCLES_AHEAD
-        const covered = (free.get(d.foodId) ?? 0) >= servings
-        const cost = covered ? 0 : servings * (shelf.priceOf(d.foodId) ?? Infinity)
-        return { id: d.foodId, servings, cost }
-      })
-      .sort((a, b) => a.cost - b.cost || a.servings - b.servings)
-    const { id, servings } = options[0]
-    list.set(id, (list.get(id) ?? 0) + servings)
-    free.set(id, Math.max(0, (free.get(id) ?? 0) - servings))
+  for (const { options, staple } of meals) {
+    // Its own staple if there is enough of that for everyone, else a food there is plenty of
+    const spare = options.filter((o) => (free.get(o.id) ?? 0) >= o.servings)
+    const meal = (free.get(staple.id) ?? 0) >= 0 ? staple : (spare[0] ?? staple)
+    if (meal !== staple) {
+      take(meal.id, meal.servings)
+      take(staple.id, -staple.servings)
+    }
+    list.set(meal.id, (list.get(meal.id) ?? 0) + meal.servings)
   }
   return list
 }

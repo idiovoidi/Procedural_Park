@@ -3,6 +3,7 @@
  * Barrel export for the park's employees and the breeders' assistant
  */
 
+export { AwayPurse, type AwayReport } from './AwayPurse'
 export { type AssistantTargetOption, assistantTargets, targetId } from './assistantTargets'
 export {
   type AssistantDen,
