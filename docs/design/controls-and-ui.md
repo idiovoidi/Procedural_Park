@@ -105,9 +105,9 @@ Park (SIL Open Font License, `src/ui/fonts/`). Pictures of food and output stay 
 
 ## The ride
 
-The hub has a railway. `C` puts the player on a train that loops the track, with its own speed
-keys. It is left from the game's photo-safari start: it is a pleasant way to see the park and
-take photos, but earns nothing.
+The hub has a railway, whose shape stays the same for the life of a park. `C` puts the player on a
+train that loops the track, with its own speed keys. It is left from the game's photo-safari start:
+it is a pleasant way to see the park and take photos, but earns nothing.
 
 ## Open questions
 

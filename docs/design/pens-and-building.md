@@ -90,7 +90,9 @@ plants, ponds and land stay coin-only, so a new park can never get stuck for lac
 Each purchase pushes one side of the zone out by **2 cells**. The n-th strip (counting from 0)
 costs 150 x 1.3^n: 150, 195, 254, 330 ... strip 10 is about 2,070 and strip 20 about 28,500.
 The zone can't grow past the park's buildings, plaza or railway, or more than 24 cells from the
-centre. Land is meant to be the coin sink that lasts the whole game.
+centre. The railway never moves, so a park bought up to its rails has reached its size on that side
+(about 7 to 9 strips in all, depending on its track). Land is meant to be the coin sink that lasts
+the whole game.
 
 ## Open questions
 

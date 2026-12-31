@@ -149,6 +149,7 @@ export class SaveLoadManager {
       assistant: s.assistant,
       tier: s.tier,
       photoPay: s.photoPay,
+      railway: s.railway.getOwn(),
       currency: s.currency,
       food: s.food,
     }
