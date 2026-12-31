@@ -1,4 +1,4 @@
-import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test'
+import { type Browser, type BrowserContext, test as base, expect, type Page } from '@playwright/test'
 
 /**
  * End-to-end multiplayer test.
@@ -18,6 +18,25 @@ type TestWindow = {
     }
   }
 }
+
+/**
+ * Two games, started and ready. Starting two software-rendered games takes most of a slow CI
+ * machine's time and is not what is being tested, so it has a time limit of its own: what the test
+ * checks keeps all of the test's.
+ */
+const test = base.extend<{ players: { host: Page; guest: Page } }>({
+  players: [
+    async ({ browser }, use) => {
+      const host = await newPlayer(browser)
+      const guest = await newPlayer(browser)
+      // Open both dialogs up front so the scripted handshake mirrors a person with both windows ready.
+      await openMultiplayerModal(host)
+      await openMultiplayerModal(guest)
+      await use({ host, guest })
+    },
+    { timeout: 180_000 },
+  ],
+})
 
 // Contexts made with `browser.newContext()` are not closed automatically. A leftover game
 // keeps rendering and starves later tests on a CPU-only runner, so close them after each test.
@@ -85,14 +104,8 @@ test.describe('multiplayer', () => {
     await expect(guest.locator('.mp-status-indicator')).toHaveClass(/disconnected/)
   })
 
-  test('two players connect, sync state, share events and disconnect', async ({ browser }) => {
-    const host = await newPlayer(browser)
-    const guest = await newPlayer(browser)
-
-    // Open both dialogs up front so the scripted handshake mirrors a person with both windows ready.
-    await openMultiplayerModal(host)
+  test('two players connect, sync state, share events and disconnect', async ({ players: { host, guest } }) => {
     await click(host, '[data-action="show-host"]')
-    await openMultiplayerModal(guest)
     await click(guest, '[data-action="show-guest"]')
 
     await test.step('handshake via copy/paste signaling', async () => {
