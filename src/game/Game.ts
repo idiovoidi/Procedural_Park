@@ -148,11 +148,9 @@ export class Game {
 
       // Initialize food system
       this.food.initialize()
-      this.market.initialize()
       this.breedingUI.initialize()
       this.ranchBook.initialize()
       this.systems.ui.onParkTierClick(() => this.ranchBook.openPark())
-      this.contractsUI.initialize()
       this.expeditions.initialize()
       this.mapsUI.initialize()
       this.social.initialize()
