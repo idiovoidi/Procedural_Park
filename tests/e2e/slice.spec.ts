@@ -149,7 +149,9 @@ test('slice: build, house, earn, breed, read, reload', async ({ page }) => {
   // --- The park train runs by itself while we are on foot ---------------------------------------
   const trainAt = () => page.evaluate(() => sys().scene.train.getProgress() as number)
   const wasAt = await trainAt()
-  await expect.poll(trainAt, { timeout: 30_000 }).not.toBe(wasAt)
+  // It may be standing at a station: 8 seconds of game time, but 80 frames or more on a runner that
+  // draws only a frame or two a second.
+  await expect.poll(trainAt, { timeout: 150_000 }).not.toBe(wasAt)
 
   // --- Everything survives a reload -------------------------------------------------------------
   const saved = await page.evaluate(() => {
