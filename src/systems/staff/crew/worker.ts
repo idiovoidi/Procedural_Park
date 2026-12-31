@@ -270,7 +270,10 @@ export class Worker {
       const c = this.place.creaturesIn(this.task.penId).find((n) => n.id === this.task?.creature)
       if (c && this.far(c) > c.reach + W.CREATURE_SLACK_M) {
         const spot = this.spotFor(this.task)
-        if (spot) return this.go(spot)
+        if (spot) {
+          this.go(spot)
+          return
+        }
       }
     }
     this.set(this.task.act)
