@@ -4,7 +4,7 @@ import type { EffectComposer } from 'three/examples/jsm/postprocessing/EffectCom
 import type { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
 import type { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js'
 import { INSCRYPTION_SHADER_DEFAULTS, validateShaderConfig } from './InscryptionShaderConfig'
-import { ShaderPerformanceMonitor } from './ShaderPerformanceMonitor'
+import type { ShaderPerformanceMonitor } from './ShaderPerformanceMonitor'
 import type {
   InscryptionShaderUniforms,
   PerformanceCallbacks,
@@ -28,7 +28,8 @@ export class ShaderManager {
   private hasShaderError: boolean = false
   private contextLostHandler?: (event: Event) => void
   private contextRestoredHandler?: (event: Event) => void
-  private performanceMonitor: ShaderPerformanceMonitor
+  /** Comes with the filter's code: without the filter there is nothing to watch. */
+  private performanceMonitor?: ShaderPerformanceMonitor
   private callbacks: ShaderManagerCallbacks
   private autoPerformanceAdjustment: boolean = false
 
@@ -46,7 +47,33 @@ export class ShaderManager {
     // Initialize default configuration using Inscryption-tuned defaults
     this.config = { ...INSCRYPTION_SHADER_DEFAULTS }
 
-    // Initialize performance monitor
+    try {
+      this.setupWebGLContextHandlers()
+    } catch (error) {
+      console.error('Failed to initialize shader system:', error)
+      this.hasShaderError = true
+      this.config.enabled = false
+    }
+  }
+
+  /** Fetch the filter's code and set it up; the plain picture shows until it is ready. */
+  private load(): void {
+    if (this.loading) return
+    this.loading = true
+    import('./retro-passes')
+      .then((passes) => {
+        this.passes = passes
+        this.watchPerformance(passes)
+        this.initializePostProcessing()
+      })
+      .catch((error) => {
+        console.error('Failed to load the retro filter:', error)
+        this.hasShaderError = true
+        this.config.enabled = false
+      })
+  }
+
+  private watchPerformance({ ShaderPerformanceMonitor }: typeof import('./retro-passes')): void {
     const performanceCallbacks: PerformanceCallbacks = {
       onQualityAdjustment: (newConfig, reason) => {
         if (this.autoPerformanceAdjustment) {
@@ -62,32 +89,7 @@ export class ShaderManager {
     }
 
     this.performanceMonitor = new ShaderPerformanceMonitor(performanceCallbacks)
-
-    try {
-      this.setupWebGLContextHandlers()
-      // Don't start monitoring by default - auto-adjustment is disabled
-      // this.performanceMonitor.startMonitoring()
-    } catch (error) {
-      console.error('Failed to initialize shader system:', error)
-      this.hasShaderError = true
-      this.config.enabled = false
-    }
-  }
-
-  /** Fetch the filter's code and set it up; the plain picture shows until it is ready. */
-  private load(): void {
-    if (this.loading) return
-    this.loading = true
-    import('./retro-passes')
-      .then((passes) => {
-        this.passes = passes
-        this.initializePostProcessing()
-      })
-      .catch((error) => {
-        console.error('Failed to load the retro filter:', error)
-        this.hasShaderError = true
-        this.config.enabled = false
-      })
+    if (this.autoPerformanceAdjustment) this.performanceMonitor.startMonitoring()
   }
 
   // Initialize post-processing pipeline with error handling
@@ -331,7 +333,7 @@ export class ShaderManager {
     }
     this.callbacks.onPerformanceWarning?.(
       `Shader configuration failed: ${error.message}`,
-      this.performanceMonitor.getCurrentMetrics() || fallbackMetrics
+      this.performanceMonitor?.getCurrentMetrics() || fallbackMetrics
     )
   }
 
@@ -381,7 +383,7 @@ export class ShaderManager {
         this.composer.render()
 
         // Record frame for performance monitoring
-        this.performanceMonitor.recordFrame()
+        this.performanceMonitor?.recordFrame()
       } else {
         if (this.config.enabled && !this.hasShaderError && !this.composer) this.load()
         // Fallback to standard rendering if disabled or error occurred
@@ -430,19 +432,21 @@ export class ShaderManager {
 
   // Performance monitoring methods
   public getPerformanceMetrics(): PerformanceMetrics | null {
-    return this.performanceMonitor.getCurrentMetrics()
+    return this.performanceMonitor?.getCurrentMetrics() ?? null
   }
 
   public getPerformanceReport(): string {
-    return this.performanceMonitor.getPerformanceReport()
+    return (
+      this.performanceMonitor?.getPerformanceReport() ?? 'Insufficient data for performance report'
+    )
   }
 
   public setAutoPerformanceAdjustment(enabled: boolean): void {
     this.autoPerformanceAdjustment = enabled
     if (enabled) {
-      this.performanceMonitor.startMonitoring()
+      this.performanceMonitor?.startMonitoring()
     } else {
-      this.performanceMonitor.stopMonitoring()
+      this.performanceMonitor?.stopMonitoring()
     }
   }
 
@@ -451,7 +455,7 @@ export class ShaderManager {
   }
 
   public getCurrentQualityLevel(): string {
-    return this.performanceMonitor.getCurrentQualityLevel()
+    return this.performanceMonitor?.getCurrentQualityLevel() ?? 'high'
   }
 
   public getCamera(): THREE.Camera {
@@ -474,9 +478,7 @@ export class ShaderManager {
 
     // Dispose performance monitor
     try {
-      if (this.performanceMonitor) {
-        this.performanceMonitor.dispose()
-      }
+      this.performanceMonitor?.dispose()
     } catch (error) {
       errors.push(new Error(`Performance monitor disposal failed: ${error}`))
     }

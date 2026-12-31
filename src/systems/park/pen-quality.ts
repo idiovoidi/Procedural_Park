@@ -24,7 +24,6 @@ import {
 } from './types'
 
 const {
-  WATER_FRACTION_REQUIRED,
   ENRICHMENT_PROPS_PER_CREATURE,
   ENCLOSURE_SHORTFALL_SCORE,
   QUALITY_WEIGHTS,
@@ -112,8 +111,8 @@ function scoreOccupant(
         ? pen.waterDeepFraction
         : pen.waterShallowFraction + pen.waterDeepFraction
     water = result(
-      wet / WATER_FRACTION_REQUIRED,
-      `${Math.round(wet * 100)}% ${needs.water} water (needs ${Math.round(WATER_FRACTION_REQUIRED * 100)}%)`
+      wet / needs.waterShare,
+      `${Math.round(wet * 100)}% ${needs.water} water (needs ${Math.round(needs.waterShare * 100)}%)`
     )
   }
 

@@ -36,6 +36,8 @@ export class InputManager {
     lookDx: 0,
     lookDy: 0,
     sprint: false,
+    /** Swimming straight up (1) or down (-1). */
+    rise: 0,
   }
 
   // Store bound event handlers for proper cleanup
@@ -441,6 +443,15 @@ export class InputManager {
 
   public setVirtualSprint(sprint: boolean) {
     this.virtual.sprint = sprint
+  }
+
+  /** Straight up (1) or down (-1) while swimming, for as long as a button is held. */
+  public setVirtualRise(rise: number) {
+    this.virtual.rise = clampAxis(rise)
+  }
+
+  public getVirtualRise(): number {
+    return this.virtual.rise
   }
 
   public getVirtualMove(): { x: number; y: number } {

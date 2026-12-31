@@ -137,6 +137,23 @@ const COLOR = /* glsl */ `
   } else if (kind == 10.0) {
     sGlow = c * (0.12 + 2.1 * uNight);
     sRough = 0.3;
+  } else if (kind == 14.0) {
+    // Coral: thick with tiny cups, each with a paler lip
+    float cups = 0.0;
+    #ifndef WORLD_LOW
+      vec3 w = pow(abs(vWorldNormal), vec3(4.0));
+      vec2 q = (w.y > max(w.x, w.z) ? vWorld.xz : w.x > w.z ? vWorld.zy : vWorld.xy) * 42.0;
+      q.x += step(1.0, mod(q.y, 2.0)) * 0.5;
+      float to = length(fract(q) - 0.5);
+      cups = (smoothstep(0.5, 0.36, to) - 1.3 * smoothstep(0.3, 0.12, to)) * (1.0 - smoothstep(0.12, 0.45, length(fwidth(q))));
+    #endif
+    c *= 0.72 + 0.3 * grit.g + 0.26 * worn.r + cups * 0.15;
+    sHeight = cups * 0.007 + grit.b * 0.02;
+    sRough = 0.7;
+  } else if (kind == 15.0) {
+    // Living light, day and night
+    sGlow = c * 1.4;
+    sRough = 0.5;
   } else if (kind == 11.0) {
     vec4 chips = sTri(2.2);
     c *= 0.45 + 0.75 * chips.r + 0.35 * (grit.a - 0.5);

@@ -15,7 +15,7 @@ import {
 import { deriveAnatomy } from './genome/derive'
 import { createSeededRandom } from './genome/random'
 import type { Genome, PartFamily } from './genome/types'
-import type { BehaviorState, CreatureInstance } from './types'
+import type { BehaviorState, CreatureInstance, SwimBody, Swims } from './types'
 
 // The body generator is a sizeable piece of code that the first screen doesn't need, so it
 // downloads on its own while the game starts. Creatures exist straight away and grow their
@@ -46,6 +46,8 @@ export type SpawnOptions = {
    * frame spends a small budget on it, so the game never stalls.
    */
   later?: boolean
+  /** In the sea: moves the creature through the water, in place of floating over the ground. */
+  swims?: Swims
 }
 
 // Speed at which a creature's gait reaches full stride, in world units per second
@@ -152,7 +154,8 @@ function buildCreature(
   const behaviorRand = streamFor('behavior')
 
   // Animation parameters
-  const floatAmplitude = (0.35 + motion() * 0.4) * (groundHeightAt ? 0 : 1)
+  const { swims } = options
+  const floatAmplitude = (0.35 + motion() * 0.4) * (groundHeightAt ? 0 : swims ? 0.15 : 1)
   const floatSpeed = 0.4 + motion() * 0.5
   // Wingbeats a second: small wings beat faster
   const flapSpeed =
@@ -221,8 +224,23 @@ function buildCreature(
     // Update using the behavior module
     updateBehaviorStateLogic(behaviorContext, internalBehaviorState, dt, camera, allCreatures)
 
+    if (swims) {
+      const { targetPosition, moveSpeed, state } = internalBehaviorState
+      const flat = targetPosition
+        ? Math.hypot(targetPosition.x - anchor.x, targetPosition.z - anchor.z)
+        : 0
+      if (flat < 1) internalBehaviorState.targetPosition = undefined
+      swim.target = internalBehaviorState.targetPosition
+      swim.targetSpeed = moveSpeed
+      swim.state = state
+      if (model) {
+        swim.below = -model.floor * group.scale.y
+        swim.above = Math.min(1.5, model.size * 0.4) * group.scale.y
+      }
+      swims(swim, dt, clock, camera)
+    }
     // Apply smooth movement toward target
-    updateMovement(anchor, internalBehaviorState, dt)
+    else updateMovement(anchor, internalBehaviorState, dt)
 
     // Sync back to local variables
     behaviorState = internalBehaviorState.state
@@ -231,6 +249,22 @@ function buildCreature(
     targetYaw = internalBehaviorState.targetYaw
     poseTimer = internalBehaviorState.poseTimer
   }
+
+  const swim: SwimBody = {
+    at: anchor,
+    state: 'idle',
+    targetSpeed: 0,
+    below: 0.3,
+    above: 0.3,
+    yaw: facingYaw,
+    pitch: 0,
+    roll: 0,
+    speed: 0,
+  }
+  // Nose first, then tilt, as a swimmer turns
+  if (swims) group.rotation.order = 'YXZ'
+  // A crab goes sideways
+  const sideways = genome.bodyPlan === 'crab' ? Math.PI / 2 : 0
 
   // Smoothed parts of the pose, eased toward what the creature is doing
   const pose: PoseInput = {
@@ -275,6 +309,7 @@ function buildCreature(
     }
   }
 
+  let clock = 0
   const update = (
     dt: number,
     tSec: number,
@@ -282,6 +317,7 @@ function buildCreature(
     allCreatures?: CreatureInstance[]
   ) => {
     if (!model && group.visible) buildWithinBudget(tSec, grow)
+    clock = tSec + timeOffset
     updateBehaviorState(dt, camera, allCreatures)
 
     // Measure real movement so legs only stride when the creature travels, and face it
@@ -295,7 +331,7 @@ function buildCreature(
       speed += (now - speed) * ease
       moveFactor += (Math.min(1, now / FULL_STRIDE_SPEED) - moveFactor) * ease
       if (now > 0.12) {
-        targetYaw = Math.atan2(dx, dz)
+        targetYaw = Math.atan2(dx, dz) + sideways
         internalBehaviorState.targetYaw = targetYaw
       }
     }
@@ -315,20 +351,24 @@ function buildCreature(
       anchor.y += (target - anchor.y) * Math.min(1, dt * 8)
     }
     const upDown = Math.sin(time * floatSpeed) * floatAmplitude
-    if (!groundHeightAt && options.groundHeightAt && model) {
+    if (!groundHeightAt && !swims && options.groundHeightAt && model) {
       // Fliers and drifters keep their feet and tendrils clear of the ground
       const low = options.groundHeightAt(anchor.x, anchor.z) - model.floor * group.scale.y
       const clear = low + floatAmplitude + 0.15
       if (anchor.y < clear) anchor.y += (clear - anchor.y) * Math.min(1, dt * 4)
     }
     group.position.set(anchor.x, anchor.y + upDown, anchor.z)
-    if (!groundHeightAt) applyBehaviorEffects(behaviorState, group, tSec)
+    if (!groundHeightAt && !swims) applyBehaviorEffects(behaviorState, group, tSec)
 
     // Turn body towards target yaw smoothly
     const yawDelta = wrapAngle(targetYaw - facingYaw)
     facingYaw += Math.max(-2.2 * dt, Math.min(2.2 * dt, yawDelta))
     internalBehaviorState.facingYaw = facingYaw
     group.rotation.y = facingYaw
+    if (swims) {
+      group.rotation.x = -swim.pitch
+      group.rotation.z = -swim.roll
+    }
 
     // Blink now and then: shut and open again in a fifth of a second
     blinkTimer -= dt

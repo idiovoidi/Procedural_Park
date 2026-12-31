@@ -1,7 +1,10 @@
 import { disposeThreeObject } from '@core/utils'
+import type { Scenery } from '@rendering/scene/scenery-loader'
+import { whenScenery } from '@rendering/scene/scenery-loader'
 import type { CameraController } from '@systems/camera'
 import { type CreatureInstance, spawnCreatureAt } from '@systems/creatures'
-import type { PenGrid } from '@systems/park'
+import { createSeededRandom, isSeaSwimmer } from '@systems/creatures/genome'
+import type { Cell, PenGrid } from '@systems/park'
 import { clampToPen, pointInPen } from '@systems/park'
 import type { OwnedCreature, Roster } from '@systems/roster'
 import * as THREE from 'three'
@@ -20,6 +23,8 @@ interface Resident {
   instance: CreatureInstance
   penId: string
   stage: OwnedCreature['ageStage']
+  /** The deep water it swims in, for a creature kept in a sea tank. */
+  tank: string
 }
 
 interface Dependencies {
@@ -46,6 +51,8 @@ export class ResidentManager {
   private readonly unsubscribe: Array<() => void> = []
   private visible = true
   private activeRange = DEFAULT_ACTIVE_RANGE_M
+  private tanks: InstanceType<Scenery['SeaTanks']> | null = null
+  private disposed = false
 
   constructor(deps: Dependencies) {
     this.deps = deps
@@ -57,6 +64,11 @@ export class ResidentManager {
     )
     this.unsubscribe.push(deps.grid.onEdit(() => this.sync()))
     this.sync()
+    whenScenery(({ SeaTanks }) => {
+      if (this.disposed) return
+      this.tanks = new SeaTanks(deps.scene, deps.heightAt)
+      this.sync()
+    })
   }
 
   /** How far from the camera residents keep moving (lower on slower devices). */
@@ -68,6 +80,7 @@ export class ResidentManager {
   public setVisible(visible: boolean): void {
     this.visible = visible
     for (const r of this.residents.values()) r.instance.group.visible = visible
+    this.tanks?.setVisible(visible)
   }
 
   /** Number of creatures currently drawn in pens. */
@@ -110,9 +123,29 @@ export class ResidentManager {
       if (creature.penId && grid.getPen(creature.penId)) wanted.set(creature.id, creature)
     }
 
+    // Deep water where a creature of the sea lives stands in a glass tank
+    const deep = new Map<string, Cell[]>()
+    for (const { penId, genome } of wanted.values()) {
+      if (penId && !deep.has(penId) && isSeaSwimmer(genome)) {
+        const cells = grid.getPen(penId)?.cells ?? []
+        deep.set(
+          penId,
+          cells.filter((cell) => grid.getWater(cell) === 'deep')
+        )
+      }
+    }
+    this.tanks?.sync(deep)
+    this.tanks?.setVisible(this.visible)
+    const tankOf = ({ penId, genome }: OwnedCreature) =>
+      this.tanks && penId && genome.locomotion === 'swim'
+        ? (deep.get(penId) ?? []).map(({ x, z }) => `${x},${z}`).join(' ')
+        : ''
+
     for (const [id, resident] of this.residents) {
       const creature = wanted.get(id)
-      if (!creature || creature.penId !== resident.penId) this.remove(id)
+      if (!creature || creature.penId !== resident.penId || tankOf(creature) !== resident.tank) {
+        this.remove(id)
+      }
     }
 
     let index = 0
@@ -124,24 +157,29 @@ export class ResidentManager {
           existing.instance.group.scale.setScalar(STAGE_SCALE[creature.ageStage])
         }
       } else {
-        this.add(creature, index)
+        this.add(creature, index, tankOf(creature))
       }
       index++
     }
   }
 
-  private add(creature: OwnedCreature, index: number): void {
+  private add(creature: OwnedCreature, index: number, tank: string): void {
     const { scene, grid, heightAt } = this.deps
     const pen = grid.getPen(creature.penId as string)
     if (!pen) return
 
     // Start spread out across the pen rather than all in one spot.
-    const spot = pointInPen(pen.cells, index + hashId(creature.id))
+    const cells = tank ? pen.cells.filter((cell) => grid.getWater(cell) === 'deep') : pen.cells
+    const spot = pointInPen(cells, index + hashId(creature.id))
+    const { penId, genome } = creature
+    const swims = tank
+      ? this.tanks?.swimsIn(penId as string, genome, createSeededRandom(hashId(creature.id) + 1))
+      : undefined
     const instance = spawnCreatureAt(
       scene,
-      new THREE.Vector3(spot.x, heightAt(spot.x, spot.z), spot.z),
+      new THREE.Vector3(spot.x, heightAt(spot.x, spot.z) + (swims ? 1.4 : 0), spot.z),
       creature.genome,
-      { groundHeightAt: heightAt, later: true }
+      { groundHeightAt: heightAt, later: true, swims }
     )
     instance.group.scale.setScalar(STAGE_SCALE[creature.ageStage])
     instance.group.visible = this.visible
@@ -149,6 +187,7 @@ export class ResidentManager {
       instance,
       penId: creature.penId as string,
       stage: creature.ageStage,
+      tank,
     })
   }
 
@@ -184,6 +223,8 @@ export class ResidentManager {
   }
 
   public dispose(): void {
+    this.disposed = true
+    this.tanks?.dispose()
     for (const off of this.unsubscribe) off()
     for (const id of [...this.residents.keys()]) this.remove(id)
   }

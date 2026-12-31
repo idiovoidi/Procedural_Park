@@ -15,6 +15,19 @@ export const GAME_CONFIG = {
     HUB_ID: 'hub',
     /** Founders the player can crate on one expedition before they must head home. */
     CRATE_CARRY_CAPACITY: 3,
+    /** Swimming, on maps that are mostly sea. */
+    SWIM: {
+      SPEED_M_S: 4.2,
+      FAST_M_S: 8.5,
+      /** How quickly a stroke takes hold, and how slowly the glide after it dies away. */
+      PULL_PER_S: 3.4,
+      GLIDE_PER_S: 1.3,
+      /** The eye above the water while floating, and above the floor while diving. */
+      FLOAT_M: 0.28,
+      CLEAR_M: 0.7,
+      /** Half the side of the square of sea that can be swum. */
+      EDGE_M: 130,
+    },
     /** The holographic globe over the plaza fountain, where worlds are picked. */
     GLOBE: {
       RADIUS_M: 4.6,
@@ -110,6 +123,25 @@ export const GAME_CONFIG = {
         rarityBonus: 0.17,
         coat: { hue: 0.93, saturation: 0.55, lightness: 0.78, share: 0.6 },
         unlock: { coins: 1400, ownedSpecies: 6, tier: 'keeper' },
+      },
+      {
+        id: 'coraldeep',
+        name: 'Coraldeep',
+        description: 'A warm sea to swim in: reef, kelp forest, open blue and a deep trench.',
+        biome: 'sea',
+        sea: true,
+        seed: 7707,
+        founders: 7728,
+        wildCount: 52,
+        archetypeLean: {
+          terrestrial: 0,
+          aerial: 0,
+          aquatic: 1,
+          ethereal: 0,
+          crystalline: 0,
+        },
+        rarityBonus: 0.18,
+        unlock: { coins: 2000, ownedSpecies: 7, tier: 'keeper' },
       },
       {
         id: 'glimmer-caves',
@@ -784,6 +816,10 @@ export const GAME_CONFIG = {
 
     /** Share of a pen's cells that must be water for a water-loving creature to be content. */
     WATER_FRACTION_REQUIRED: 0.15,
+    /** The same for creatures of the sea, which never leave it: half the pen, and all of it deep. */
+    SEA_WATER_FRACTION_REQUIRED: 0.5,
+    /** The glass tank a pond becomes when a creature of the sea lives in it. */
+    SEA_TANK: { HEIGHT_M: 3.1, WALL_INSET_M: 0.12, CORALS_PER_CELL: 1 },
     /** Enrichment props (toys, shelters, plants) wanted per creature, by enrichment need. */
     ENRICHMENT_PROPS_PER_CREATURE: { low: 0, medium: 0.5, high: 1 },
     /** Score when the pen's enclosure falls 0, 1 or 2 levels short of what a creature needs. */

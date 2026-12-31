@@ -39,8 +39,12 @@ const PARK: Habitat = {
 const HABITATS: ReadonlyArray<readonly [RegExp, Partial<Habitat>]> = [
   [/forest|wood|jungle/, { wind: 0.5, bare: 0.1, birds: 1, exotic: 0.6, owls: 1 }],
   [
-    /wet|marsh|swamp|coast|reef|sea/,
+    /wet|marsh|swamp|coast/,
     { wind: 0.4, bare: 0.5, birds: 0.45, exotic: 0.7, frogs: 1, crickets: 1, water: 0.35 },
+  ],
+  [
+    /sea|ocean|reef/,
+    { wind: 0.2, bare: 0.4, birds: 0, exotic: 0, crickets: 0, frogs: 0, owls: 0, water: 0.6 },
   ],
   [
     /cave|crystal/,

@@ -4,7 +4,7 @@ import type { Blueprint } from '../blueprint'
 import { growHead, mixColour } from '../head'
 import { fin } from '../ornaments'
 import { type Pull, tube } from '../surface'
-import { add, addScaled, clamp, mix, normalize, rampAt, smoothstep, type V3 } from '../vec'
+import { add, addScaled, clamp, mix, normalize, rampAt, scale, smoothstep, type V3 } from '../vec'
 import { readBuild } from '../vertebrate'
 import { addOar, bead, lightOf, mirror, stroke } from './parts'
 
@@ -18,7 +18,7 @@ export function growEel(print: Blueprint): void {
   const moray = bodyType === 'muscular'
   const long = (ribbon ? 3 : moray ? 2.1 : 2.6) * b.long ** 0.5
   const high = (ribbon ? 0.15 : moray ? 0.145 : 0.095) * mix(0.88, 1.15, genes.girth)
-  const wide = high * (ribbon ? 0.36 : moray ? 0.66 : 0.72)
+  const wide = high * (ribbon ? 0.46 : moray ? 0.78 : 0.86)
   print.step = 0.042
   print.gloss = 0.5
   print.grain = 0.35
@@ -102,7 +102,9 @@ export function growEel(print: Blueprint): void {
   print.rig.gape = 0.42
   if (moray) teeth(print, at, face.bone, snout, thin, 6, 0.2)
 
-  const crest = ribbon ? mix(1.1, 1.7, genes.tail) : mix(0.55, 0.85, genes.tail)
+  const crest = ribbon ? mix(1, 1.5, genes.tail) : mix(0.34, 0.58, genes.tail)
+  // The fin ripples from side to side along its edge
+  const ripple = (v: number) => Math.sin(v * (ribbon ? 34 : 24) + genes.tail * 9) * high * 0.24
   const boneAt = (t: number): Pull => {
     const k = clamp((t / 0.97) * count - 0.06, 0, count - 1.001)
     const i = Math.floor(k)
@@ -121,7 +123,11 @@ export function growEel(print: Blueprint): void {
         tip: (v) => {
           const t = span(v)
           const tall = high * crest * Math.min(1, v * 9 + (ribbon ? 0.6 : 0)) * (1 - 0.25 * t)
-          return [0, side * (size(t)[1] + tall), z(t) - 0.05 - (t > 0.9 ? (t - 0.9) * 1.2 : 0)]
+          return [
+            ripple(v),
+            side * (size(t)[1] + tall),
+            z(t) - 0.05 - (t > 0.9 ? (t - 0.9) * 1.2 : 0),
+          ]
         },
         rays: ribbon ? 40 : 26,
         pull: (_u, v) => boneAt(span(v)),
@@ -157,9 +163,15 @@ export function growEel(print: Blueprint): void {
   const light = lightOf(print)
   const silver = mixColour(coat.belly, [0.82, 0.88, 0.95], 0.75)
   print.tint = (p, n, paint) => {
-    let next = paint
+    // Dark along the back, pale underneath, and shaded where the sides turn under
+    const under = smoothstep(0.25, -0.75, n[1])
+    const over = smoothstep(0.1, 0.9, n[1])
+    let next = {
+      ...paint,
+      color: mixColour(scale(paint.color, 1 - 0.42 * over), coat.belly, 0.6 * under),
+    }
     if (ribbon)
-      next = { ...paint, color: mixColour(paint.color, silver, 0.72 * (1 - Math.abs(n[1]))) }
+      next = { ...next, color: mixColour(next.color, silver, 0.72 * (1 - Math.abs(n[1]))) }
     if (genes.glow <= 0) return next
     const k = p[2] / (long / 34)
     const dot = smoothstep(0.34, 0.18, Math.hypot(k - Math.round(k), (p[1] / high + 0.1) * 2.6))

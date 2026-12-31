@@ -9,7 +9,9 @@ import {
   createSeededRandom,
   type Genome,
   generateGenome,
+  generateSeaGenome,
   hashSeed,
+  SEA_PLAN_IDS,
 } from '@systems/creatures/genome'
 
 type CreatureArchetype = Genome['archetype']
@@ -25,6 +27,10 @@ export interface MapDef {
   rarityBonus: number
   /** The place's own colouring, which its founders share. */
   coat?: { hue: number; saturation: number; lightness: number; share: number }
+  /** Under water, where the sea creatures live. */
+  sea?: boolean
+  /** Picks its founders, where the seed of the land gives a poor mix. */
+  founders?: number
   /** `tier` is the park tier id (`GAME_CONFIG.PARK_TIERS`) the map opens at. */
   unlock: { coins: number; ownedSpecies: number; tier: string }
 }
@@ -46,13 +52,20 @@ const MAX_ATTEMPTS = 40
  * skipped, then the map's rarity bonus is applied.
  */
 export function generateWildForMap(map: MapDef, index: number): Genome {
-  const base = hashSeed(map.seed, index)
+  const base = hashSeed(map.founders ?? map.seed, index)
   const rand = createSeededRandom(hashSeed(base, 0x6c65616e))
-  let genome = generateGenome(hashSeed(base, 0))
-  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+  // In the sea three founders in four are sea creatures, every kind in turn, and the rest are fish
+  const fish = !map.sea || index % 4 === 3
+  let genome = fish
+    ? generateGenome(hashSeed(base, 0))
+    : generateSeaGenome(
+        hashSeed(base, 0),
+        SEA_PLAN_IDS[(index - (index >> 2)) % SEA_PLAN_IDS.length]
+      )
+  for (let attempt = 0; fish && attempt < MAX_ATTEMPTS; attempt++) {
     const candidate = generateGenome(hashSeed(base, attempt))
     genome = candidate
-    if (rand() < (map.archetypeLean[candidate.archetype] ?? 0)) break
+    if (map.sea ? isFish(candidate) : rand() < (map.archetypeLean[candidate.archetype] ?? 0)) break
   }
   const rarity = Math.min(1, genome.rarity + map.rarityBonus)
   return {
@@ -63,6 +76,8 @@ export function generateWildForMap(map: MapDef, index: number): Genome {
     genes: { ...genome.genes, glow: Math.max(0, (rarity - 0.75) / 0.25) },
   }
 }
+
+const isFish = (g: Genome) => g.archetype === 'aquatic' && g.locomotion === 'swim'
 
 /** Draw a creature's main colours toward its homeland's; its markings keep their own hue. */
 function wearCoat(

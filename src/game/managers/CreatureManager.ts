@@ -16,6 +16,8 @@ import {
   spawnCreatureAt,
   spawnCreatureNearPath,
 } from '@systems/creatures'
+import { createSeededRandom } from '@systems/creatures/genome'
+import type { SeaLife } from '@systems/sea/SeaLife'
 import type { IntegratedStateManager } from '@systems/state'
 import { WATER_LEVEL } from '@systems/terrain/terrain-height'
 import * as THREE from 'three'
@@ -70,10 +72,21 @@ export class CreatureManager {
    * Fill the world with a map's wild founders instead of the hub's, scattered around `centre`.
    * Founders keep the order of `genomes`, so the same map always looks the same.
    */
-  public spawnFounders(genomes: Genome[], centre: { x: number; z: number }): void {
+  public spawnFounders(
+    genomes: Genome[],
+    centre: { x: number; z: number },
+    sea?: Pick<SeaLife, 'homeFor' | 'swimsAs'>
+  ): void {
     this.clearWild()
     const height = this.groundHeightAt
     this.creatures = genomes.map((genome) => {
+      if (sea) {
+        return spawnCreatureAt(this.scene, sea.homeFor(genome), genome, {
+          groundHeightAt: height,
+          later: true,
+          swims: sea.swimsAs(genome, createSeededRandom(genome.partSeeds.placement)),
+        })
+      }
       // A spiral of spots, nudged off water, so founders spread out around the arrival point.
       let x = centre.x
       let z = centre.z

@@ -3,3 +3,4 @@ export { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 export { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
 export { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js'
 export { InscryptionShader } from './InscryptionShader'
+export { ShaderPerformanceMonitor } from './ShaderPerformanceMonitor'

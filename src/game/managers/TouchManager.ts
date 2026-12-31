@@ -30,12 +30,14 @@ export class TouchManager {
       onLook: (dx, dy) => input.addVirtualLookDelta(dx, dy),
       onHold: (id, down) => {
         if (id === 'sprint') input.setVirtualSprint(down)
+        // On land a jump; in the sea it swims up for as long as it is held
+        if (id === 'jump') {
+          input.setVirtualRise(down ? 1 : 0)
+          if (down) input.pressAction('camera.jump')
+        }
       },
       onPress: (id) => {
         switch (id) {
-          case 'jump':
-            input.pressAction('camera.jump')
-            break
           case 'crate':
             input.pressAction('capture.crate')
             break

@@ -328,6 +328,37 @@ const FIRE: Mood = {
   centre: 64,
 }
 
+/** Under the sea: a slow swell in three, bowls and glass over soft voices. */
+const SEA: Mood = {
+  ...CAVE,
+  id: 'sea',
+  bpm: 56,
+  beats: 3,
+  progressions: [
+    [
+      [D, A, Fs, E],
+      [B, Fs, D, A],
+      [G, D, B, A],
+      [E, B, G, Fs],
+    ],
+    [
+      [G, B, D, Fs],
+      [D, Fs, A, Cs],
+      [B, D, Fs, E],
+      [A, E, B, D],
+    ],
+  ],
+  melody: [D, Fs, A, B, E],
+  lead: 'bowl',
+  answer: 'glass',
+  figure: 'kalimba',
+  melodyDensity: 0.3,
+  figureDensity: 0.5,
+  brightness: 0.38,
+  drift: 0.6,
+  centre: 72,
+}
+
 /** At night every other place keeps its notes but slows, darkens and thins out. */
 function byNight(mood: Mood): Mood {
   return {
@@ -349,7 +380,8 @@ const pair = (day: Mood, night = byNight(day)) => ({ day, night })
 const PARK = pair(DAY, NIGHT)
 const BY_BIOME: ReadonlyArray<readonly [RegExp, { day: Mood; night: Mood }]> = [
   [/forest|wood|jungle/, pair(FOREST)],
-  [/wet|marsh|swamp|coast|reef|sea/, pair(WETLAND)],
+  [/wet|marsh|swamp|coast/, pair(WETLAND)],
+  [/sea|ocean|reef/, pair(SEA)],
   [/cave|crystal/, pair(CAVE)],
   [/snow|ice|tundra|frost|frozen|rocky|mountain/, pair(OPEN)],
   [/float|cloud|sky/, pair(SKY)],

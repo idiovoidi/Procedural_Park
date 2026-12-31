@@ -176,6 +176,15 @@ describe('water', () => {
     expect(water(pen({ waterShallowFraction: 0.5 }), swimmer()).score).toBe(0)
   })
 
+  it('needs half the pen deep for creatures of the sea', () => {
+    const ray = occupant({ bodyPlan: 'ray', archetype: 'aquatic', locomotion: 'swim' })
+    expect(water(pen({ waterDeepFraction: 0.15 }), ray).score).toBeCloseTo(0.3, 10)
+    expect(water(pen({ waterDeepFraction: 0.5 }), ray).score).toBe(1)
+    // A crab only wants to keep its feet wet
+    const crab = occupant({ bodyPlan: 'crab', archetype: 'aquatic', locomotion: 'walk' })
+    expect(water(pen({ waterShallowFraction: 0.15 }), crab).score).toBe(1)
+  })
+
   it('accepts shallow or deep water for waders', () => {
     expect(water(pen({ waterShallowFraction: 0.15 }), wader()).score).toBe(1)
     expect(water(pen({ waterDeepFraction: 0.15 }), wader()).score).toBe(1)

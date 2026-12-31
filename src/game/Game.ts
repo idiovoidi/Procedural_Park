@@ -305,6 +305,8 @@ export class Game {
    * Toggle camera mode
    */
   private toggleCamera(): void {
+    // In the sea the same key swims down
+    if (this.systems.camera.isSwimming()) return
     if (!this.trainIsHere()) return
     this.systems.camera.toggleMode()
     const mode = this.systems.camera.getMode()

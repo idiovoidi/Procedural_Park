@@ -124,7 +124,7 @@ const ALL: Record<SeaPlanId, BodyPlan> = {
       ['large', 1],
     ],
     [],
-    { locomotion: 'drift', headChance: 0, limbs: limbs('tendril', 8) },
+    { headChance: 0, limbs: limbs('tendril', 8) },
     { ...CALM, lightness: [0.55, 0.72] }
   ),
   octopus: sea(
@@ -323,6 +323,10 @@ const ALL: Record<SeaPlanId, BodyPlan> = {
     HUNTER
   ),
 }
+
+/** Does it spend its whole life swimming in the sea? (The crab is happy on any wet floor.) */
+export const isSeaSwimmer = (genome: { bodyPlan: string; locomotion: string }): boolean =>
+  genome.locomotion === 'swim' && Object.hasOwn(ALL, genome.bodyPlan)
 
 export const SEA_PLANS = ALL
 export const SEA_PLAN_IDS = Object.keys(ALL) as SeaPlanId[]

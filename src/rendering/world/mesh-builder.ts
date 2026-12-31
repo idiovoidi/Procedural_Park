@@ -18,6 +18,8 @@ export const Surface = {
   gravel: 11,
   bark: 12,
   sign: 13,
+  coral: 14,
+  glow: 15,
 } as const
 
 const _a = new THREE.Vector3()

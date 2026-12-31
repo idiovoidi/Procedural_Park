@@ -31,7 +31,10 @@ const VERTEX_BODY = /* glsl */ `
   float away = length(spot - uGrassEye.xz) / (uPatch * 0.5);
   float tall = mask.a * (1.0 - smoothstep(0.12, 0.5, max(mask.r, mask.g))) * (1.0 - tint.a * 0.55);
   tall *= 0.42 + 0.95 * mid.g * mid.r + 0.3 * tuft.w * tuft.w;
-  tall *= smoothstep(-0.5, -0.28, ground);
+  #ifndef FOG_EXP2
+    // Only the sea has that kind of fog, and seagrass
+    tall *= smoothstep(-0.5, -0.28, ground);
+  #endif
   // Thin out toward the edge of the patch rather than ending in a ring
   float keep = step(away, 0.55 + 0.45 * tuft.w) * step(0.07, tall);
   float grow = keep * tall * (1.0 - smoothstep(0.7, 1.0, away) * 0.6);

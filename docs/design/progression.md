@@ -32,7 +32,7 @@ rewards ([economy.md](economy.md#contracts)). Numbers: `GAME_CONFIG.TIER_UNLOCKS
 | Tier | Opens |
 |---|---|
 | Settler | Greenwood, Frostveil, pens, troughs, hoppers, bins, farms, dens, the arena |
-| Keeper | the Saltmarsh and Cloudreach maps; hiring keepers |
+| Keeper | the Saltmarsh, Cloudreach and Coraldeep maps; hiring keepers |
 | Curator | the Glimmer Caves map; resource silos and auto-sell valves |
 | Director | the Cinderlands map; hiring breeders' assistants; harder, richer contracts |
 | Legend | a fifth contract on the board; the hardest, richest contracts |
@@ -52,6 +52,7 @@ rewards ([economy.md](economy.md#contracts)). Numbers: `GAME_CONFIG.TIER_UNLOCKS
 | Frostveil | 250 coins and 2 species | crystalline; pale winter coats | +0.08 |
 | Saltmarsh | Keeper tier, 600 coins and 4 species | aquatic, ethereal | +0.12 |
 | Cloudreach | Keeper tier, 1,400 coins and 6 species | aerial; blossom coats | +0.17 |
+| Coraldeep | Keeper tier, 2,000 coins and 7 species | [sea creatures](underwater.md), under water | +0.18 |
 | Glimmer Caves | Curator tier, 2,500 coins and 8 species | crystalline, ethereal | +0.22 |
 | Cinderlands | Director tier, 8,000 coins and 20 species | terrestrial, crystalline; ember coats | +0.30 |
 

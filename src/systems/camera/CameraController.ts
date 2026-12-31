@@ -3,7 +3,7 @@ import { getPooledVector3, memoizedCos, memoizedSin, releaseVector3 } from '@cor
 import type { InputManager } from '@systems/input'
 import type { Train } from '@systems/track'
 import * as THREE from 'three'
-import type { CameraMode } from './types'
+import type { CameraMode, SwimWish } from './types'
 
 /** Field of view on foot and on the train. */
 const WALK_FOV_DEG = GAME_CONFIG.ECONOMY.BUILD.VIEW.WALK_FOV_DEG
@@ -13,6 +13,13 @@ const HOP_OFF = 3
 
 /** Look speed at full right-stick tilt, in radians per second. */
 const STICK_LOOK_RATE = 2.4
+
+/** See `Swimmer` in `@systems/sea`, which downloads later than this. */
+interface Swims {
+  move(at: THREE.Vector3, wish: SwimWish, dt: number): boolean
+  isSwimming(): boolean
+  reset(): void
+}
 
 export class CameraController {
   public camera: THREE.PerspectiveCamera
@@ -47,6 +54,9 @@ export class CameraController {
   private groundHeight = 1.6
   private readonly eyeHeight = 1.6
   private groundAt: ((x: number, z: number) => number) | null = null
+
+  /** Moves the player through the sea, on maps that have one. */
+  private swimmer: Swims | null = null
 
   private inputManager: InputManager | null = null
   private inputSuspended = false
@@ -99,6 +109,15 @@ export class CameraController {
   /** Lets free roam follow the terrain instead of a flat plane. */
   public setGroundHeightSampler(sampler: (x: number, z: number) => number) {
     this.groundAt = sampler
+  }
+
+  /** On a map in the sea, what carries the player through it; null on dry land. */
+  public setSwimmer(swimmer: Swims | null): void {
+    this.swimmer = swimmer
+  }
+
+  public isSwimming(): boolean {
+    return this.swimmer?.isSwimming() ?? false
   }
 
   public setTrain(train: Train): void {
@@ -273,6 +292,12 @@ export class CameraController {
     this.yaw = this.yawTarget
     this.pitch = this.pitchTarget
 
+    if (this.swimmer?.move(this.freeRoamPosition, this.swimWish(), dtSeconds)) {
+      this.isJumping = false
+      this.lookOut()
+      return
+    }
+
     // Calculate movement direction based on camera yaw (fixed directions)
     const forward = getPooledVector3(-memoizedSin(this.yaw), 0, -memoizedCos(this.yaw))
     const right = getPooledVector3(memoizedCos(this.yaw), 0, -memoizedSin(this.yaw))
@@ -312,7 +337,29 @@ export class CameraController {
       }
     }
 
-    // Update camera position and look direction
+    this.lookOut()
+
+    // Clean up pooled vectors
+    releaseVector3(forward)
+    releaseVector3(right)
+    releaseVector3(velocity)
+  }
+
+  private swimWish(): SwimWish {
+    const { inputManager, inputSuspended, moveAxis, yaw, pitch } = this
+    const held = (key: string) => (!inputSuspended && inputManager?.isKeyDown(key) ? 1 : 0)
+    return {
+      forward: Number(this.moveForward) - Number(this.moveBackward) + moveAxis.y,
+      right: Number(this.moveRight) - Number(this.moveLeft) + moveAxis.x,
+      rise: held(' ') - held('c') + (inputSuspended ? 0 : (inputManager?.getVirtualRise() ?? 0)),
+      fast: this.isSprinting,
+      yaw,
+      pitch,
+    }
+  }
+
+  /** Put the camera at the player's eye, looking the way they face. */
+  private lookOut(): void {
     this.camera.position.copy(this.freeRoamPosition)
 
     // Calculate look target (fixed to match movement)
@@ -323,10 +370,6 @@ export class CameraController {
 
     this.camera.lookAt(lookTarget)
 
-    // Clean up pooled vectors
-    releaseVector3(forward)
-    releaseVector3(right)
-    releaseVector3(velocity)
     releaseVector3(lookTarget)
   }
 
@@ -366,6 +409,7 @@ export class CameraController {
   public teleport(x: number, z: number): void {
     if (this.mode !== 'freeroam') this.setMode('freeroam')
     this.freeRoamPosition.set(x, this.sampleGround(x, z), z)
+    this.swimmer?.reset()
     this.isJumping = false
     this.jumpVelocity = 0
   }

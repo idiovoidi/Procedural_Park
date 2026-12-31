@@ -114,6 +114,12 @@ export class SoundDirector {
       this.steps.reset()
       return
     }
+    if (camera.isSwimming()) {
+      // No footsteps in the water, and coming out of it isn't a landing
+      this.airborne = false
+      this.steps.reset()
+      return
+    }
     const { x, y, z } = camera.getPlayerPosition()
     const ground = scene.terrainSystem.getFloorHeightAt(x, z)
     const up = y - ground - EYE_HEIGHT

@@ -11,7 +11,8 @@ panel lists every key; this page groups them by what the player is doing.
 |---|---|
 | `W` `A` `S` `D` | walk |
 | `Shift` | sprint |
-| `Space` | jump |
+| `Space` | jump; swim up |
+| `C` | get on or off the train; swim down |
 | Mouse (click to lock) / arrow keys | look |
 | `C` | switch between walking and the train ride |
 | `Tab` | park map, a top-down view of everything |

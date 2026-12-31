@@ -8,7 +8,7 @@ Every owned creature starts as a wild founder that the player won over and crate
 ## Where founders live
 
 - **The hub** has 60 wild creatures (seed 1337) roaming around the park.
-- **Expedition maps** have 40 founders each, from the map's own seed, leaning toward some
+- **Expedition maps** have 40 founders each (52 in Coraldeep), from the map's own seed, leaning toward some
   archetypes and with a rarity bonus ([progression.md](progression.md#maps)). The same seed
   always gives the same founders, so friends see the same ones.
 - Travel from the globe on the plaza ([world.md](world.md#the-globe)) or the Travel menu (`3`). A
@@ -33,6 +33,9 @@ crate a common one. Each creature can be fed once every 5 seconds. Feeding also 
 **Bait (`L`).** Drops a lure for 30 seconds. Creatures within 12 m drift toward it at 1.5 m/s
 and gain 1.2 trust a second, x1.6 for shy ones, x1.2 curious, x1 playful, x0.6 territorial, x0.4
 aggressive. Bait is the shy creature's way in.
+
+**Under water** all of this works the same, with depth counted: bait hangs in the water where you
+look, and distances are measured up and down too ([underwater.md](underwater.md)).
 
 ## Crating (`Y`)
 

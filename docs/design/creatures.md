@@ -40,6 +40,7 @@ are ever huge, and only aquatic and crystalline ones are ever aggressive.
 | fly | winged biped | roofed pen (every cell roofed) |
 | hover, drift | cluster, floater | tall fence all round |
 | swim | swimmer | deep water (15% of the pen) |
+| swim | the sea creatures of [Coraldeep](underwater.md) | deep water (half the pen), which becomes a glass tank |
 
 Any other aquatic creature needs shallow or deep water (15% of the pen).
 

@@ -43,6 +43,8 @@ export interface LandLook {
   raise?: number
   /** The lowest anyone can stand: on ice or crust instead of under it. */
   floor?: number
+  /** Land with a shape all its own, made from the map's seed. */
+  shape?: (seed: number) => (x: number, z: number) => number
 }
 
 /** The stuff the land is made of. Colours are sRGB hex. */
@@ -75,7 +77,13 @@ export interface PeakLook {
   fire: number
 }
 
-export type Weather = 'snow' | 'embers' | 'petals'
+export type Weather = 'snow' | 'embers' | 'petals' | 'motes'
+
+/** A map that is mostly under water: the light in it just below the surface, by day and night. */
+export interface SeaLook {
+  water: number
+  waterNight: number
+}
 
 export interface WorldTheme {
   id: string
@@ -87,7 +95,9 @@ export interface WorldTheme {
   peaks: PeakLook
   /** Colour of what fills the hollows, and what it is. */
   water: number
-  liquid: 'water' | 'ice' | 'lava' | 'cloud'
+  liquid: 'water' | 'ice' | 'lava' | 'cloud' | 'sea'
+  /** Set where the player swims. */
+  sea?: SeaLook
   /** Washes over the rocks' own colour. */
   rockTint?: number
   /** What drifts through the air. */

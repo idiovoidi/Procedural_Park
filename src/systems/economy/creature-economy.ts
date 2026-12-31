@@ -11,11 +11,11 @@
  */
 
 import { GAME_CONFIG } from '@core/constants'
-import type { Genome } from '@systems/creatures/genome'
+import { type Genome, isSeaSwimmer } from '@systems/creatures/genome'
 import { FOOD_ITEMS } from '@systems/food'
 import type { BiomeType } from '@systems/terrain'
 
-const { ECONOMY } = GAME_CONFIG
+const { ECONOMY, PARK } = GAME_CONFIG
 
 export type CreatureArchetypeId = Genome['archetype']
 export type SizeClass = Genome['size']
@@ -51,6 +51,8 @@ export interface HabitatNeeds {
   /** Floor area one creature needs, in square metres. */
   areaM2: number
   water: WaterNeed
+  /** Share of the pen (0..1) that has to be that wet. */
+  waterShare: number
   enclosure: EnclosureNeed
   enrichment: EnrichmentNeed
   /** Scenery it prefers; a pen made mostly of these scores best. */
@@ -127,6 +129,9 @@ export function getHabitatNeeds(genome: Genome): HabitatNeeds {
   return {
     areaM2: ECONOMY.HABITAT_AREA_M2[genome.size],
     water,
+    waterShare: isSeaSwimmer(genome)
+      ? PARK.SEA_WATER_FRACTION_REQUIRED
+      : PARK.WATER_FRACTION_REQUIRED,
     enclosure,
     enrichment,
     biomes: PREFERRED_BIOMES[genome.archetype],
