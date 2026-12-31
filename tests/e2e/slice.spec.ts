@@ -149,7 +149,15 @@ test('slice: build, house, earn, breed, read, reload', async ({ page }) => {
   // --- Everything survives a reload -------------------------------------------------------------
   const saved = await page.evaluate(() => {
     const s = sys()
-    return { creatures: s.roster.count(), coins: s.currency.getBalance(), pens: s.park.getPens().length }
+    return {
+      creatures: s.roster.count(),
+      coins: s.currency.getBalance(),
+      pens: s.park.getPens().length,
+      // The rails, the tram's stops and what the map shows: a park keeps one railway for good
+      rails: s.scene.trackCurve.getSpacedPoints(20).map((p: { toArray(): number[] }) => p.toArray()),
+      stations: s.scene.stations,
+      halts: s.scene.layout.listByKind('station', 'track').map((f: { shape: unknown }) => f.shape),
+    }
   })
   await page.evaluate(() => {
     const s = sys()
@@ -161,7 +169,15 @@ test('slice: build, house, earn, breed, read, reload', async ({ page }) => {
   await page.waitForSelector('#tool-belt .tb-slot', { timeout: 120_000 })
   const restored = await page.evaluate(() => {
     const s = sys()
-    return { creatures: s.roster.count(), coins: s.currency.getBalance(), pens: s.park.getPens().length }
+    return {
+      creatures: s.roster.count(),
+      coins: s.currency.getBalance(),
+      pens: s.park.getPens().length,
+      // The rails, the tram's stops and what the map shows: a park keeps one railway for good
+      rails: s.scene.trackCurve.getSpacedPoints(20).map((p: { toArray(): number[] }) => p.toArray()),
+      stations: s.scene.stations,
+      halts: s.scene.layout.listByKind('station', 'track').map((f: { shape: unknown }) => f.shape),
+    }
   })
   expect(restored).toEqual(saved)
 

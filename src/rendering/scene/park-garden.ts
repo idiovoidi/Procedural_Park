@@ -150,16 +150,17 @@ export function layGround(
 /**
  * The planting inside the fence: beds by the buildings, groves and drifts of flowers in the open
  * ground. It is only there to look at, so it gives way to whatever the player builds: anything on
- * land they own is left out.
+ * land they own is left out, and so is anything on the railway.
  */
 export class ParkGarden {
   private readonly layout: WorldLayout
   private readonly heightAt: (x: number, z: number) => number
   private readonly parent: THREE.Object3D
-  private readonly solid: Footprint[]
-  private readonly paths: Point2[][]
+  private solid: Footprint[] = []
+  private paths: Point2[][] = []
   private planting: Scatter | null = null
-  private zone = ''
+  /** The land and railway it was last planted round. */
+  private around = ''
 
   constructor(
     parent: THREE.Object3D,
@@ -169,17 +170,19 @@ export class ParkGarden {
     this.parent = parent
     this.layout = layout
     this.heightAt = heightAt
-    this.solid = layout.listByKind('gate', 'plaza', 'building', 'landmark', 'station')
-    this.paths = parkPaths(layout)
     this.replant()
     layout.onChange(() => this.replant())
   }
 
-  /** Plant again when the player's land has grown. */
+  /** Plant again when the player's land has grown, or another park's land and track are shown. */
   private replant(): void {
-    const zone = JSON.stringify(this.layout.get(ZONE_ID)?.shape)
-    if (zone === this.zone) return
-    this.zone = zone
+    const { layout } = this
+    const railway = layout.listByKind('station', 'track')
+    const around = JSON.stringify([layout.get(ZONE_ID), ...railway].map((f) => f?.shape))
+    if (around === this.around) return
+    this.around = around
+    this.solid = layout.listByKind('gate', 'plaza', 'building', 'landmark', 'station')
+    this.paths = parkPaths(layout)
     this.planting?.dispose()
     this.planting = this.plant()
     this.parent.add(this.planting.build())

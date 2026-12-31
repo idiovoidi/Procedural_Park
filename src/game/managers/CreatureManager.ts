@@ -97,6 +97,12 @@ export class CreatureManager {
     this.syncCreaturesToState()
   }
 
+  /** The railway has a new line: the hub's wild creatures roam beside that one instead. */
+  public setCurve(curve: THREE.CatmullRomCurve3): void {
+    this.curve = curve
+    if (this.creatures.length > 0) this.restoreHubWild()
+  }
+
   /** Put the hub's own wild creatures back (after an expedition). */
   public restoreHubWild(): void {
     this.clearWild()

@@ -9,6 +9,8 @@ import { generateGenome } from '../creatures/genome'
 import { CurrencyManager } from '../currency'
 import { SimClock } from '../economy'
 import { FoodManager } from '../food'
+import { shapesOverlap } from '../layout/footprint'
+import { buildZoneFootprint, parkFootprints } from '../layout/park-sites'
 import { MapManager } from '../maps'
 import { MarketSystem } from '../market'
 import { PenGrid } from '../park'
@@ -17,6 +19,7 @@ import { ProductionSystem, ResourceInventory } from '../production'
 import { ParkTierTracker } from '../progression'
 import { Roster } from '../roster'
 import { BreedersAssistant, StaffSystem } from '../staff'
+import { Railway, trackFootprints } from '../track'
 import {
   awayMinutes,
   capturePark,
@@ -441,5 +444,75 @@ describe('photo pay in a save', () => {
     const result = restorePark(b, save, 0)
     expect(result.failed).toEqual(['photoPay'])
     expect(result.restored).toContain('roster')
+  })
+})
+
+describe('the railway in a save', () => {
+  const sites = parkFootprints().filter((f) => f.kind !== 'boundary' && f.kind !== 'build-zone')
+  const withRailway = <T extends object>(world: T) => ({
+    ...world,
+    grid: new PenGrid(),
+    railway: new Railway(() => 0, sites, buildZoneFootprint()),
+  })
+  const reload = (save: unknown) => JSON.parse(JSON.stringify(save))
+
+  it('comes back the same on every load, over whatever track the page started with', () => {
+    const a = withRailway(newWorld())
+    let save = reload(capturePark(a, [], 0))
+    for (let load = 0; load < 3; load++) {
+      const b = withRailway(newWorld())
+      expect(b.railway.serialize()).not.toEqual(a.railway.serialize())
+      const result = restorePark(b, save, 0)
+      expect(result.restored).toContain('railway')
+      expect(b.railway.serialize()).toEqual(a.railway.serialize())
+      save = reload(capturePark(b, [], 0))
+    }
+  })
+
+  it('belongs to its slot: loading another park brings that park’s track', () => {
+    const one = withRailway(newWorld())
+    const two = withRailway(newWorld())
+    const slots = [one, two].map((w) => reload(capturePark(w, [], 0)))
+    const game = withRailway(newWorld())
+    for (const slot of [0, 1, 0]) {
+      restorePark(game, slots[slot], 0)
+      expect(game.railway.serialize()).toEqual(slots[slot].railway)
+    }
+  })
+
+  it('an older save keeps its land and gets one steady track clear of it', () => {
+    const a = withRailway(newWorld())
+    a.grid.expandBounds({ minX: 6, maxX: 4, minZ: 2 })
+    a.grid.addFence({ x: -10, z: 0, axis: 'v' })
+    const { railway: _, ...older } = reload(capturePark(a, [], 0))
+
+    const loads = [withRailway(newWorld()), withRailway(newWorld())]
+    for (const b of loads) {
+      const result = restorePark(b, older, 0)
+      expect(result.failed).toEqual([])
+      expect(b.grid.serialize()).toEqual(a.grid.serialize())
+      const { trackCurve, stations } = b.railway.getPath()
+      const land = buildZoneFootprint(b.grid.getBounds())
+      for (const piece of trackFootprints(trackCurve, stations)) {
+        expect(shapesOverlap(piece.shape, land.shape), piece.label).toBe(false)
+      }
+    }
+    expect(loads[0].railway.serialize()).toEqual(loads[1].railway.serialize())
+  })
+
+  it('a corrupt track loses only itself, and the park still gets one clear of its land', () => {
+    const a = withRailway(newWorld())
+    a.grid.expandBounds({ maxX: 6 })
+    const save = reload(capturePark(a, [], 0))
+    save.railway.line = 'bent'
+    const b = withRailway(newWorld())
+    const result = restorePark(b, save, 0)
+    expect(result.failed).toEqual(['railway'])
+    expect(result.restored).toContain('grid')
+    const { trackCurve, stations } = b.railway.getPath()
+    const land = buildZoneFootprint(b.grid.getBounds())
+    for (const piece of trackFootprints(trackCurve, stations)) {
+      expect(shapesOverlap(piece.shape, land.shape), piece.label).toBe(false)
+    }
   })
 })

@@ -21,6 +21,7 @@ import type { ContractBoard, ContractSnapshot } from '@systems/contracts'
 import type { CurrencyManager } from '@systems/currency'
 import type { SimClock, SimClockState } from '@systems/economy'
 import type { FoodManager } from '@systems/food'
+import { buildZoneFootprint } from '@systems/layout/park-sites'
 import type { MapManager, MapSnapshot } from '@systems/maps'
 import type { AutoSeller, AutoSellSnapshot, MarketSnapshot, MarketSystem } from '@systems/market'
 import type { PenGrid, PenGridSnapshot } from '@systems/park'
@@ -44,6 +45,7 @@ import type {
   StaffSnapshot,
   StaffSystem,
 } from '@systems/staff'
+import type { Railway, RailwaySnapshot } from '@systems/track'
 
 export const PARK_SAVE_VERSION = 1
 
@@ -66,6 +68,7 @@ export interface ParkTargets {
   assistant?: BreedersAssistant
   tier?: ParkTierTracker
   photoPay?: PhotoPay
+  railway?: Railway
   currency: CurrencyManager
   food: FoodManager
 }
@@ -103,6 +106,8 @@ export interface ParkSave {
   tier?: ParkTierSnapshot
   /** What each wild creature's photos have paid today. Absent in older saves. */
   photoPay?: PhotoPaySnapshot
+  /** The park's one track. Absent in older saves, which get one round the land they own. */
+  railway?: RailwaySnapshot
   /** Genome seeds of wild creatures that have been crated, so they don't respawn. */
   capturedSeeds: number[]
 }
@@ -126,6 +131,7 @@ export type ParkSection =
   | 'assistant'
   | 'tier'
   | 'photoPay'
+  | 'railway'
   | 'clock'
   | 'captured'
 
@@ -170,6 +176,7 @@ export function capturePark(
     assistant: t.assistant?.serialize(),
     tier: t.tier?.serialize(),
     photoPay: t.photoPay?.serialize(),
+    railway: t.railway?.serialize(),
     capturedSeeds: [...capturedSeeds],
   }
 }
@@ -230,6 +237,14 @@ export function restorePark(
   // Roster and grid first: care/production state refers to pen and creature ids.
   section('roster', () => t.roster.restore(data.roster).valid)
   section('grid', () => t.grid.restore(data.grid))
+  // The railway keeps its shape; without a usable one, it goes round the land just restored.
+  if (t.railway) {
+    const railway = t.railway
+    if (data.railway !== undefined) section('railway', () => railway.restore(data.railway))
+    if (!result.restored.includes('railway')) {
+      railway.layRound(buildZoneFootprint(t.grid.getBounds()))
+    }
+  }
   section('care', () => t.care.restore(data.care))
   // Older saves have no breeding section: that is not a failure, there is simply nothing to restore.
   if (data.breeding !== undefined) section('breeding', () => t.breeding.restore(data.breeding))
