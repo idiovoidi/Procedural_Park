@@ -1,4 +1,4 @@
-# Playtest: Catching by hand and fighting (#PR)
+# Playtest: Catching by hand and fighting (#76)
 
 Before, the only way to catch a wild creature was to feed it until it trusted you. Now you can also
 go after it: one of your creatures fights at your side while you use a net, sleep darts and a crate.
