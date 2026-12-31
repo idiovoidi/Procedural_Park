@@ -40,6 +40,16 @@ export const HOMES = {
   /** How far from a camp a tree may stand to have nests hung in it, and how many it holds. */
   TREES_M: [9.5, 23],
   PER_TREE: 3,
+  /**
+   * Kept clear for what a whole camp puts up together, by its way in: how far
+   * round from the way in (radians), how far out, and how far off a tree with nests has to be.
+   */
+  KEEP_CLEAR: [
+    { round: -0.62, out: 11 },
+    { round: 0.62, out: 11.5 },
+    { round: 1.02, out: 12.5 },
+  ],
+  CLEAR_M: 4.5,
   /** Weavers who like to be up off the ground at least this much make for the trees. */
   CLIMBS: 0.3,
   /** How high a bough they like best, from and to. */
@@ -59,8 +69,8 @@ export type Tree = Spot & { boughs: ReadonlyArray<Spot & { y: number }> }
 /** Where one home stands. */
 export type Plot = Spot & { y: number; turn: number; branch?: number }
 
-/** The order the places round a camp are taken in: spread out first, then filled up. */
-const ORDER = [2, 5, 0, 7, 3, 6, 1, 4]
+/** The order the places round a camp are taken in: the back first, beside the way in last. */
+const ORDER = [2, 5, 3, 6, 1, 4, 0, 7]
 
 /** The colour a kind paints things in: its own coat, bright enough to see from afar. */
 export function kindColor(kind: Kind): number {
@@ -94,6 +104,13 @@ function undersideOf(geometry: THREE.BufferGeometry): THREE.Vector3[] {
   // In among the leaves, so the end of the cord doesn't show
   return lowest.filter(Boolean).map((low) => low.setY(low.y + TUCK_M))
 }
+
+/** The spots round a camp where no home may stand. */
+export const clearOf = (site: Spot): Spot[] =>
+  HOMES.KEEP_CLEAR.map(({ round, out }) => {
+    const a = mouthOf(site) + round
+    return { x: site.x + Math.sin(a) * out, z: site.z + Math.cos(a) * out }
+  })
 
 /** Every tree in the scenery on show that a nest could hang in. */
 export function treesIn(scene: THREE.Object3D): Tree[] {
@@ -162,6 +179,9 @@ export class Plots {
       const away = (tree: Tree) => Math.hypot(tree.x - x, tree.z - z)
       near = this.trees
         .filter((tree) => away(tree) > from && away(tree) < to)
+        .filter((tree) =>
+          clearOf(SITES[site]).every((c) => Math.hypot(tree.x - c.x, tree.z - c.z) > HOMES.CLEAR_M)
+        )
         .sort((a, b) => away(a) - away(b))
         .slice(0, 3)
       this.near.set(site, near)

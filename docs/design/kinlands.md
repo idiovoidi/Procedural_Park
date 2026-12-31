@@ -134,6 +134,8 @@ numbers only), `src/rendering/world/nests/` (the shapes), `src/game/kinlands/hom
   appears a piece at a time.
 - **Drawing.** Full homes within 34 m, one light mesh for each camp beyond. A village in view adds 9 to
   14 draws. Shapes are worked out a few milliseconds a frame.
+- **Kept clear.** Homes and nesting trees stay off three spots beside a camp's way in (`KEEP_CLEAR`), for
+  what a whole camp may put up together later.
 - **Room for more.** Each home keeps who began it (`maker`), unused so far. `craftOf` and `designNest`
   take any body, so a pet in the player's own park could build one day.
 

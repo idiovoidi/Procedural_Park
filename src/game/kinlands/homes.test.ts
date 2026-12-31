@@ -1,11 +1,13 @@
+import { EVOLUTION } from '@core/constants/evolution-config'
 import { denSpots } from '@rendering/world/kin-camp'
-import { type Camp, Evolution, SITES } from '@systems/evolution'
+import { type Camp, Evolution, type Kind, SITES, T } from '@systems/evolution'
 import { craftOfKind } from '@systems/nests'
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { HOMES, HomeField, mouthOf, Plots, type Tree, treesIn } from './homes'
+import { clearOf, HOMES, HomeField, mouthOf, Plots, type Tree, treesIn } from './homes'
 
 const flat = () => 1
+const HOMES_BIG = EVOLUTION.HOMES.COUNT.BIG[2]
 
 function grow(seed: number, seasons: number): Evolution {
   const world = Evolution.begin(seed)
@@ -45,6 +47,28 @@ describe('where homes stand', () => {
       }
     }
   }, 20_000)
+
+  it('leaves room by the way in for what a whole camp puts up, however big the homes', () => {
+    const world = grow(3, 300)
+    const kind = world.livingKinds().find((k) => craftOfKind(k) && k.form.size !== 'tiny') as Kind
+    for (const size of [40, 150, 255]) {
+      const first = Uint8Array.from(kind.first)
+      first[T.size] = size
+      const giant = { ...kind, first }
+      const plots = new Plots({ kind: () => giant } as unknown as Evolution, flat, trees)
+      // Big creatures never have more than five homes
+      const slots = size > 128 ? HOMES_BIG : 8
+      for (const site of SITES) {
+        const homes = Array.from({ length: slots }, (_, slot) => ({ slot, kind: 1, stage: 1 }))
+        const camp = { site: site.id, kind: 1, level: 2, homes } as unknown as Camp
+        for (const door of plots.doorsOf(camp)) {
+          for (const c of clearOf(site)) {
+            expect(Math.hypot(door.x - c.x, door.z - c.z) - door.r).toBeGreaterThan(0.9)
+          }
+        }
+      }
+    }
+  })
 
   it('leaves camps of those who do not build as they always were', () => {
     const world = grow(3, 300)
