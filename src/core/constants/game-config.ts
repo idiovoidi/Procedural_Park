@@ -672,12 +672,12 @@ export const GAME_CONFIG = {
   TRAIN: {
     /** Speed on the open line, and how briskly it gets there and slows for a bend or a halt. */
     CRUISE: 7,
-    PULL_AWAY: 0.9,
-    BRAKE: 1,
+    PULL_AWAY: 1.1,
+    BRAKE: 1.2,
     /** Braking for someone on the line. */
     HARD_BRAKE: 4,
     /** Sideways pull allowed in a bend, in m/s². Only the sharper bends slow it down. */
-    BEND_GRIP: 3.5,
+    BEND_GRIP: 6,
     DWELL_SECONDS: 8,
     /** Gap left to whoever is on the line, and how far to the side of the rails still counts. */
     KEEP_CLEAR: 1.8,

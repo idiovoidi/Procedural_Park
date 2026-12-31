@@ -29,6 +29,10 @@ export class MultiplayerManager {
   private uiManager: UIManager
   private audioManager: AudioManager
   private camera: CameraController
+  /** Where the player's own train is on its loop, 0 to 1; below 0 when it isn't running. */
+  public getTrain: () => number = () => -1
+  /** Told where the friend's train is, and their clock's time in milliseconds. */
+  public onPeerTrain: (at: number, timestamp: number) => void = () => {}
   /** Told when the friend connects or leaves (the social layer resets on disconnect). */
   public onConnectionChanged: (connected: boolean) => void = () => {}
 
@@ -127,6 +131,7 @@ export class MultiplayerManager {
         peerRotation: { yaw: state.rotation.y, pitch: state.rotation.x },
         lastSyncTime: state.timestamp,
       })
+      this.onPeerTrain(state.rideProgress, state.timestamp)
     }
 
     multiplayer.onGameEvent = (event: GameEvent) => {
@@ -175,7 +180,7 @@ export class MultiplayerManager {
       position: cameraPos,
       rotation: { x: cameraRot.pitch, y: cameraRot.yaw, z: 0 },
       cameraMode: cameraMode === 'freeroam' ? 'free' : 'ride',
-      rideProgress: this.camera.getRideProgress(),
+      rideProgress: this.getTrain(),
       timestamp: packet.timestamp,
     }
 

@@ -3,7 +3,7 @@ import { Kit, PAINT, type SurfaceKind } from '@rendering/world/kit'
 import type { LampSpot } from '@rendering/world/lamps'
 import { buildSign } from '@rendering/world/sign'
 import { movingSurfaceMaterial } from '@rendering/world/surface-material'
-import { type Train, VEHICLES } from '@systems/track'
+import { type Train, VEHICLES } from '@systems/track/Train'
 import * as THREE from 'three'
 import { Smoke } from './train-smoke'
 
@@ -82,21 +82,21 @@ function archedRoof(kit: Kit, half: number, length: number, y: number, z: number
   const radius = 2.1
   const reach = Math.asin(half / radius)
   const low = Math.cos(reach) * radius
-  const steps = 10
-  const edge = (r: number, i: number) => {
-    const a = -reach + (2 * reach * i) / steps
-    return new THREE.Vector2(Math.sin(a) * r, Math.cos(a) * r - low)
+  const boards = 12
+  // Boards run the length of the roof, each a little flatter than the arch
+  for (let i = 0; i < boards; i++) {
+    const a = -reach + (2 * reach * (i + 0.5)) / boards
+    kit.box(
+      [(2 * reach * radius) / boards + 0.012, 0.055, length + (i % 2) * 0.03],
+      {
+        at: [Math.sin(a) * radius, y - low + Math.cos(a) * radius - 0.03, z],
+        turn: [0, 0, -a],
+      },
+      hex,
+      'planks',
+      { grain: 'z' }
+    )
   }
-  const points = [
-    ...Array.from({ length: steps + 1 }, (_, i) => edge(radius, i)),
-    ...Array.from({ length: steps + 1 }, (_, i) => edge(radius - 0.06, steps - i)),
-  ]
-  kit.shape(
-    new THREE.ExtrudeGeometry(new THREE.Shape(points), { depth: length, bevelEnabled: false }),
-    { at: [0, y, z - length / 2] },
-    hex,
-    'planks'
-  )
 }
 
 /** Cream lining round a painted panel that faces sideways. */

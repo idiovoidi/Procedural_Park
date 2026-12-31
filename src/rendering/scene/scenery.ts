@@ -3,8 +3,10 @@
  * the pieces players build with. It downloads on its own while the game starts (`whenScenery`),
  * so import only types from here.
  */
+
 export { surfaceMaterial } from '@rendering/world/surface-material'
 export { buildLandmarks, growWilds } from '@rendering/world/wilds'
+export { Train } from '@systems/track/Train'
 export { buildFencePiece, buildPropPiece, buildRoofFrame } from '../park/pieces'
 export { propGeometry } from '../world/plant-library'
 export { plantMaterial } from '../world/plant-material'

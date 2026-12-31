@@ -47,7 +47,8 @@ export class LampField {
   public set(spots: readonly LampSpot[], carried: readonly LampSpot[] = []): void {
     this.lamps.length = 0
     this.carried = carried
-    for (const spot of [...spots, ...carried]) this.lamps.push({ ...spot, tint: new THREE.Color(spot.color) })
+    for (const spot of [...spots, ...carried])
+      this.lamps.push({ ...spot, tint: new THREE.Color(spot.color) })
     this.buildHalos()
   }
 

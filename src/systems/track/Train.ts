@@ -79,11 +79,15 @@ export class Train {
     this.points = Array.from({ length: count }, (_, i) => curve.getPointAt(i / count))
     this.limits = this.measureLimits()
     this.lead = null
-    this.restart(at)
+    this.putAt(at)
   }
 
-  /** Back to the start of the line. */
-  public restart(at = 0): void {
+  /** Back to the start of the line. A friend's train is theirs to move. */
+  public restart(): void {
+    if (!this.lead) this.putAt(0)
+  }
+
+  private putAt(at: number): void {
     this.s = wrap(at, 1) * this.length
     this.speed = 0
     this.dwell = 0
@@ -110,15 +114,18 @@ export class Train {
     return this.dwell > 0 ? (this.path.stations[this.halt] ?? null) : null
   }
 
-  /** Copy a friend's train, which is `at` this share of its loop now. Null: run by itself again. */
-  public follow(at: number | null, sinceLast = 0): void {
-    if (at === null || !Number.isFinite(at)) {
+  /**
+   * Copy a friend's train, `at` this share of its loop now and `sinceLast` seconds after the last
+   * word of it. Below 0, or not a number: they can't say, so run by itself again.
+   */
+  public follow(at: number, sinceLast: number): void {
+    if (!(at >= 0 && at <= 1)) {
       this.lead = null
       return
     }
     const s = wrap(at, 1) * this.length
     if (!this.lead) {
-      this.restart(at)
+      this.putAt(at)
       this.lead = { s, speed: 0 }
       return
     }
@@ -160,7 +167,7 @@ export class Train {
       }
     })
 
-    const limit = this.limits[Math.floor(this.s / STEP) % this.limits.length] as number
+    const limit = this.limitHere()
     const room = Math.max(0, clear - KEEP_CLEAR)
     const allowed = Math.min(limit, Math.sqrt(2 * BRAKE * toHalt), Math.sqrt(2 * HARD_BRAKE * room))
     this.speed = Math.min(allowed, this.speed + PULL_AWAY * h)
@@ -193,6 +200,12 @@ export class Train {
     this.place(SEAT.vehicle, out)
     _front.set(SEAT.x, SEAT.y, SEAT.z).applyMatrix4(out)
     return out.setPosition(_front)
+  }
+
+  /** Whether a spot is within `metres` of the train's middle: a quick look before `locate`. */
+  public isNear({ x, z }: { x: number; z: number }, metres: number): boolean {
+    const p = this.points[Math.floor(this.s / STEP) % this.points.length] as THREE.Vector3
+    return (p.x - x) ** 2 + (p.z - z) ** 2 < metres * metres
   }
 
   /**
@@ -230,6 +243,14 @@ export class Train {
     // Too far apart to catch up without a silly dash: the friend put their train back to the start
     if (Math.abs(gap) > 20) this.s = lead.s
     else this.advance(Math.max(0, moved + (gap - moved) * Math.min(1, 2 * dt)))
+  }
+
+  private limitHere(): number {
+    const n = this.limits.length
+    const i = (this.s / this.length) * n
+    const from = this.limits[Math.floor(i) % n] as number
+    const to = this.limits[(Math.floor(i) + 1) % n] as number
+    return from + (to - from) * (i % 1)
   }
 
   private advance(metres: number): void {

@@ -165,7 +165,7 @@ test('friends share a codex, trade, breed together, visit and duel', async ({ br
     const s = sys()
     const at = (curve: { getSpacedPoints(n: number): Array<{ x: number; z: number }> }) =>
       curve.getSpacedPoints(12).map((p) => [p.x, p.z])
-    return { shown: at(s.scene.trackCurve), ride: at(s.camera.curve), own: at(s.railway.getOwn().getPath().trackCurve) }
+    return { shown: at(s.scene.trackCurve), ride: at(s.scene.train.path.trackCurve), own: at(s.railway.getOwn().getPath().trackCurve) }
   }
   const [hostRails, guestRails] = [await host.evaluate(rails), await guest.evaluate(rails)]
   expect(guestRails.shown).toEqual(hostRails.shown)
