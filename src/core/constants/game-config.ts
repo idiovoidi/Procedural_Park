@@ -291,10 +291,54 @@ export const GAME_CONFIG = {
      * they simply do not work that cycle; nobody is harmed.
      */
     STAFF: {
-      HIRE_COST: 250,
-      WAGE_PER_CYCLE: 3,
-      /** Happiness a keeper's attention adds to each creature of the pen every cycle. */
+      /**
+       * The care jobs: what the first person in the job costs to hire, and their wage per feeding
+       * cycle at level 1. Each further person in the same job costs HIRE_GROWTH times more, and a
+       * wage grows by WAGE_PER_LEVEL of itself with every level.
+       */
+      JOBS: {
+        keeper: { HIRE_COST: 250, WAGE: 3 },
+        groomer: { HIRE_COST: 600, WAGE: 5 },
+        vet: { HIRE_COST: 1500, WAGE: 8 },
+      },
+      HIRE_GROWTH: 1.6,
+      WAGE_PER_LEVEL: 0.25,
+
+      /**
+       * Levels. An employee gets practice for every paid cycle at work, faster with their
+       * favourite kind of creature. With enough of it they can be trained, for coins: both grow
+       * by a fixed factor per level and there is no last level, so there is always a next goal.
+       */
+      PRACTICE_BASE: 10,
+      PRACTICE_GROWTH: 1.25,
+      FAVOURITE_PRACTICE: 1.5,
+      /** Training costs this share of the job's hire cost at level 1, then grows. */
+      TRAIN_COST_SHARE: 0.6,
+      TRAIN_COST_GROWTH: 1.5,
+      /** Highest level a park may train to, by park tier. Legend has no limit. */
+      LEVEL_CAP_BY_TIER: [3, 3, 6, 12, Number.POSITIVE_INFINITY],
+      /** Pens on one person's round: one, and one more every this many levels. */
+      LEVELS_PER_EXTRA_PEN: 3,
+
+      /** Happiness a keeper's and a groomer's attention adds to each creature every cycle. */
       ATTENTION_HAPPINESS: 2,
+      GROOM_HAPPINESS: 3,
+      /** Keepers buy food better with every level: the bill is divided by 1 + this per level. */
+      KEEPER_SAVING_PER_LEVEL: 0.05,
+      /** Goods from groomed creatures sell for this much more, plus this per further level. */
+      GROOM_PRICE_BONUS: 0.1,
+      GROOM_PRICE_PER_LEVEL: 0.05,
+      /** Creatures under a vet sell, and fill contracts, for this much more. */
+      VET_VALUE_BONUS: 0.1,
+      VET_VALUE_PER_LEVEL: 0.05,
+      /** Extra growing the young do under a vet (0.5 = half again as fast), up to a limit. */
+      VET_GROWTH_BONUS: 0.5,
+      VET_GROWTH_PER_LEVEL: 0.1,
+      VET_GROWTH_MAX: 2,
+      /** Trust a vet's visits add each cycle, up to what breeding needs with a little to spare. */
+      VET_TRUST: 3,
+      VET_TRUST_UP_TO: 60,
+
       /**
        * Breeders' assistant (GDD 8, tier 5): hired for a pen with a breeding den. Every feeding
        * cycle they are paid, then, if a den is free, breed the pair of residents whose sample
@@ -687,9 +731,12 @@ export const GAME_CONFIG = {
    */
   TIER_UNLOCKS: {
     keepers: { tier: 'keeper', label: 'Keepers for your pens' },
+    groomers: { tier: 'curator', label: 'Groomers' },
     silo: { tier: 'curator', label: 'Resource silos' },
     valve: { tier: 'curator', label: 'Auto-sell valves' },
+    vets: { tier: 'director', label: 'Vets' },
     assistant: { tier: 'director', label: "Breeders' assistants" },
+    masters: { tier: 'legend', label: 'Employee training with no limit' },
     contractSlot: { tier: 'legend', label: 'A fifth contract on the board' },
   },
 } as const

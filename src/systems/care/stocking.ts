@@ -1,21 +1,30 @@
 /**
- * Stocking a pen with food (shared by the player's Stock action and by keepers)
- * Moves food its residents eat well from a bag into the pen (troughs first, then hoppers),
- * best match first. A keeper may also buy more at the store when the bag is empty.
+ * Stocking a pen with food
+ * `stockPen` is the player's Stock action: food its residents eat well goes from the bag into
+ * the pen (troughs first, then hoppers), best match first. `keepStocked` is a keeper's round: a
+ * mix that feeds everyone living there, from the bag and then from the store.
  */
 
+import { GAME_CONFIG } from '@core/constants'
 import { getCreatureEconomyProfile, getFoodPerCycle } from '@systems/economy'
 import type { OwnedCreature } from '@systems/roster'
 import type { CareSystem } from './CareSystem'
 
-/** Foods a resident digests at least this well count as "theirs". */
+/** The player's Stock action uses foods a resident digests at least this well. */
 export const STOCK_MIN_EFFICIENCY = 0.5
-/** A buying keeper aims to leave this many cycles of food in the pen. */
+/** A keeper buys whatever feeds a resident cheapest, down to the worst match it will eat. */
+const KEEPER_MIN_EFFICIENCY = GAME_CONFIG.ECONOMY.CARE.MIN_TROUGH_EFFICIENCY
+/** A keeper aims to leave this many cycles of food in the pen. */
 export const BUY_CYCLES_AHEAD = 10
+
+/** A pen should hold food for at least this many cycles. */
+const LEAST_CYCLES_HELD = 3
 
 export interface FoodBag {
   getInventory(): Array<{ id: string; quantity: number }>
   removeFood(foodId: string, quantity: number): boolean
+  /** Take food back. Left out, food cleared from a pen is gone. */
+  addFood?(foodId: string, quantity: number): boolean
 }
 
 export interface StoreShelf {
@@ -33,14 +42,24 @@ export interface StockResult {
   coinsSpent: number
 }
 
+type Resident = Pick<OwnedCreature, 'genome'>
+
+/** The foods a creature eats well, or its best one if none suits it that well, best first. */
+function goodFoods({ genome }: Resident, least: number) {
+  const { diet } = getCreatureEconomyProfile(genome)
+  const good = diet.filter((d) => d.efficiency >= least)
+  return good.length > 0 ? good : diet.slice(0, 1)
+}
+
 /** Foods the pen's residents eat well, best first. */
-export function wantedFoods(residents: ReadonlyArray<Pick<OwnedCreature, 'genome'>>): string[] {
+export function wantedFoods(
+  residents: ReadonlyArray<Resident>,
+  least = STOCK_MIN_EFFICIENCY
+): string[] {
   const wanted = new Map<string, number>()
   for (const c of residents) {
-    for (const d of getCreatureEconomyProfile(c.genome).diet) {
-      if (d.efficiency >= STOCK_MIN_EFFICIENCY) {
-        wanted.set(d.foodId, Math.max(wanted.get(d.foodId) ?? 0, d.efficiency))
-      }
+    for (const d of goodFoods(c, least)) {
+      wanted.set(d.foodId, Math.max(wanted.get(d.foodId) ?? 0, d.efficiency))
     }
   }
   return [...wanted].sort((a, b) => b[1] - a[1]).map(([id]) => id)
@@ -48,55 +67,118 @@ export function wantedFoods(residents: ReadonlyArray<Pick<OwnedCreature, 'genome
 
 export function stockPen(
   care: CareSystem,
-  residents: ReadonlyArray<Pick<OwnedCreature, 'genome'>>,
+  residents: ReadonlyArray<Resident>,
   penId: string,
-  bag: FoodBag,
-  shelf?: StoreShelf
+  bag: FoodBag
 ): StockResult {
   const result: StockResult = { fromBag: {}, bought: {}, coinsSpent: 0 }
   if (residents.length === 0 || care.getTroughCapacity(penId) === 0) return result
-  const order = wantedFoods(residents)
-
-  for (const foodId of order) {
-    const item = bag.getInventory().find((i) => i.id === foodId)
-    if (!item) continue
-    // Whole servings only: the bag never ends up with fractions of a serving.
-    const room = Math.floor(roomFor(care, penId))
-    const qty = Math.min(Math.floor(item.quantity), room)
-    if (qty <= 0) continue
-    const accepted = care.stock(penId, foodId, qty)
-    if (accepted > 0 && bag.removeFood(foodId, accepted)) result.fromBag[foodId] = accepted
-  }
-
-  if (shelf) {
-    // Buy the cheapest adequate food per useful serving, enough for the next few cycles.
-    const need = residents.reduce((n, c) => n + getFoodPerCycle(c.genome, 1) * BUY_CYCLES_AHEAD, 0)
-    const have = care.getTroughTotal(penId) + care.getHopperTotal(penId)
-    let missing = Math.floor(need - have)
-    if (missing > 0) {
-      const options = order
-        .map((id) => ({ id, price: shelf.priceOf(id) }))
-        .filter((o): o is { id: string; price: number } => o.price !== undefined)
-        .sort((a, b) => a.price - b.price)
-      for (const o of options) {
-        const room = Math.floor(
-          care.getTroughCapacity(penId) + care.getHopperCapacity(penId) - have - sum(result.bought)
-        )
-        const qty = Math.min(missing, room)
-        if (qty <= 0) break
-        const cost = qty * o.price
-        if (!shelf.pay(cost)) continue
-        const accepted = care.stock(penId, o.id, qty)
-        if (accepted > 0) {
-          result.bought[o.id] = (result.bought[o.id] ?? 0) + accepted
-          result.coinsSpent += accepted * o.price
-          missing -= accepted
-        }
-        break
-      }
-    }
+  for (const foodId of wantedFoods(residents)) {
+    fromBag(care, penId, bag, foodId, Number.POSITIVE_INFINITY, result)
   }
   return result
+}
+
+/**
+ * Keep a pen stocked for the next few cycles. Each resident gets a food that suits it: one
+ * that is in the bag, else the one that feeds it cheapest from the store. When the pen can't hold it
+ * all, every food gets the same share of the room, and what is over its share (or what nobody
+ * living there will eat, left by past residents) goes back in the bag: one food filling the
+ * trough would leave the others hungry beside it.
+ */
+export function keepStocked(
+  care: CareSystem,
+  residents: ReadonlyArray<Resident>,
+  penId: string,
+  bag: FoodBag,
+  shelf: StoreShelf
+): StockResult {
+  const result: StockResult = { fromBag: {}, bought: {}, coinsSpent: 0 }
+  const capacity = care.getTroughCapacity(penId) + care.getHopperCapacity(penId)
+  if (residents.length === 0 || care.getTroughCapacity(penId) === 0) return result
+
+  const sum = (list: Map<string, number>) => [...list.values()].reduce((a, b) => a + b, 0)
+  let target = shoppingList(residents, bag, shelf, KEEPER_MIN_EFFICIENCY)
+  // A poor match takes many servings: in a pen too small to hold them, buy better food instead.
+  if ((sum(target) / BUY_CYCLES_AHEAD) * LEAST_CYCLES_HELD > capacity) {
+    target = shoppingList(residents, bag, shelf, STOCK_MIN_EFFICIENCY)
+  }
+  const total = sum(target)
+  const share = Math.min(1, capacity / Math.max(1, total))
+  for (const [id, need] of target) target.set(id, need * share)
+
+  const have = (id: string) =>
+    (care.getTroughFood(penId)[id] ?? 0) + (care.getHopperFood(penId)[id] ?? 0)
+  const wanted = new Set(wantedFoods(residents, KEEPER_MIN_EFFICIENCY))
+  const missing = [...target].reduce((n, [id, need]) => n + Math.max(0, need - have(id)), 0)
+  let short = missing - roomFor(care, penId)
+  for (const id of new Set([...stored(care, penId), ...target.keys()])) {
+    const over = have(id) - (target.get(id) ?? 0)
+    const surplus = wanted.has(id) ? Math.min(over, short) : over
+    if (surplus < 1) continue
+    const taken = Math.floor(care.takeOut(penId, id, Math.floor(surplus)))
+    if (taken > 0) bag.addFood?.(id, taken)
+    short -= taken
+  }
+
+  for (const [id, need] of target) {
+    fromBag(care, penId, bag, id, need - have(id), result)
+    const price = shelf.priceOf(id)
+    if (price === undefined) continue
+    let qty = Math.floor(Math.min(need - have(id), roomFor(care, penId)))
+    // Short of coins: as much as they stretch to.
+    while (qty > 0 && !shelf.pay(qty * price)) qty = Math.floor(qty / 2)
+    if (qty <= 0) continue
+    result.bought[id] = care.stock(penId, id, qty)
+    result.coinsSpent += qty * price
+  }
+  return result
+}
+
+/** Servings of each food the residents will eat over the next few cycles. */
+function shoppingList(
+  residents: ReadonlyArray<Resident>,
+  bag: FoodBag,
+  shelf: StoreShelf,
+  least: number
+): Map<string, number> {
+  const inBag = new Set(
+    bag
+      .getInventory()
+      .filter((i) => i.quantity >= 1)
+      .map((i) => i.id)
+  )
+  const list = new Map<string, number>()
+  for (const c of residents) {
+    const options = goodFoods(c, least)
+      .map((d) => {
+        const servings = getFoodPerCycle(c.genome, d.efficiency)
+        const price = inBag.has(d.foodId) ? 0 : (shelf.priceOf(d.foodId) ?? Infinity)
+        return { id: d.foodId, servings, cost: servings * price }
+      })
+      .sort((a, b) => a.cost - b.cost || a.servings - b.servings)
+    const { id, servings } = options[0]
+    list.set(id, (list.get(id) ?? 0) + servings * BUY_CYCLES_AHEAD)
+  }
+  return list
+}
+
+/** Move up to `most` whole servings of a food from the bag into the pen. */
+function fromBag(
+  care: CareSystem,
+  penId: string,
+  bag: FoodBag,
+  foodId: string,
+  most: number,
+  result: StockResult
+): void {
+  const item = bag.getInventory().find((i) => i.id === foodId)
+  if (!item) return
+  // Whole servings only: the bag never ends up with fractions of a serving.
+  const qty = Math.floor(Math.min(item.quantity, most, roomFor(care, penId)))
+  if (qty <= 0) return
+  const accepted = care.stock(penId, foodId, qty)
+  if (accepted > 0 && bag.removeFood(foodId, accepted)) result.fromBag[foodId] = accepted
 }
 
 /** Servings the pen can still take (troughs plus hoppers). */
@@ -106,4 +188,8 @@ const roomFor = (care: CareSystem, penId: string): number =>
   care.getTroughTotal(penId) -
   care.getHopperTotal(penId)
 
-const sum = (r: Record<string, number>): number => Object.values(r).reduce((a, b) => a + b, 0)
+/** The foods lying in the pen now. */
+const stored = (care: CareSystem, penId: string): string[] => [
+  ...Object.keys(care.getTroughFood(penId)),
+  ...Object.keys(care.getHopperFood(penId)),
+]

@@ -148,6 +148,20 @@ export class CareSystem {
     return accepted
   }
 
+  /** Take a food out of a pen, hoppers first. Returns the servings taken. */
+  public takeOut(penId: string, foodId: string, servings: number): number {
+    let left = servings
+    for (const stores of [this.hoppers, this.troughs]) {
+      const stock = stores.get(penId)
+      if (!stock?.[foodId]) continue
+      const taken = Math.min(left, stock[foodId])
+      left -= taken
+      stock[foodId] -= taken
+      if (stock[foodId] <= 1e-9) delete stock[foodId]
+    }
+    return servings - left
+  }
+
   // ---- Food farms ---------------------------------------------------------------------
 
   /**

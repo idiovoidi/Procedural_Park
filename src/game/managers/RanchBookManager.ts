@@ -216,7 +216,7 @@ export class RanchBookManager {
       codex: codexRows,
       park: (() => {
         const p = tierProgress(
-          readParkStats({ currency, roster, codex, grid: park }),
+          readParkStats({ currency, roster, codex, grid: park, staff: this.systems.staff }),
           tier.getIndex()
         )
         return {

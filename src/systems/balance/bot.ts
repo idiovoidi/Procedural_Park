@@ -16,11 +16,15 @@ import { STORE_ITEMS } from '@systems/food/store-data'
 import { creatureValue } from '@systems/market'
 import { type Cell, cellToWorld, type Edge, scorePen } from '@systems/park'
 import { outputPerCycle, type PenContext } from '@systems/production'
+import { JOBS, keeperSaving, trainCost } from '@systems/staff'
 import type { BalanceWorld } from './world'
 
 const E = GAME_CONFIG.ECONOMY
 const PRICE: Record<string, number> = Object.fromEntries(STORE_ITEMS.map((i) => [i.id, i.price]))
 const CELL = GAME_CONFIG.PARK.CELL_SIZE_M
+
+/** The most of its spare coins the bot puts into one hire or one training. */
+const SPEND_SHARE = 0.25
 
 export interface BotPolicy {
   /** Minutes of food money kept in reserve before spending on anything else. */
@@ -35,6 +39,8 @@ export interface BotPolicy {
   contracts: boolean
   /** Game seconds a feeding takes (the real game enforces a 5 s cooldown per creature). */
   secondsPerFeed: number
+  /** Whether the bot hires employees and trains them. */
+  staff: boolean
   /** Edge length of the pens the bot builds, in cells. */
   penSize: number
 }
@@ -46,6 +52,7 @@ export const DEFAULT_POLICY: BotPolicy = {
   breeds: true,
   contracts: true,
   secondsPerFeed: 5,
+  staff: false,
   penSize: 4,
 }
 
@@ -60,7 +67,15 @@ export class Bot {
   private captured = new Set<number>()
   private penCount = 0
   /** Counters the report reads. */
-  public readonly actions = { captures: 0, pens: 0, dens: 0, breedings: 0, feeds: 0 }
+  public readonly actions = {
+    captures: 0,
+    pens: 0,
+    dens: 0,
+    breedings: 0,
+    feeds: 0,
+    hires: 0,
+    trainings: 0,
+  }
 
   constructor(world: BalanceWorld, policy: Partial<BotPolicy> = {}) {
     this.w = world
@@ -75,6 +90,30 @@ export class Bot {
     this.restock()
     if (this.policy.breeds) this.maybeBreed()
     this.expand()
+    if (this.policy.staff) this.manageStaff()
+  }
+
+  /**
+   * Hire and train the way an unhurried player would: only from coins to spare, never more than
+   * a share of them on one thing.
+   */
+  private manageStaff(): void {
+    const { staff, grid, roster } = this.w
+    const canSpend = (cost: number) => cost <= (this.coins() - this.reserve() * 3) * SPEND_SHARE
+    for (const job of JOBS) {
+      for (const pen of grid.getPens()) {
+        if (roster.getByPen(pen.id).length === 0 || staff.whoDoes(job, pen.id)) continue
+        // Someone with room on their round takes the pen on before anyone new is hired.
+        const spare = staff.getTeam().find((e) => e.job === job && staff.assign(e.id, pen.id).ok)
+        if (!spare && canSpend(staff.getHireCost(job)) && staff.hire(job, pen.id).ok) {
+          this.actions.hires++
+        }
+      }
+    }
+    for (const e of staff.getTeam()) {
+      if (!canSpend(trainCost(e.job, e.level))) continue
+      if (staff.train(e.id).ok) this.actions.trainings++
+    }
   }
 
   /**
@@ -100,6 +139,7 @@ export class Bot {
   /** Sell adults that lose money (saturated markets, poor pens): keeping them only costs food. */
   private cull(): void {
     const { roster, grid, market } = this.w
+    let worst: { id: string; margin: number } | null = null
     for (const c of roster.list()) {
       if (c.ageStage !== 'adult' || !c.penId || !grid.getPen(c.penId)) continue
       const pen = grid.getPen(c.penId)
@@ -111,8 +151,16 @@ export class Bot {
       })
       const income = units * market.getUnitPrice(RESOURCE_BY_ARCHETYPE[c.genome.archetype])
       const food = this.foodFor(c.genome)
-      const cost = food ? food.servingsPerCycle * (PRICE[food.foodId] ?? 0) : 0
+      const keeper = this.w.staff.whoDoes('keeper', c.penId)
+      const bill = food ? food.servingsPerCycle * (PRICE[food.foodId] ?? 0) : 0
+      const cost = bill * (keeper ? 1 - keeperSaving(keeper.level) : 1)
       if (income < cost * 0.9) market.sellCreature(c.id)
+      else if (!worst || income - cost < worst.margin) worst = { id: c.id, margin: income - cost }
+    }
+    // With coins going into the team there is no pile to fall back on, so a park that is
+    // about to run out of food money sells its least useful creature, as a player would.
+    if (this.policy.staff && worst && this.coins() < this.reserve() / 5) {
+      market.sellCreature(worst.id)
     }
   }
 
@@ -247,6 +295,7 @@ export class Bot {
     for (const pen of grid.getPens()) {
       const residents = roster.getByPen(pen.id)
       if (residents.length === 0 || pen.props.trough === 0) continue
+      const kept = this.w.staff.whoDoes('keeper', pen.id)?.status === 'working'
 
       // How many servings of each food the residents will eat per cycle.
       const perCycle = this.plannedMeals(residents.map((c) => c.genome))
@@ -260,6 +309,8 @@ export class Bot {
           this.place('trough', at.x, at.z)
         }
       }
+
+      if (kept) continue // the keeper buys the food
 
       // Aim for several cycles of each food, scaled down if the troughs cannot hold it all.
       const capacity = care.getTroughCapacity(pen.id)

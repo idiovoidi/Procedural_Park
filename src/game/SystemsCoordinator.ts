@@ -280,7 +280,7 @@ export class SystemsCoordinator {
     // The park tier is checked once a feeding cycle, after everything else has run
     simClock.onTick((tick) => {
       if (tick % GAME_CONFIG.ECONOMY.FEED_CYCLE_TICKS !== 0) return
-      tier.update(readParkStats({ currency: currencyManager, roster, codex, grid: park }))
+      tier.update(readParkStats({ currency: currencyManager, roster, codex, grid: park, staff }))
       // New contracts ask for more as the park grows
       contracts.setLevel(tier.getIndex())
     })
