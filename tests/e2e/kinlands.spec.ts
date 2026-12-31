@@ -80,8 +80,26 @@ test('visit the Kinlands, read a story stone, crate a creature, and come back to
         s.camera.teleport(creature.anchor.x + 0.2, creature.anchor.z)
         await new Promise((r) => requestAnimationFrame(r))
       }
-      document.querySelector<HTMLElement>('#tool-belt [data-tool=crate]')?.click()
-      return { seed: creature.genome.seed, people: session.getWorld().population() }
+      const from = { x: camera.position.x, z: camera.position.z }
+      const button = document.querySelector<HTMLButtonElement>('#tool-belt [data-tool=crate]')
+      const kit = s.capture.getEncounter()
+      // Why, should the crate stay empty
+      const scene = {
+        nearest: system.nearest(s.creatures.getCreatures(), from, 99)?.genome.seed,
+        check: system.check(creature, from),
+        refusal: s.kinlands.refusal(creature),
+        coins: s.currency.getBalance(),
+        button: button && !button.disabled,
+        kit: kit && { out: kit.isOut(), busy: kit.isBusy() },
+        mode: s.camera.getMode(),
+      }
+      button?.click()
+      const said = document.getElementById('toast')?.textContent
+      return {
+        seed: creature.genome.seed,
+        people: session.getWorld().population(),
+        story: JSON.stringify({ ...scene, said, kitAfter: s.capture.getEncounter()?.isOut() }),
+      }
     }
     throw new Error('no camp has five')
   })
@@ -95,7 +113,8 @@ test('visit the Kinlands, read a story stone, crate a creature, and come back to
       ),
     }
   })
-  expect(after.owned).toEqual([spared.seed])
+  expect(errors).toEqual([])
+  expect(after.owned, spared.story).toEqual([spared.seed])
   expect(after.living).not.toContain(after.owned[0])
   expect(spared.people).toBeGreaterThan(0)
 
