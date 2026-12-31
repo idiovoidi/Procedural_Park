@@ -364,3 +364,11 @@ html.fit-phone {
     padding: 12px 12px 16px;
   }
 }
+
+/* A dialog beside something in the world, which stays in view and in use. */
+.modal-overlay.see-through {
+  justify-content: flex-end;
+  padding: 18px;
+  background: none;
+  touch-action: none;
+}

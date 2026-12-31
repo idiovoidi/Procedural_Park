@@ -19,7 +19,10 @@ land).
 | Hub | bright day, snowy mountains, mixed woods |
 | Greenwood | green haze, dense old trees, ferns |
 | Saltmarsh | pale low sun, gold grass, reeds and pools |
+| Frostveil | deep snow, laden pines, ice you can walk on, falling snow, northern lights at night |
+| Cloudreach | stepped islands of blossom in a sea of cloud, more islands hanging overhead |
 | Glimmer Caves | a cavern overhead with glowing seams, crystals and mushrooms, day and night |
+| Cinderlands | black sand with glowing cracks, lakes of lava, basalt, a smoking volcano |
 
 ## What never changes
 
@@ -28,6 +31,29 @@ land).
 - The garden is only for looks. It is planted round what players own, and moves back when they buy
   land. It is never saved.
 - Travellers always arrive on dry land, on every expedition map.
+
+## The globe
+
+- A holographic planet floats over the plaza fountain, just inside the main gate. Home and every
+  other map has a country of its own on it, with a light: coloured when it is open, grey when it is
+  locked. It stands on the fountain, so it takes no ground from paths, rails or land for sale.
+- Look at it from up to 15 m away and press `E`, click, tap the prompt or press B on a controller.
+  The view glides up to it and a board opens beside it: who lives in each world, why to go, and
+  what a locked one still needs. Drag to turn the globe, or pick a light on it.
+- A small globe stands where travellers land in every other world. It goes home, or on to another.
+- Code: `src/rendering/scene/globe/` (the model), `src/game/managers/GlobeManager.ts` (standing at
+  one), `src/game/globe/` and `src/ui/components/world-picker.ts` (choosing, loaded on first use).
+- The Travel menu (`3`) does the same job from anywhere.
+
+## A world of its own
+
+A theme (`expedition-themes.ts`) says everything about how a map looks, and the shaders read it from
+shared uniforms: the colours of soil, stone and beach, what lies on rocks (moss or snow), how
+mineral the ground is, glowing cracks, the mountains' colours, northern lights, what fills the
+hollows (water, ice, lava or cloud, in `liquids.ts`), what drifts in the air (`weather.ts`) and what
+grows. Land can be cut into steps (`steps`, `raise`), and `floor` is the lowest anyone can stand, so
+nobody sinks under ice, crust or cloud. To add a world: an entry in `GAME_CONFIG.MAPS.EXPEDITIONS`,
+a theme, a spot in `globe-places.ts` and a line in `world-cards.ts`.
 
 ## How it is drawn
 
@@ -90,7 +116,8 @@ An engine, two open coaches and a wagon run round the hub's track by themselves.
 
 ## Loading
 
-What stands on the land (`scenery.ts`) downloads on its own while the game starts, as the
+The other worlds' looks, the cavern, their liquids and weather, and the retro filter all wait until
+they are wanted. What stands on the land (`scenery.ts`) downloads on its own while the game starts, as the
 creatures' bodies do, so the first download stays small. Import only types from it, and use
 `whenScenery` in `scenery-loader.ts` to build something with it.
 

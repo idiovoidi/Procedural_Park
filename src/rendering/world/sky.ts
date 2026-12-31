@@ -19,6 +19,7 @@ uniform vec3 uCloud;
 uniform float uClouds;
 uniform float uStars;
 uniform float uDusk;
+uniform float uAurora;
 uniform float uTime;
 uniform sampler2D uNoise;
 varying vec3 vDir;
@@ -45,6 +46,18 @@ void main() {
     float near = 1.0 - smoothstep(0.1, 0.5, length(fract(d * 170.0) - 0.5));
     float twinkle = 0.75 + 0.25 * sin(uTime * 2.0 + star * 900.0);
     sky += vec3(0.8, 0.88, 1.0) * step(0.9955, star) * near * twinkle * smoothstep(0.03, 0.35, up) * uStars * 1.3;
+  }
+  if (uAurora > 0.01 && d.y > 0.02) {
+    // Curtains of light: a folded band, combed into upright rays
+    vec2 at = d.xz / (d.y + 0.3);
+    float fold = texture2D(uNoise, at * 0.05 + uTime * 0.0016).r;
+    float band = texture2D(uNoise, vec2(at.x * 0.05 + fold * 0.42, at.y * 0.02 + uTime * 0.0022)).g;
+    float ray = smoothstep(0.25, 0.8, texture2D(uNoise, vec2(at.x * 0.55 + fold * 3.0, at.y * 0.035 + uTime * 0.004)).r);
+    // Brightest along the lower hem, fading upward
+    float hem = smoothstep(0.5, 0.56, band) * (1.0 - smoothstep(0.56, 0.78, band));
+    float glow = hem * (0.28 + 0.72 * ray) * smoothstep(0.02, 0.3, d.y);
+    vec3 tint = mix(vec3(0.08, 0.95, 0.5), vec3(0.42, 0.25, 0.95), smoothstep(0.5, 0.85, fold + up * 0.35));
+    sky += tint * glow * uAurora;
   }
   // Sun by day, a soft moon by night
   float size = mix(0.99955, 0.99925, uStars);
@@ -79,6 +92,7 @@ export interface SkyUniforms {
   uClouds: { value: number }
   uStars: { value: number }
   uDusk: { value: number }
+  uAurora: { value: number }
 }
 
 /** The sky: a dome that always surrounds the camera, with sun or moon, stars and drifting cloud. */
@@ -92,6 +106,7 @@ export function buildSky(): { mesh: THREE.Mesh; uniforms: SkyUniforms } {
     uClouds: { value: 0 },
     uStars: { value: 0 },
     uDusk: { value: 0 },
+    uAurora: { value: 0 },
   }
   const mesh = new THREE.Mesh(
     new THREE.IcosahedronGeometry(100, 3),

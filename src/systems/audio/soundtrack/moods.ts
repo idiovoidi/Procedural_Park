@@ -207,7 +207,7 @@ const CAVE: Mood = {
   centre: 76,
 }
 
-/** Bare, windy places: snow, high rock, open sky. */
+/** Bare, windy places: snow and high rock. */
 const OPEN: Mood = {
   ...CAVE,
   id: 'open',
@@ -233,6 +233,37 @@ const OPEN: Mood = {
   pad: 'strings',
   drift: 0.5,
   centre: 74,
+}
+
+/** Islands in the air: light, unhurried and high, with a lilt in three. */
+const SKY: Mood = {
+  ...DAY,
+  id: 'sky',
+  bpm: 68,
+  beats: 3,
+  progressions: [
+    [
+      [G, B, D, A],
+      [D, A, Fs, E],
+      [E, B, G, D],
+      [A, E, Cs, B],
+    ],
+    [
+      [D, Fs, A, E],
+      [B, Fs, D, A],
+      [G, D, B, Fs],
+      [A, D, E, B],
+    ],
+  ],
+  melody: [G, A, B, D, E],
+  lead: 'flute',
+  answer: 'glass',
+  figure: 'kalimba',
+  melodyDensity: 0.42,
+  figureDensity: 0.45,
+  brightness: 0.72,
+  drift: 0.45,
+  centre: 77,
 }
 
 /** Hot, dry ground: a low drum and a darker home note. */
@@ -266,6 +297,37 @@ const DRY: Mood = {
   centre: 69,
 }
 
+/** Lava and cinders: a slow, heavy pulse under low, sparse notes. */
+const FIRE: Mood = {
+  ...DRY,
+  id: 'fire',
+  bpm: 52,
+  progressions: [
+    [
+      [Fs, Cs, A, B],
+      [E, B, G, Fs],
+      [Fs, A, Cs, E],
+      [B, Fs, D, A],
+    ],
+    [
+      [B, Fs, D, Cs],
+      [G, D, B, Fs],
+      [Fs, Cs, E, A],
+      [E, G, B, Fs],
+    ],
+  ],
+  melody: [Fs, A, B, Cs, E],
+  lead: 'bowl',
+  answer: 'marimba',
+  figure: 'marimba',
+  melodyDensity: 0.26,
+  figureDensity: 0.3,
+  brightness: 0.22,
+  pad: 'voices',
+  drum: 0.95,
+  centre: 64,
+}
+
 /** At night every other place keeps its notes but slows, darkens and thins out. */
 function byNight(mood: Mood): Mood {
   return {
@@ -289,8 +351,10 @@ const BY_BIOME: ReadonlyArray<readonly [RegExp, { day: Mood; night: Mood }]> = [
   [/forest|wood|jungle/, pair(FOREST)],
   [/wet|marsh|swamp|coast|reef|sea/, pair(WETLAND)],
   [/cave|crystal/, pair(CAVE)],
-  [/snow|ice|tundra|frost|frozen|float|cloud|sky|rocky|mountain/, pair(OPEN)],
-  [/desert|dry|dune|ash|lava|volcan|ember|cinder/, pair(DRY)],
+  [/snow|ice|tundra|frost|frozen|rocky|mountain/, pair(OPEN)],
+  [/float|cloud|sky/, pair(SKY)],
+  [/ash|lava|volcan|ember|cinder/, pair(FIRE)],
+  [/desert|dry|dune/, pair(DRY)],
 ]
 
 /** The music for a place. The park has its own; worlds go by their biome, new ones included. */

@@ -1,5 +1,6 @@
+import { getScenery } from '@rendering/scene/scenery-loader'
 import * as THREE from 'three'
-import { buildCavern, buildMountains, type HazeUniforms } from './backdrop'
+import { buildMountains, type HazeUniforms } from './backdrop'
 import { GrassField } from './grass-field'
 import { LampField } from './lamps'
 import { buildSky } from './sky'
@@ -48,6 +49,8 @@ export class WorldView {
   private readonly haze: HazeUniforms = {
     uHaze: { value: new THREE.Color() },
     uHazeDepth: { value: 200 },
+    uPeaks: { value: [0, 1, 2, 3].map(() => new THREE.Color()) },
+    uPeakLook: { value: new THREE.Vector2() },
   }
   private readonly backdrops: Partial<Record<WorldTheme['backdrop'], THREE.Mesh>> = {}
   private readonly from = new THREE.Vector3(0, 1, 0)
@@ -86,12 +89,28 @@ export class WorldView {
     for (const mesh of Object.values(this.backdrops)) mesh.visible = false
     let backdrop = this.backdrops[theme.backdrop]
     if (!backdrop) {
-      backdrop = theme.backdrop === 'cavern' ? buildCavern(this.haze) : buildMountains(this.haze)
+      const build = theme.backdrop === 'cavern' ? getScenery()?.buildCavern : buildMountains
+      backdrop = (build ?? buildMountains)(this.haze)
       this.backdrops[theme.backdrop] = backdrop
       this.scene.add(backdrop)
     }
     backdrop.visible = true
+    backdrop.position.y = -(theme.peaks.sink ?? 0)
     this.sky.mesh.visible = theme.backdrop !== 'cavern'
+    const { earth, peaks } = theme
+    const stuff = [...earth.soil, ...earth.stone, earth.beach]
+    worldUniforms.uEarth.value.forEach((color, i) => {
+      color.set(stuff[i])
+    })
+    _color.set(earth.cap)
+    worldUniforms.uCap.value.set(_color.r, _color.g, _color.b, earth.capAmount)
+    worldUniforms.uCrust.value.set(earth.mineral, earth.glitter, earth.ripples, earth.lava)
+    worldUniforms.uWet.value = theme.liquid === 'water' ? 1 : 0
+    const heights = [peaks.woods, peaks.meadow, peaks.rock, peaks.snow]
+    this.haze.uPeaks.value.forEach((color, i) => {
+      color.set(heights[i])
+    })
+    this.haze.uPeakLook.value.set(peaks.snowLine, peaks.fire)
     this.night = this.nightTarget
     this.skyStep = -1
     this.apply()
@@ -173,6 +192,7 @@ export class WorldView {
     sky.uClouds.value = mix(day.clouds, night.clouds)
     sky.uStars.value = mix(day.stars, night.stars)
     sky.uDusk.value = dusk
+    sky.uAurora.value = mix(day.aurora ?? 0, night.aurora ?? 0)
 
     this.fog.color.copy(sky.uHorizon.value).lerp(_color.set(0xd98a5c), dusk * 0.35)
     this.fog.near = mix(day.fog[0], night.fog[0])

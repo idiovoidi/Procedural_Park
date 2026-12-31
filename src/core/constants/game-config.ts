@@ -8,12 +8,38 @@ export const GAME_CONFIG = {
    * Expedition maps (GDD 10). The hub is the home map and is always open. Each expedition has
    * its own terrain seed and wild founders: `archetypeLean` is how likely each archetype is to
    * be kept among the candidates (1 = always), and `rarityBonus` lifts every founder's rarity.
-   * `unlock` is paid once (coins) and needs enough species in the codex.
+   * `unlock` is paid once (coins) and needs enough species in the codex. `coat` draws every
+   * founder's colours toward the place's own (`share` 0 to 1); breeding passes them on.
    */
   MAPS: {
     HUB_ID: 'hub',
     /** Founders the player can crate on one expedition before they must head home. */
     CRATE_CARRY_CAPACITY: 3,
+    /** The holographic globe over the plaza fountain, where worlds are picked. */
+    GLOBE: {
+      RADIUS_M: 4.6,
+      CENTRE_Y_M: 8.9,
+      /** Radians a second it turns by itself. */
+      SPIN_RATE: 0.07,
+      /** How near the player must stand to use it, from the middle of the fountain. */
+      USE_RANGE_M: 15,
+      /** How near before the names show. */
+      LABEL_RANGE_M: 38,
+      LABEL_NEAR_M: 21,
+      /** The small one that stands where the player lands in other worlds, for the way back. */
+      FIELD: { X_M: 2.7, Z_M: -3.6, SCALE: 0.17, USE_RANGE_M: 5 },
+      /** The close-up view while choosing. */
+      PICKER: {
+        GLIDE_S: 1.1,
+        /** Space kept round the planet, as a multiple of its radius. */
+        ROOM: 1.55,
+        DRAG_RADIANS_PER_PX: 0.006,
+        STICK_RADIANS_PER_S: 2.2,
+        /** The burst of light before leaving, and how long the new world takes to clear. */
+        FLARE_MS: 900,
+        VEIL_MS: 900,
+      },
+    },
     EXPEDITIONS: [
       {
         id: 'greenwood',
@@ -33,6 +59,24 @@ export const GAME_CONFIG = {
         unlock: { coins: 0, ownedSpecies: 0, tier: 'settler' },
       },
       {
+        id: 'frostveil',
+        name: 'Frostveil',
+        description: 'Snowfields and frozen lakes, with northern lights after dark.',
+        biome: 'snow',
+        seed: 7404,
+        wildCount: 40,
+        archetypeLean: {
+          terrestrial: 0.4,
+          aerial: 0.1,
+          aquatic: 0.35,
+          ethereal: 0.1,
+          crystalline: 1,
+        },
+        rarityBonus: 0.08,
+        coat: { hue: 0.56, saturation: 0.22, lightness: 0.84, share: 0.7 },
+        unlock: { coins: 250, ownedSpecies: 2, tier: 'settler' },
+      },
+      {
         id: 'saltmarsh',
         name: 'Saltmarsh',
         description: 'Tidal wetland alive with aquatic and ethereal founders.',
@@ -50,6 +94,24 @@ export const GAME_CONFIG = {
         unlock: { coins: 600, ownedSpecies: 4, tier: 'keeper' },
       },
       {
+        id: 'cloudreach',
+        name: 'Cloudreach',
+        description: 'Blossom islands above a sea of cloud, where the fliers live.',
+        biome: 'floating_islands',
+        seed: 7505,
+        wildCount: 40,
+        archetypeLean: {
+          terrestrial: 0.1,
+          aerial: 1,
+          aquatic: 0.05,
+          ethereal: 0.45,
+          crystalline: 0.05,
+        },
+        rarityBonus: 0.17,
+        coat: { hue: 0.93, saturation: 0.55, lightness: 0.78, share: 0.6 },
+        unlock: { coins: 1400, ownedSpecies: 6, tier: 'keeper' },
+      },
+      {
         id: 'glimmer-caves',
         name: 'Glimmer Caves',
         description: 'Crystal caverns where rare crystalline and ethereal founders glow.',
@@ -65,6 +127,24 @@ export const GAME_CONFIG = {
         },
         rarityBonus: 0.22,
         unlock: { coins: 2500, ownedSpecies: 8, tier: 'curator' },
+      },
+      {
+        id: 'cinderlands',
+        name: 'Cinderlands',
+        description: 'Black sand and rivers of lava. The rarest founders of all.',
+        biome: 'lava',
+        seed: 7606,
+        wildCount: 40,
+        archetypeLean: {
+          terrestrial: 1,
+          aerial: 0.3,
+          aquatic: 0.02,
+          ethereal: 0.1,
+          crystalline: 0.6,
+        },
+        rarityBonus: 0.3,
+        coat: { hue: 0.04, saturation: 0.8, lightness: 0.3, share: 0.65 },
+        unlock: { coins: 8000, ownedSpecies: 20, tier: 'director' },
       },
     ],
   },
