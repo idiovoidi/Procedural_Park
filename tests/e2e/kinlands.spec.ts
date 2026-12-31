@@ -54,6 +54,13 @@ test('visit the Kinlands, read a story stone, crate a creature, and come back to
   expect(arrived.bodies).toBeGreaterThan(0)
   expect(arrived.camps).toBeGreaterThan(3)
 
+  // The card opens the board, and so does a story stone
+  await page.keyboard.press('e')
+  await expect(page.locator('#kinlands-board')).toBeVisible({ timeout: 30_000 })
+  await expect(page.locator('#kinlands-board .kin-chip').first()).toBeVisible()
+  await page.click('#kinlands-board [aria-label="Close"]')
+  await expect(page.locator('#kinlands-board')).toBeHidden()
+
   // Some of them have built homes, and those stand in the land
   expect(arrived.homes).toBeGreaterThan(0)
   await expect
@@ -61,13 +68,6 @@ test('visit the Kinlands, read a story stone, crate a creature, and come back to
       page.evaluate(() => sys().scene.scene.getObjectByName('KinHomes')?.children.length ?? 0)
     )
     .toBeGreaterThan(0)
-
-  // The card opens the board, and so does a story stone
-  await page.keyboard.press('e')
-  await expect(page.locator('#kinlands-board')).toBeVisible({ timeout: 30_000 })
-  await expect(page.locator('#kinlands-board .kin-chip').first()).toBeVisible()
-  await page.click('#kinlands-board [aria-label="Close"]')
-  await expect(page.locator('#kinlands-board')).toBeHidden()
 
   // Beside the camp with the most to spare, make a friend and crate it
   const spared = await page.evaluate(async () => {
@@ -157,6 +157,9 @@ test('visit the Kinlands, read a story stone, crate a creature, and come back to
     for (const { creature, campId } of session.getHerd().list()) {
       const camp = camps.find((c: { id: number }) => c.id === campId)
       if (!camp || camp.members.length < 2) continue
+      // One that has just died of old age may still be walking off
+      const { seed } = creature.genome
+      if (!camp.members.some((m: { seed: number }) => m.seed === seed)) continue
       const before = { fear: camp.fear, members: camp.members.length }
       kinlands.onHurt(creature, true)
       return { fear: camp.fear - before.fear, members: camp.members.length - before.members }
