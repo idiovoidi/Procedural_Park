@@ -1,7 +1,6 @@
 import { GAME_CONFIG } from '@core/constants'
 import { GROUND_LABELS, shortAfterSale, TOOL_LABELS } from '@systems/build'
 import { getRarityTier, RESOURCE_BY_ARCHETYPE } from '@systems/economy'
-import { creatureValue } from '@systems/market'
 import { RESOURCE_TYPES } from '@systems/production'
 import type { MarketView } from '@ui/components/market-panel'
 import type { GameSystems } from '../SystemsCoordinator'
@@ -128,7 +127,7 @@ export class MarketUIManager {
         id: c.id,
         name: c.name,
         description: `${c.genome.archetype}, ${getRarityTier(c.genome.rarity).name}, ${c.ageStage}, makes ${RESOURCE_BY_ARCHETYPE[c.genome.archetype]}`,
-        value: creatureValue(c),
+        value: market.priceOf(c),
       })),
       autoSell: {
         available: this.systems.autoSell.isAvailable(),

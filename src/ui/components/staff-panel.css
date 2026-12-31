@@ -1,0 +1,134 @@
+/* The employees panel, fetched with it. */
+
+.staff-jobs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.staff-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: var(--radius-small);
+  background: var(--pine-raised);
+}
+.staff-card-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
+}
+.staff-job {
+  width: 26px;
+  height: 26px;
+  color: var(--marker);
+}
+.staff-card p {
+  margin: 0;
+  font-size: 14px;
+}
+.staff-card .staff-gain {
+  color: var(--good);
+}
+.staff-card .btn,
+.staff-lock {
+  align-self: flex-start;
+  margin-top: auto;
+}
+.staff-lock {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  color: var(--lichen);
+}
+.staff-head {
+  margin: 20px 0 4px;
+}
+.staff-first {
+  margin: 18px 0 0;
+}
+.staff-member + .staff-member,
+.staff-member + .row,
+.note + .staff-member {
+  margin-top: 6px;
+}
+.staff-row {
+  align-items: flex-start;
+}
+.staff-trouble {
+  color: var(--warn);
+}
+.staff-pens {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 14px;
+}
+.staff-pens .icon {
+  color: var(--lichen);
+}
+.staff-pens .btn {
+  min-height: 28px;
+  padding: 2px 10px;
+  font-size: 13.5px;
+}
+.staff-side {
+  flex-direction: column;
+  align-items: flex-end;
+  flex: none;
+  max-width: 40%;
+  text-align: right;
+}
+.staff-side .meter {
+  width: 110px;
+  margin-top: 8px;
+}
+.staff-chooser {
+  margin: 2px 0 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-small);
+  background: var(--pine-deep);
+}
+.staff-chooser .note {
+  margin-bottom: 8px;
+}
+.staff-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.staff-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+html.fit-phone {
+  .staff-jobs {
+    grid-template-columns: 1fr;
+  }
+  .staff-card {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 2px 10px;
+  }
+  .staff-card p {
+    grid-column: 1;
+  }
+  .staff-card .btn,
+  .staff-lock {
+    grid-row: 1 / span 3;
+    grid-column: 2;
+    align-self: center;
+    max-width: 130px;
+    margin: 0;
+  }
+  .staff-side .meter {
+    width: 84px;
+  }
+}

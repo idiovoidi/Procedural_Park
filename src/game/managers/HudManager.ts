@@ -4,6 +4,7 @@ import { generateSpeciesName } from '@systems/creatures/genome'
 import { formatClock, getRarityTier, timeOfDay } from '@systems/economy'
 import type { PromptView } from '@ui/components/park-prompt'
 import type { GameSystems } from '../SystemsCoordinator'
+import { describeStatus } from './StaffUIManager'
 
 const REFRESH_MS = 200
 const { CREATURE_INFO_DISTANCE, FEED_CREATURE_RANGE_M } = GAME_CONFIG
@@ -68,7 +69,9 @@ export class HudManager {
       formatClock({ hour: time.hour, minute: Math.floor(time.minute / 10) * 10 }),
       time.night
     )
-    ui.showPrompt(build.isActive() ? null : (this.creatureAhead() ?? this.hint()))
+    ui.showPrompt(
+      build.isActive() ? null : (this.employeeAhead() ?? this.creatureAhead() ?? this.hint())
+    )
   }
 
   private hint(): PromptView | null {
@@ -84,6 +87,20 @@ export class HudManager {
       bins: pens.reduce((n, p) => n + p.props.bin, 0),
     })
     return text ? { kind: 'hint', text, keys: [] } : null
+  }
+
+  /** Who the player is looking at, and how they are getting on. */
+  private employeeAhead(): PromptView | null {
+    const e = this.systems.employees.inView()
+    if (!e) return null
+    return {
+      kind: 'person',
+      name: e.name,
+      job: `Level ${e.level} ${e.job}`,
+      doing: describeStatus(e),
+      trouble: e.status !== 'working' && e.status !== 'resting',
+      actions: [{ key: '2', label: 'Employees', ready: true }],
+    }
   }
 
   private creatureAhead(): PromptView | null {

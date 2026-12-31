@@ -3,6 +3,10 @@ import { getRarityTier } from '@systems/economy'
 import type { ContractBoardView } from '@ui/components/contract-board'
 import type { GameSystems } from '../SystemsCoordinator'
 
+/** What the park's vet adds to a delivery, if anything. */
+const extraPay = (coins: number): string =>
+  coins > 0 ? `, +${coins} coins for the vet's care` : ''
+
 /**
  * ContractUIManager
  * Connects the Contract Board panel to the board, roster and wallet: builds the view the panel
@@ -58,7 +62,7 @@ export class ContractUIManager {
         candidates: contracts.getCandidates(c.id).map((creature) => ({
           id: creature.id,
           name: creature.name,
-          description: `${creature.genome.archetype}, ${creature.genome.size}, ${getRarityTier(creature.genome.rarity).name}`,
+          description: `${creature.genome.archetype}, ${creature.genome.size}, ${getRarityTier(creature.genome.rarity).name}${extraPay(contracts.rewardFor(c, creature.id) - c.reward)}`,
         })),
       })),
     }

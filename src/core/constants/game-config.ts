@@ -341,6 +341,34 @@ export const GAME_CONFIG = {
       VET_TRUST: 3,
       VET_TRUST_UP_TO: 60,
 
+      /** Employees out in the park. For show: none of it changes what their work is worth. */
+      WALK: {
+        WALK_M_S: 1.5,
+        TURN_RAD_S: 5,
+        /** Climbing a fence, where there is no gate: how fast, how high, how far either side. */
+        CLIMB_M_S: 0.7,
+        CLIMB_LIFT_M: 0.95,
+        FENCE_CLEAR_M: 0.5,
+        /** What a route counts as cells walked: over a fence, through a prop's cell, wading. */
+        CLIMB_COST: 14,
+        PROP_COST: 4,
+        WATER_COST: 5,
+        /** How far from the middle of a trough or bin they stand. */
+        PROP_REACH_M: 1.05,
+        /** A creature further off than this has wandered away, and they go after it. */
+        CREATURE_SLACK_M: 0.6,
+        /** How long a creature waits for someone on their way to it. */
+        HOLD_SECONDS: 12,
+        PAUSE_SECONDS: 4,
+        ARRIVE_M: 0.5,
+        /** Beyond this they stand still, and beyond the second they aren't drawn. */
+        MOVE_WITHIN_M: 60,
+        DRAW_WITHIN_M: 110,
+        /** How near, and how close to the middle of the view, to read who someone is. */
+        READ_WITHIN_M: 9,
+        READ_CONE: 0.94,
+      },
+
       /**
        * Breeders' assistant (GDD 8, tier 5): hired for a pen with a breeding den. Every feeding
        * cycle they are paid, then, if a den is free, breed the pair of residents whose sample

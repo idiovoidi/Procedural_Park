@@ -94,6 +94,7 @@ export class Game {
       this.social = new SocialManager(this.systems)
       this.arenaUI = new ArenaUIManager(this.systems, () => this.social)
       this.staffUI = new StaffUIManager(this.systems)
+      this.staffUI.onOpenDen = () => this.breedingUI.toggle()
       this.toolBelt = new ToolBeltManager(this.systems, {
         bag: () => this.food.toggleInventory(),
         feed: () => this.food.feedNearestCreature(),

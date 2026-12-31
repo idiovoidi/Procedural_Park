@@ -54,6 +54,7 @@ export class ExpeditionManager {
       scene.setHubVisible(true)
       build.setHubOpen(true)
       residents.setVisible(true)
+      this.systems.employees.setVisible(true)
       if (experiment) experiment.group.visible = true
       creatures.restoreHubWild()
       capture.applyCaptured()
@@ -67,6 +68,7 @@ export class ExpeditionManager {
     scene.setHubVisible(false)
     build.setHubOpen(false)
     residents.setVisible(false)
+    this.systems.employees.setVisible(false)
     if (experiment) experiment.group.visible = false
     scene.loadTerrain(def.seed, def.id)
     creatures.spawnFounders(generateWildPopulation(def), ARRIVAL)

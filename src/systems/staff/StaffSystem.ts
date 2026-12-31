@@ -453,3 +453,13 @@ const numberOf = (id: string): number => Number(id.slice(1))
 /** A whole number of at least 1, or the fallback. */
 const wholeOr = (value: unknown, fallback: number): number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 1 ? value : fallback
+
+/**
+ * The people of a friend's park, to look at while visiting. They are never put to work here (no
+ * clock drives them), so only what says where they go is real. Bad data gives an empty team.
+ */
+export function visitedTeam(snapshot: unknown, roster: Roster, grid: PenGrid): StaffSystem {
+  const staff = new StaffSystem({ roster, grid } as StaffDeps)
+  staff.restore(snapshot)
+  return staff
+}
