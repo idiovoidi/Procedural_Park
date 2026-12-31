@@ -304,6 +304,8 @@ MIT.
 - **Three.js** - 3D graphics library
 - **Vite** - Build tool and dev server
 - **simple-peer** - WebRTC wrapper
+- **Sound recordings** - public domain (CC0), by the people named in
+  [the sound credits](src/systems/audio/recordings/CREDITS.md)
 
 ## 📧 Contact
 

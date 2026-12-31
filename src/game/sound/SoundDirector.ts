@@ -1,0 +1,241 @@
+import { GAME_CONFIG } from '@core/constants'
+import type { Utterance } from '@systems/audio'
+import { talkativeness } from '@systems/audio/soundtrack/voices'
+import type { BehaviorState, CreatureInstance } from '@systems/creatures'
+import { timeOfDay } from '@systems/economy'
+import { onDialogToggle } from '@ui/kit'
+import * as THREE from 'three'
+import type { GameSystems } from '../SystemsCoordinator'
+import { cueFor } from './cues'
+import { Footsteps, listenForWater } from './surroundings'
+
+const S = GAME_CONFIG.SOUND
+/** Seconds between looks around: often enough to hear, seldom enough to cost nothing. */
+const LOOK_EVERY = 0.2
+const WATER_EVERY = 0.6
+/** The same effect is not repeated sooner than this, however many messages arrive at once. */
+const EFFECT_GAP = 0.12
+const EYE_HEIGHT = 1.6
+
+/** What a creature says when its mood changes, and how likely it is to say anything. */
+const ON_MOOD: Partial<Record<BehaviorState, readonly [Utterance, number]>> = {
+  curious: ['call', 0.35],
+  playing: ['happy', 0.6],
+  feeding: ['happy', 0.4],
+  territorial: ['angry', 0.7],
+  fleeing: ['startled', 0.7],
+  shy: ['startled', 0.25],
+  posing: ['happy', 0.5],
+}
+
+/**
+ * SoundDirector
+ * Watches the game and tells the soundtrack about it: where the player is and what is around
+ * them, the time of day, the train, the creatures nearby, and the news on screen. The rest of the
+ * game doesn't know it is there. It loads with the soundtrack, after the first click.
+ */
+export class SoundDirector {
+  private readonly systems: GameSystems
+  private readonly extraCreatures: () => CreatureInstance[]
+  private readonly forward = new THREE.Vector3()
+  private readonly steps = new Footsteps()
+  private readonly moods = new WeakMap<CreatureInstance, BehaviorState>()
+  private readonly spoke = new WeakMap<CreatureInstance, number>()
+  private readonly played = new Map<string, number>()
+  private water = { near: 0, pan: 0 }
+  private lookedAt = 0
+  private waterAt = -1e9
+  private quietUntil = 0
+  private now = 0
+  private rideAt = 0
+  private speed = 0
+  private wasRiding = false
+  private wasDwelling = false
+  private airborne = false
+
+  constructor(systems: GameSystems, extraCreatures: () => CreatureInstance[]) {
+    this.systems = systems
+    this.extraCreatures = extraCreatures
+    const { ui, maps, park, build } = systems
+    ui.onToast = (message) => this.hear(message)
+    onDialogToggle((open) => this.effect(open ? 'panel_open' : 'panel_close', 0.8))
+    maps.onTravel(() => {
+      this.steps.reset()
+      this.effect('travel')
+    })
+    let pieces = countPieces(park)
+    park.onEdit(() => {
+      const before = pieces
+      pieces = countPieces(park)
+      if (build.isActive()) this.effect(pieces < before ? 'build_remove' : 'build_place')
+    })
+  }
+
+  private hear(message: string): void {
+    const cue = cueFor(message)
+    if (cue === 'train_arrives') this.systems.audio.trainArrives(1)
+    else if (cue) this.effect(cue)
+  }
+
+  private effect(name: Parameters<GameSystems['audio']['playSoundEffect']>[0], volume = 1): void {
+    if (this.now - (this.played.get(name) ?? -1) < EFFECT_GAP) return
+    this.played.set(name, this.now)
+    this.systems.audio.playSoundEffect(name, volume)
+  }
+
+  /** Call every frame, paused or not. */
+  public update(dt: number, now: number): void {
+    this.now = now
+    const { audio, camera, state } = this.systems
+    if (!audio.isReady()) return
+    const eye = camera.camera.position
+    const forward = camera.camera.getWorldDirection(this.forward)
+    audio.setEars({
+      x: eye.x,
+      y: eye.y,
+      z: eye.z,
+      forwardX: forward.x,
+      forwardY: forward.y,
+      forwardZ: forward.z,
+    })
+    if (!state.shouldPauseGameLoop()) {
+      this.walk()
+      this.ride(dt)
+    }
+    // By the clock on the wall, so a slow computer hears as much as a fast one
+    const since = now - this.lookedAt
+    if (since < LOOK_EVERY) return
+    this.lookedAt = now
+    this.look(forward)
+    if (!state.shouldPauseGameLoop()) this.listenToCreatures(Math.min(since, 1))
+  }
+
+  private walk(): void {
+    const { camera, scene } = this.systems
+    if (camera.getMode() !== 'freeroam' || this.systems.build.isAbove()) {
+      this.steps.reset()
+      return
+    }
+    const { x, y, z } = camera.getPlayerPosition()
+    const ground = scene.terrainSystem.getFloorHeightAt(x, z)
+    const up = y - ground - EYE_HEIGHT
+    if (up > 0.25) {
+      if (!this.airborne) this.effect('jump')
+      this.airborne = true
+      this.steps.reset()
+      return
+    }
+    if (this.airborne && up < 0.08) {
+      this.airborne = false
+      this.effect('land')
+    }
+    if (!this.steps.move(x, z, camera.isSprint() ? S.STRIDE_FAST : S.STRIDE)) return
+    const land = scene.terrainSystem.getGround()
+    const path = land ? Math.max(land.read(x, z, 'paving'), land.read(x, z, 'earth')) : 0
+    this.effect(path > 0.4 ? 'step_gravel' : 'step_grass', camera.isSprint() ? 1.25 : 1)
+  }
+
+  /** The train's speed, read from how far along the line it has come. */
+  private ride(dt: number): void {
+    const { camera, audio } = this.systems
+    const riding = camera.getMode() === 'ride'
+    if (!riding) {
+      this.speed = 0
+      this.wasRiding = false
+      return
+    }
+    const at = camera.getRideProgress()
+    const moved = (at - this.rideAt + 1) % 1
+    this.rideAt = at
+    if (!this.wasRiding || moved > 0.02 || dt <= 0) {
+      this.wasRiding = true
+      return
+    }
+    const loops = moved / dt
+    const full = Math.max(GAME_CONFIG.CAMERA_SPEED_NORMAL, camera.getRideSpeed())
+    this.speed += (Math.min(1, loops / full) - this.speed) * Math.min(1, dt * 3)
+    const dwelling = camera.getDwellingStation() !== null
+    if (this.wasDwelling && !dwelling) audio.trainWhistles(1)
+    this.wasDwelling = dwelling
+  }
+
+  private look(forward: THREE.Vector3): void {
+    const { audio, camera, scene, simClock, maps } = this.systems
+    const { x, z } = camera.camera.position
+    const def = maps.getCurrentDef()
+    const biome = def?.biome ?? 'park'
+    if (this.now - this.waterAt >= WATER_EVERY) {
+      this.waterAt = this.now
+      const flat = Math.hypot(forward.x, forward.z) || 1
+      const right = { x: -forward.z / flat, z: forward.x / flat }
+      // What fills the hollows of a lava world is not water
+      this.water = /lava|volcan|ember|cinder|ash/.test(biome)
+        ? { near: 0, pan: 0 }
+        : listenForWater(
+            (px, pz) => scene.terrainSystem.getHeightAt(px, pz),
+            x,
+            z,
+            right,
+            S.WATER_REACH
+          )
+    }
+    const time = timeOfDay(simClock.getTick())
+    audio.update({
+      atHome: maps.isAtHub(),
+      biome,
+      hour: time.hour + time.minute / 60,
+      night: time.night,
+      waterNear: this.water.near,
+      waterPan: this.water.pan,
+      train: { speed: this.speed, near: camera.getMode() === 'ride' ? 1 : 0, pan: 0 },
+    })
+  }
+
+  /** Creatures speak up when something changes for them, and now and then for no reason at all. */
+  private listenToCreatures(seconds: number): void {
+    const { creatures, residents, camera } = this.systems
+    const eye = camera.camera.position
+    const near: Array<{ creature: CreatureInstance; distance: number }> = []
+    for (const creature of [
+      ...creatures.getAllCreatures(),
+      ...residents.getInstances(),
+      ...this.extraCreatures(),
+    ]) {
+      const before = this.moods.get(creature)
+      this.moods.set(creature, creature.behaviorState)
+      if (!creature.group.visible) continue
+      const distance = eye.distanceTo(creature.group.position)
+      if (distance > S.CREATURES.REACH) continue
+      near.push({ creature, distance })
+      if (before === undefined || before === creature.behaviorState) continue
+      const [meaning, chance] = ON_MOOD[creature.behaviorState] ?? []
+      if (meaning && Math.random() < (chance ?? 0)) this.speak(creature, meaning)
+    }
+    if (near.length === 0) return
+    if (Math.random() > (S.CREATURES.CALLS / 60) * seconds) return
+    // Closer and chattier creatures are likelier to be the one
+    const weights = near.map(
+      ({ creature, distance }) => talkativeness(creature.genome) / (4 + distance)
+    )
+    let pick = Math.random() * weights.reduce((a, b) => a + b, 0)
+    for (const [i, weight] of weights.entries()) {
+      pick -= weight
+      if (pick > 0) continue
+      this.speak(near[i].creature, 'call')
+      return
+    }
+  }
+
+  private speak(creature: CreatureInstance, meaning: Utterance): void {
+    if (this.now < this.quietUntil) return
+    if (this.now - (this.spoke.get(creature) ?? -1e9) < S.CREATURES.REST) return
+    this.quietUntil = this.now + S.CREATURES.GAP
+    this.spoke.set(creature, this.now)
+    this.systems.audio.speak(creature.genome, meaning, creature.group.position)
+  }
+}
+
+function countPieces(park: GameSystems['park']): number {
+  const { fences, water, roofs, props } = park.serialize()
+  return fences.length + water.length + roofs.length + props.length
+}

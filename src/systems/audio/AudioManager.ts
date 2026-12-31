@@ -1,132 +1,164 @@
-import * as THREE from 'three'
-import { generateAllSounds } from './sound-generator'
-import type { AmbientSound, AudioSettings, SoundEffect } from './types'
+import { type AudioSettings, loadAudioSettings, saveAudioSettings } from '@core/settings'
+import type { SoundScene, Soundtrack, Speaker, Utterance } from './soundtrack'
+import type { Ears } from './soundtrack/Mixer'
+import type { SoundEffect } from './types'
 
+/** Browsers only let sound start from one of these. */
+const GESTURES = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as const
+
+/**
+ * AudioManager
+ * The small part of the sound that is there from the start: the settings, and waking up. Browsers
+ * keep a page silent until the player clicks or presses a key, so the soundtrack itself (code,
+ * recordings and instruments) is only fetched at that first touch, and not at all while muted.
+ * Everything here is safe to call before then; it just isn't heard.
+ */
 export class AudioManager {
-  private audioContext: AudioContext | null = null
-  private listener: THREE.AudioListener
-  private soundBuffers: Map<string, AudioBuffer> = new Map()
-  private ambientSources: Map<string, THREE.Audio> = new Map()
-  private settings: AudioSettings = {
-    masterVolume: 0.7,
-    sfxVolume: 0.8,
-    ambientVolume: 0.4,
-    musicVolume: 0.6,
-    enabled: true,
-  }
+  private settings: AudioSettings = loadAudioSettings()
+  private ctx: AudioContext | null = null
+  private soundtrack: Soundtrack | null = null
+  private loading = false
+  private broken = false
+  private paused = false
+  private readonly readyListeners = new Set<() => void>()
+  private readonly settingsListeners = new Set<(settings: AudioSettings) => void>()
 
-  constructor(camera: THREE.Camera) {
-    this.listener = new THREE.AudioListener()
-    camera.add(this.listener)
-    this.initializeAudioContext()
-  }
-
-  private async initializeAudioContext() {
-    try {
-      this.audioContext = new (window.AudioContext || window.webkitAudioContext)()
-      this.soundBuffers = await generateAllSounds(this.audioContext)
-    } catch (error) {
-      console.warn('Audio initialization failed:', error)
-      this.settings.enabled = false
+  constructor() {
+    for (const type of GESTURES) {
+      window.addEventListener(type, this.wake, { capture: true, passive: true })
     }
+    // Nobody is listening to a tab they can't see
+    document.addEventListener('visibilitychange', () => {
+      if (!this.ctx) return
+      if (document.hidden) void this.ctx.suspend().catch(() => {})
+      else if (this.settings.enabled) void this.ctx.resume().catch(() => {})
+    })
   }
 
-  public playSoundEffect(effect: SoundEffect, volume: number = 1.0, position?: THREE.Vector3) {
-    if (!this.settings.enabled || !this.audioContext || !this.listener) return
-
-    const buffer = this.soundBuffers.get(effect)
-    if (!buffer) return
-
-    const sound = new THREE.Audio(this.listener)
-    sound.setBuffer(buffer)
-    sound.setVolume(this.settings.masterVolume * this.settings.sfxVolume * volume)
-
-    if (position) {
-      const positionalSound = new THREE.PositionalAudio(this.listener)
-      positionalSound.setBuffer(buffer)
-      positionalSound.setVolume(this.settings.masterVolume * this.settings.sfxVolume * volume)
-      positionalSound.setRefDistance(5)
-      positionalSound.setRolloffFactor(2)
-
-      // Create a temporary object to hold the sound
-      const soundObject = new THREE.Object3D()
-      soundObject.position.copy(position)
-      soundObject.add(positionalSound)
-
-      positionalSound.play()
-
-      // Clean up after sound finishes
-      setTimeout(
-        () => {
-          soundObject.remove(positionalSound)
-        },
-        buffer.duration * 1000 + 100
-      )
-
+  /**
+   * Start, or carry on after the browser stopped the sound (a phone call, a locked screen). Must
+   * run inside a click or key press, which is why it stays on every one of them.
+   */
+  private readonly wake = (): void => {
+    if (this.broken || !this.settings.enabled || document.hidden) return
+    if (this.ctx) {
+      if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => {})
       return
     }
-
-    sound.play()
+    const Context = window.AudioContext ?? window.webkitAudioContext
+    try {
+      this.ctx = new Context({ latencyHint: 'interactive' })
+    } catch {
+      this.broken = true
+      return
+    }
+    void this.ctx.resume().catch(() => {})
+    void this.load(this.ctx)
   }
 
-  public startAmbientSound(ambient: AmbientSound, volume: number = 1.0) {
-    if (!this.settings.enabled || !this.audioContext || !this.listener) return
-
-    // Stop existing ambient sound of this type
-    this.stopAmbientSound(ambient)
-
-    const buffer = this.soundBuffers.get(ambient)
-    if (!buffer) return
-
-    const sound = new THREE.Audio(this.listener)
-    sound.setBuffer(buffer)
-    sound.setLoop(true)
-    sound.setVolume(this.settings.masterVolume * this.settings.ambientVolume * volume)
-    sound.play()
-
-    this.ambientSources.set(ambient, sound)
-  }
-
-  public stopAmbientSound(ambient: AmbientSound) {
-    const sound = this.ambientSources.get(ambient)
-    if (sound) {
-      sound.stop()
-      this.ambientSources.delete(ambient)
+  private async load(ctx: AudioContext): Promise<void> {
+    if (this.loading) return
+    this.loading = true
+    try {
+      const { createSoundtrack } = await import('./soundtrack')
+      this.soundtrack = createSoundtrack(ctx, this.settings)
+      this.soundtrack.setPaused(this.paused)
+      for (const listener of this.readyListeners) listener()
+    } catch {
+      // The download failed: let the next click try again with a fresh context
+      this.ctx = null
+      void ctx.close().catch(() => {})
+    } finally {
+      this.loading = false
     }
   }
 
-  public stopAllAmbientSounds() {
-    for (const sound of this.ambientSources.values()) {
-      sound.stop()
-    }
-    this.ambientSources.clear()
+  /** Runs once the soundtrack is there (at once if it already is). */
+  public onReady(listener: () => void): void {
+    this.readyListeners.add(listener)
+    if (this.soundtrack) listener()
   }
 
-  public updateSettings(newSettings: Partial<AudioSettings>) {
-    this.settings = { ...this.settings, ...newSettings }
+  public isReady(): boolean {
+    return this.soundtrack !== null
+  }
 
-    // Update volumes of playing ambient sounds
-    for (const sound of this.ambientSources.values()) {
-      sound.setVolume(this.settings.masterVolume * this.settings.ambientVolume)
-    }
+  public playSoundEffect(effect: SoundEffect, volume = 1): void {
+    if (this.canPlay()) this.soundtrack?.play(effect, volume)
+  }
+
+  /** Let a creature speak from where it stands. */
+  public speak(
+    speaker: Speaker,
+    meaning: Utterance,
+    position: { x: number; y: number; z: number },
+    volume = 1
+  ): void {
+    if (this.canPlay()) this.soundtrack?.speak(speaker, meaning, position, volume)
+  }
+
+  public setEars(ears: Ears): void {
+    this.soundtrack?.setEars(ears)
+  }
+
+  /** Call a few times a second with what is around the player. */
+  public update(scene: SoundScene): void {
+    if (this.canPlay()) this.soundtrack?.update(scene)
+  }
+
+  public trainArrives(near: number): void {
+    if (this.canPlay()) this.soundtrack?.trainArrives(near)
+  }
+
+  public trainWhistles(near: number): void {
+    if (this.canPlay()) this.soundtrack?.trainWhistles(near)
+  }
+
+  public setPaused(paused: boolean): void {
+    this.paused = paused
+    this.soundtrack?.setPaused(paused)
+  }
+
+  private canPlay(): boolean {
+    return this.settings.enabled && this.ctx?.state === 'running'
   }
 
   public getSettings(): AudioSettings {
     return { ...this.settings }
   }
 
-  public async resumeAudioContext() {
-    if (this.audioContext && this.audioContext.state === 'suspended') {
-      await this.audioContext.resume()
-    }
+  public updateSettings(patch: Partial<AudioSettings>): void {
+    const turnedOn = patch.enabled === true && !this.settings.enabled
+    this.settings = { ...this.settings, ...patch }
+    saveAudioSettings(this.settings)
+    this.soundtrack?.setSettings(this.settings)
+    // Asleep while muted, so silence costs no battery
+    if (!this.settings.enabled) void this.ctx?.suspend().catch(() => {})
+    else if (turnedOn) this.wake()
+    for (const listener of this.settingsListeners) listener(this.getSettings())
   }
 
-  public setAmbientVolume(volumeMultiplier: number) {
-    // Set volume for all ambient sounds (0 = mute, 1 = normal)
-    for (const sound of this.ambientSources.values()) {
-      if (sound.isPlaying) {
-        sound.setVolume(this.settings.ambientVolume * volumeMultiplier * this.settings.masterVolume)
-      }
-    }
+  /** Mute or unmute. Returns whether the sound is now on. */
+  public toggle(): boolean {
+    this.updateSettings({ enabled: !this.settings.enabled })
+    return this.settings.enabled
+  }
+
+  public onSettingsChange(listener: (settings: AudioSettings) => void): void {
+    this.settingsListeners.add(listener)
+  }
+
+  /** Which music is playing, for tests and the debug panel. */
+  public getMoodId(): string | null {
+    return this.soundtrack?.getMoodId() ?? null
+  }
+
+  /** Leave for good: called when the game stops. */
+  public stop(): void {
+    for (const type of GESTURES) window.removeEventListener(type, this.wake, { capture: true })
+    this.soundtrack?.dispose()
+    this.soundtrack = null
+    void this.ctx?.close().catch(() => {})
+    this.ctx = null
   }
 }

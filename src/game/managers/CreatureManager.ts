@@ -6,7 +6,6 @@
 import { GAME_CONFIG } from '@core/constants'
 import { disposeThreeObject } from '@core/utils'
 import type { ParkStructures } from '@rendering/scene'
-import type { AudioManager } from '@systems/audio'
 import type { CameraController } from '@systems/camera'
 import { requiresNight } from '@systems/capture'
 import {
@@ -27,7 +26,6 @@ export class CreatureManager {
   private night = false
   private scene: THREE.Scene
   private curve: THREE.CatmullRomCurve3
-  private audioManager: AudioManager
   private camera: CameraController
   private stateManager: IntegratedStateManager
   private parkStructures: ParkStructures
@@ -36,7 +34,6 @@ export class CreatureManager {
   constructor(
     scene: THREE.Scene,
     curve: THREE.CatmullRomCurve3,
-    audioManager: AudioManager,
     camera: CameraController,
     stateManager: IntegratedStateManager,
     parkStructures: ParkStructures,
@@ -44,7 +41,6 @@ export class CreatureManager {
   ) {
     this.scene = scene
     this.curve = curve
-    this.audioManager = audioManager
     this.camera = camera
     this.stateManager = stateManager
     this.parkStructures = parkStructures
@@ -148,14 +144,7 @@ export class CreatureManager {
   public update(dtSeconds: number, now: number): void {
     // Update regular creatures
     for (const creature of this.creatures) {
-      const oldBehavior = creature.behaviorState
-
       creature.update(dtSeconds, now, this.camera.camera, this.creatures)
-
-      // Play creature sounds based on behavior changes
-      if (oldBehavior !== creature.behaviorState) {
-        this.playCreatureBehaviorSound(creature)
-      }
     }
 
     // Update experiment creature
@@ -247,44 +236,6 @@ export class CreatureManager {
     this.clearCreatures()
     this.spawnCreatures()
     this.spawnExperimentCreature()
-  }
-
-  /**
-   * Play sound based on creature behavior
-   */
-  private playCreatureBehaviorSound(creature: CreatureInstance): void {
-    const position = creature.group.position
-    const distance = this.camera.camera.position.distanceTo(position)
-
-    // Only play sounds for creatures within reasonable distance
-    if (distance > GAME_CONFIG.MAX_CREATURE_DISTANCE) return
-
-    const volume =
-      Math.max(GAME_CONFIG.AUDIO_CREATURE_MIN, 1 - distance / GAME_CONFIG.MAX_CREATURE_DISTANCE) *
-      GAME_CONFIG.AUDIO_CREATURE_BASE
-
-    switch (creature.behaviorState) {
-      case 'curious':
-        if (creature.anatomy.archetype === 'aerial') {
-          this.audioManager.playSoundEffect('creature_chirp', volume, position)
-        }
-        break
-      case 'territorial':
-        if (creature.anatomy.temperament === 'aggressive') {
-          this.audioManager.playSoundEffect('creature_growl', volume, position)
-        }
-        break
-      case 'playing':
-        if (creature.anatomy.archetype === 'aerial' && creature.anatomy.wingCount > 0) {
-          this.audioManager.playSoundEffect('creature_flutter', volume, position)
-        }
-        break
-      case 'shy':
-        if (creature.anatomy.archetype === 'aquatic') {
-          this.audioManager.playSoundEffect('creature_splash', volume * 0.6, position)
-        }
-        break
-    }
   }
 
   /**

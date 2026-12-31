@@ -452,7 +452,7 @@ Each new system follows the existing pattern: a manager class, typed state in th
 
 ### 14.2 Audio
 
-Ambient layered soundscapes per biome, soft mechanical hum for facilities, distinct vocal "voices" per archetype, a gentle musical sting for **discoveries** and **hatchings**. The audio system ✅ (sound effects, UI clicks, camera shutter) is the foundation.
+Ambient layered soundscapes per biome, soft mechanical hum for facilities, distinct vocal "voices" per archetype, a gentle musical sting for **discoveries** and **hatchings**. ✅ The soundtrack (music and background for each kind of world by day and night, creature voices, the train, stings, volume sliders) plays from the first click. Still open: the hum of facilities.
 
 ### 14.3 HUD and UX principles
 
