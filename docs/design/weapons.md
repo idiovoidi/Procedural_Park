@@ -50,6 +50,10 @@ The net, darts, the crate and creatures (yours or wild) never kill.
 `CaptureManager.setOnHurt` tells a world that keeps its own herds about every hit of a weapon, and
 whether the creature died of it.
 
+In the Kinlands a kill counts: the camp has one fewer, for good, and its traits go with it. A crate
+leaves a camp of a few alone, but a weapon doesn't, so a camp can be wiped out and stand empty until
+others move in.
+
 ## Who is safe
 
 Creatures in pens, a friend's creatures while you visit, and the lab's: the sight turns into a green

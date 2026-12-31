@@ -19,6 +19,17 @@ const TRIM = 0.06
 const STRIDE = 5
 
 const measured = new WeakMap<CreatureInstance, Shape>()
+const sizes = new WeakMap<CreatureInstance, number>()
+
+/** Remember how big it is now: young ones in the Kinlands are smaller than grown ones. */
+export function noteSize(creature: CreatureInstance): void {
+  sizes.set(creature, creature.group.scale.y)
+}
+
+/** Its own scale, whatever a crate or a blow is doing to it. */
+export function sizeOf(creature: CreatureInstance): number {
+  return sizes.get(creature) ?? 1
+}
 
 function spread(values: number[]): [from: number, to: number] {
   values.sort((a, b) => a - b)
@@ -27,6 +38,20 @@ function spread(values: number[]): [from: number, to: number] {
 }
 
 export function shapeOf(creature: CreatureInstance): Shape {
+  const whole = grownShape(creature)
+  const size = sizeOf(creature)
+  if (size === 1) return whole
+  return {
+    width: whole.width * size,
+    height: whole.height * size,
+    depth: whole.depth * size,
+    side: whole.side * size,
+    ahead: whole.ahead * size,
+    low: whole.low * size,
+  }
+}
+
+function grownShape(creature: CreatureInstance): Shape {
   const known = measured.get(creature)
   if (known) return known
   const skin = creature.group.children.find((o) => o instanceof THREE.SkinnedMesh)

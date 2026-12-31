@@ -548,3 +548,41 @@ describe('weapons in a save', () => {
     expect(b.arsenal.list()).toEqual(['spear'])
   })
 })
+
+describe('the Kinlands in a save', () => {
+  const living = () => {
+    let held: unknown = { world: 'theirs', ticks: 3 }
+    return {
+      serialize: () => held,
+      restore: (data: unknown) => {
+        held = data
+        return data !== 'broken'
+      },
+    }
+  }
+
+  it('come back as they were left', () => {
+    const from = { ...newWorld(), kinlands: living() }
+    const to = { ...newWorld(), kinlands: living() }
+    to.kinlands.restore(null)
+    const save = JSON.parse(JSON.stringify(capturePark(from, [])))
+    expect(restorePark(to, save).failed).toEqual([])
+    expect(to.kinlands.serialize()).toEqual({ world: 'theirs', ticks: 3 })
+  })
+
+  it('start afresh from an older save, which has none', () => {
+    const { kinlands: _, ...older } = capturePark({ ...newWorld(), kinlands: living() }, [])
+    const to = { ...newWorld(), kinlands: living() }
+    expect(restorePark(to, JSON.parse(JSON.stringify(older))).failed).toEqual([])
+    expect(to.kinlands.serialize()).toBeUndefined()
+  })
+
+  it('are reported and leave the rest standing when their part is damaged', () => {
+    const from = newWorld()
+    from.currency.addMoney(77, 'test')
+    const save = { ...capturePark(from, []), kinlands: 'broken' }
+    const to = { ...newWorld(), kinlands: living() }
+    expect(restorePark(to, save).failed).toEqual(['kinlands'])
+    expect(to.currency.getBalance()).toBe(from.currency.getBalance())
+  })
+})

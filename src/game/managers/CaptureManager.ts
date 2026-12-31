@@ -16,10 +16,11 @@ import type { UIManager } from '@ui/managers'
 import * as THREE from 'three'
 import type { Encounter } from '../encounter'
 import type { CreatureManager } from './CreatureManager'
+import type { KinlandsManager } from './KinlandsManager'
 
 const { CAPTURE_RANGE_M, CRATE_COST, LURE } = GAME_CONFIG.ECONOMY.CAPTURE
 
-export interface CaptureDependencies {
+export interface CaptureDeps {
   scene: THREE.Scene
   creatures: CreatureManager
   camera: CameraController
@@ -28,6 +29,7 @@ export interface CaptureDependencies {
   roster: Roster
   park: PenGrid
   maps: MapManager
+  kinlands: KinlandsManager
   ui: UIManager
   input: InputManager
   audio: AudioManager
@@ -53,7 +55,7 @@ type HurtListener = (creature: CreatureInstance, died: boolean) => void
  * the moving and removing.
  */
 export class CaptureManager {
-  private readonly deps: CaptureDependencies
+  private readonly deps: CaptureDeps
   private readonly system: CaptureSystem<CreatureInstance>
   private marker: THREE.Mesh | null = null
   /** Genome seeds of wild creatures that have been crated, so they never respawn. */
@@ -66,7 +68,7 @@ export class CaptureManager {
   /** A friend's creatures while visiting them: as safe as the player's own. */
   public getVisitedInstances: () => CreatureInstance[] = () => []
 
-  constructor(deps: CaptureDependencies) {
+  constructor(deps: CaptureDeps) {
     this.deps = deps
     this.system = new CaptureSystem<CreatureInstance>((c) => ({
       x: c.group.position.x,
@@ -111,11 +113,14 @@ export class CaptureManager {
   /** A wild creature was just fed: tell the player how its trust is coming along. */
   public onFed(creature: CreatureInstance, foodId: string): void {
     const r = this.system.feed(creature, foodId)
-    const { ui } = this.deps
+    const { ui, kinlands } = this.deps
+    const helped = kinlands.onFed(creature)
     if (r.ready) {
       ui.showToast('🤝 It trusts you now! Press Y to crate it')
     } else {
-      ui.showToast(`🤝 Trust ${Math.round(r.trust)}/${r.required}`)
+      ui.showToast(
+        `🤝 Trust ${Math.round(r.trust)}/${r.required}${helped ? '. Well fed, it will raise more young' : ''}`
+      )
     }
   }
 
@@ -158,7 +163,11 @@ export class CaptureManager {
   public preload(): Promise<Encounter | null> {
     this.loading ??= import('../encounter').then(
       (code) => {
-        this.encounter = this.createEncounter(code)
+        this.encounter = code.connect(this.deps, this.system, (c) => this.bringIn(c), {
+          arsenal: this.arsenal,
+          visited: () => this.getVisitedInstances(),
+          hurt: (c, died) => this.onHurt?.(c, died),
+        })
         return this.encounter
       },
       (error: unknown) => {
@@ -209,7 +218,7 @@ export class CaptureManager {
       return
     }
     if (encounter?.isBusy()) return
-    const { creatures, camera, currency, ui, maps } = this.deps
+    const { creatures, camera, currency, ui, maps, kinlands } = this.deps
     if (!maps.canCrate()) {
       ui.showToast('📦 Your crates are full: head home first (Maps)')
       return
@@ -227,6 +236,11 @@ export class CaptureManager {
       CAPTURE_RANGE_M
     )
     if (target && this.system.check(target, from).ok) {
+      const refusal = kinlands.refusal(target)
+      if (refusal) {
+        ui.showToast(`❌ ${refusal}`)
+        return
+      }
       currency.removeMoney(CRATE_COST, 'Transport crate')
       this.bringIn(target)
       creatures.removeCreature(target)
@@ -238,12 +252,13 @@ export class CaptureManager {
 
   /** It is in a crate: into the roster it goes, and to a pen that suits it. */
   private bringIn(target: CreatureInstance): void {
-    const { roster, park, ui, maps } = this.deps
+    const { roster, park, ui, maps, kinlands } = this.deps
     const owned = roster.add(target.genome, {
       stats: { trust: Math.round(this.system.getTrust(target)) },
     })
     this.system.release(target)
     this.captured.add(target.genome.seed)
+    kinlands.onCrated(target)
 
     // Away from home the crate travels with the player and is delivered on return
     if (!maps.isAtHub()) {
@@ -261,16 +276,6 @@ export class CaptureManager {
     } else {
       ui.showToast(`📦 Crated ${owned.name}. No pen has room yet: build one (J)`)
     }
-  }
-
-  private createEncounter(code: typeof import('../encounter')): Encounter {
-    return code.wireEncounter(this.deps, {
-      system: this.system,
-      arsenal: this.arsenal,
-      visited: () => this.getVisitedInstances(),
-      caught: (c) => this.bringIn(c),
-      hurt: (c, died) => this.onHurt?.(c, died),
-    })
   }
 
   /** Per-frame: run the lure and draw creatures toward it. */

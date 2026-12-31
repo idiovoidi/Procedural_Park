@@ -125,6 +125,26 @@ export const GAME_CONFIG = {
         unlock: { coins: 1400, ownedSpecies: 6, tier: 'keeper' },
       },
       {
+        id: 'kinlands',
+        name: 'Kinlands',
+        description:
+          'Five regions where wild creatures evolve, camp and spread while you are away.',
+        biome: 'kinlands',
+        seed: 7707,
+        // Its creatures come from the living world (src/systems/evolution), not from this seed
+        evolving: true,
+        wildCount: 0,
+        archetypeLean: {
+          terrestrial: 1,
+          aerial: 0.2,
+          aquatic: 0.2,
+          ethereal: 0.2,
+          crystalline: 0.2,
+        },
+        rarityBonus: 0.2,
+        unlock: { coins: 1500, ownedSpecies: 6, tier: 'keeper' },
+      },
+      {
         id: 'glimmer-caves',
         name: 'Glimmer Caves',
         description: 'Crystal caverns where rare crystalline and ethereal founders glow.',

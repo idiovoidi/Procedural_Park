@@ -2,25 +2,26 @@ import type { CaptureSystem } from '@systems/capture'
 import type { CreatureInstance } from '@systems/creatures'
 import { WATER_LEVEL } from '@systems/terrain/terrain-height'
 import type { Arsenal } from '@systems/weapons/arsenal'
-import type { CaptureDependencies } from '../managers/CaptureManager'
+import type { CaptureDeps } from '../managers/CaptureManager'
 import { Encounter } from './Encounter'
 
-/** What the capture manager keeps, and wants to hear of. */
-export interface CaptureHooks {
-  system: CaptureSystem<CreatureInstance>
+/** What the capture manager keeps of the weapons, and wants to hear of them. */
+export interface WeaponHooks {
   arsenal: Arsenal
   /** A friend's creatures while visiting them. */
   visited: () => CreatureInstance[]
-  /** The crate has latched. */
-  caught: (creature: CreatureInstance) => void
   /** A weapon hit it, and whether it died of it. */
   hurt: (creature: CreatureInstance, died: boolean) => void
 }
 
-/** Connect an encounter to the park. Here, not in CaptureManager, so that it loads late too. */
-export function wireEncounter(deps: CaptureDependencies, hooks: CaptureHooks): Encounter {
-  const { creatures, heightAt, layout, park, maps, currency, ui, roster } = deps
-  const { system, arsenal, hurt } = hooks
+/** Tie an Encounter to the game. `bringIn` takes a creature that is in its crate into the ranch. */
+export function connect(
+  deps: CaptureDeps,
+  trust: CaptureSystem<CreatureInstance>,
+  bringIn: (creature: CreatureInstance) => void,
+  { arsenal, visited, hurt }: WeaponHooks
+): Encounter {
+  const { creatures, currency, heightAt, kinlands, layout, maps, park, roster, setAway, ui } = deps
   return new Encounter({
     scene: deps.scene,
     camera: deps.camera,
@@ -35,23 +36,25 @@ export function wireEncounter(deps: CaptureDependencies, hooks: CaptureHooks): E
       if (park.getPenAtWorld(x, z)) return false
       return layout.overlapsFor({ type: 'circle', x, z, r: 0.5 }).every((f) => f.kind === 'track')
     },
-    trust: (c) => system.getTrust(c) / system.getRequiredTrust(c),
-    loseTrust: (c, amount) => system.loseTrust(c, amount),
+    trust: (c) => trust.getTrust(c) / trust.getRequiredTrust(c),
+    refusal: (c) => kinlands.refusal(c),
+    loseTrust: (c, amount) => trust.loseTrust(c, amount),
     coins: () => currency.getBalance(),
     pay: (coins, why) => currency.removeMoney(Math.min(coins, currency.getBalance()), why),
     toast: (message) => ui.showToast(message),
-    caught: hooks.caught,
+    caught: bringIn,
     remove: (c) => creatures.removeCreature(c),
-    tame: () => [...deps.tame(), ...hooks.visited()],
+    tame: () => [...deps.tame(), ...visited()],
     arsenal,
     hurt: (c) => hurt(c, false),
     died: (c) => {
-      system.release(c)
+      trust.release(c)
       arsenal.lose(c.genome.seed, deps.now())
+      kinlands.onCrated(c) // to its herd a dead one is a lost one, as with a crate
       hurt(c, true)
       ui.showToast('🌸 It is gone. It will be a while before another lives here')
     },
     owned: () => roster.list(),
-    away: deps.setAway,
+    away: setAway,
   })
 }

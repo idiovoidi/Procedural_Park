@@ -28,7 +28,7 @@ import * as THREE from 'three'
 import { Passing, TRUST_LOST, WeaponRack, Weapons, WORDS } from '../weapons'
 import { ThrowArc } from './arc'
 import { type BoardView, CrateBoard } from './board'
-import { bodyOf, middleOf, reachOf, shapeOf } from './body'
+import { bodyOf, middleOf, noteSize, reachOf, shapeOf, sizeOf } from './body'
 import { Companion, type CompanionDeps } from './Companion'
 import { CrateRound } from './catching'
 import { EncounterEffects } from './effects'
@@ -45,6 +45,8 @@ const { THROW, KIT, FIGHT, PARTNER, COST, MOOD } = ENCOUNTER
 const NEAR_M = 34
 /** And this far a shot can still hit. */
 const SHOT_M = 60
+/** Smaller than any young one that is out and about. */
+const SMALLEST = 0.4
 /** A creature this near is shown on the board even while the line misses it. */
 const FOCUS_M = 26
 /** A net that is thrown off falls away in this long; a hit shows in the body for this long. */
@@ -62,6 +64,8 @@ export interface EncounterDeps {
   canStand: (creature: CreatureInstance, x: number, z: number) => boolean
   /** Trust as a share of what it takes to walk in, 0..1. */
   trust: (creature: CreatureInstance) => number
+  /** Why it can't be taken from where it lives, or null. */
+  refusal: (creature: CreatureInstance) => string | null
   loseTrust: (creature: CreatureInstance, amount: number) => void
   coins: () => number
   pay: (coins: number, why: string) => void
@@ -149,6 +153,7 @@ const _tag = new THREE.Vector3()
 export class Encounter {
   private readonly deps: EncounterDeps
   private readonly wilds = new Map<CreatureInstance, WildOne>()
+  private readonly drives = new Map<CreatureInstance, CreatureInstance['drive']>()
   private readonly marks = new Map<CreatureInstance, MarkSprite>()
   private readonly nets = new Map<CreatureInstance, { drape: NetDrape; age: number; off: number }>()
   private readonly flinches = new Map<CreatureInstance, number>()
@@ -333,6 +338,7 @@ export class Encounter {
   public wild(creature: CreatureInstance): WildOne {
     let wild = this.wilds.get(creature)
     if (!wild) {
+      noteSize(creature)
       wild = new WildOne(creature.genome)
       this.wilds.set(creature, wild)
     }
@@ -510,7 +516,9 @@ export class Encounter {
       const t = Math.max(0, left - dt)
       if (creature !== this.shut?.creature) {
         const squash = Math.sin((t / FLINCH_S) * Math.PI) * 0.16
-        creature.group.scale.set(1 + squash * 0.6, 1 - squash, 1 + squash * 0.6)
+        const size = sizeOf(creature)
+        const wide = size * (1 + squash * 0.6)
+        creature.group.scale.set(wide, size * (1 - squash), wide)
       }
       if (t > 0) this.flinches.set(creature, t)
       else this.flinches.delete(creature)
@@ -574,7 +582,9 @@ export class Encounter {
     if (this.out)
       for (const creature of this.deps.creatures()) {
         const { x, z } = creature.anchor
-        if (Math.hypot(x - player.x, z - player.z) < NEAR_M) this.wild(creature)
+        if (Math.hypot(x - player.x, z - player.z) > NEAR_M || this.wilds.has(creature)) continue
+        // One still coming out of its den has yet to reach its size
+        if (creature.group.scale.y >= SMALLEST) this.wild(creature)
       }
 
     const present = new Set(this.wilds.size > 0 ? this.deps.creatures() : [])
@@ -598,8 +608,13 @@ export class Encounter {
       const move = wild.step(dt, senses)
       this.hear(creature, wild)
       const mood = wild.getMood()
-      if (mood === 'calm') creature.drive = null
-      else creature.drive = { ...move, state: STATE[mood] }
+      if (mood === 'calm') {
+        this.letGo(creature)
+        if (!this.flinches.has(creature)) noteSize(creature)
+      } else {
+        creature.drive = { ...move, state: STATE[mood] }
+        this.drives.set(creature, creature.drive)
+      }
       this.showMark(dt, creature, MARK[mood] ?? (wild.isDrowsy() ? 'wornOut' : null))
       if (wild.isSettled() && !this.out) this.forget(creature)
     }
@@ -616,15 +631,22 @@ export class Encounter {
     sprite.update(dt, mark, _hand.set(x, high, z), this.deps.camera.camera.position)
   }
 
+  /** Hand it back to whoever moves it otherwise. Only takes off a drive that was put on here. */
+  private letGo(creature: CreatureInstance): void {
+    const mine = this.drives.get(creature)
+    if (mine && creature.drive === mine) creature.drive = null
+    this.drives.delete(creature)
+  }
+
   /** It is itself again, or gone. */
   private forget(creature: CreatureInstance): void {
-    creature.drive = null
+    this.letGo(creature)
     this.wilds.delete(creature)
     this.marks.get(creature)?.dispose()
     this.marks.delete(creature)
     this.nets.get(creature)?.drape.dispose()
     this.nets.delete(creature)
-    if (this.flinches.delete(creature)) creature.group.scale.setScalar(1)
+    if (this.flinches.delete(creature)) creature.group.scale.setScalar(sizeOf(creature))
     if (this.prey?.creature === creature) this.prey = null
   }
 
@@ -686,7 +708,7 @@ export class Encounter {
     for (const other of deps.creatures()) {
       const { x, z } = other.anchor
       const near = Math.hypot(x - body.x, z - body.z) < WEAPONS.DEATH.SEEN_M
-      if (other === creature || !near) continue
+      if (other === creature || !near || other.group.scale.y < SMALLEST) continue
       deps.loseTrust(other, WEAPONS.DEATH.SEEN_TRUST)
       this.wild(other).alarm(player, other.anchor)
     }
@@ -784,6 +806,13 @@ export class Encounter {
     (creature: CreatureInstance, wild: WildOne, spot: THREE.Vector3) => void
   > = {
     crate: (creature, wild, spot) => {
+      const refusal = this.deps.refusal(creature)
+      if (refusal) {
+        this.deps.toast(`❌ ${refusal}`)
+        this.hands.wait('crate', THROW.RETURN_S)
+        this.effects.dust(spot, 0.3, 10)
+        return
+      }
       const chance = this.chance(creature)
       this.nets.get(creature)?.drape.dispose()
       this.nets.delete(creature)
@@ -1016,7 +1045,8 @@ export class Encounter {
                     WATCHING[creature.genome.temperament]),
             }
           : null,
-      chance: this.target && aiming ? this.chance(this.target) : null,
+      chance:
+        this.target && aiming && !this.deps.refusal(this.target) ? this.chance(this.target) : null,
       keys: weapon
         ? this.weapons.isKnown(weapon)
           ? []

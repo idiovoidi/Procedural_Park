@@ -3,6 +3,7 @@ import { Kit } from '@rendering/world/kit'
 import type { CreatureInstance } from '@systems/creatures'
 import type { Body } from '@systems/encounter'
 import * as THREE from 'three'
+import { sizeOf } from '../encounter/body'
 import type { EncounterEffects } from '../encounter/effects'
 
 const { DEATH } = WEAPONS
@@ -59,6 +60,8 @@ export class Passing {
   private readonly body: Body
   private readonly color: THREE.Color
   private readonly flowers: THREE.Mesh
+  /** Young ones are smaller than grown ones. */
+  private readonly size: number
   private age = 0
   private motes = 0
   private gone = false
@@ -73,6 +76,7 @@ export class Passing {
     this.scene = scene
     this.effects = effects
     this.creature = creature
+    this.size = sizeOf(creature)
     this.body = body
     const { baseHue, saturation } = creature.genome.palette
     this.color = new THREE.Color().setHSL(baseHue % 1, 0.35 + saturation * 0.4, 0.8)
@@ -89,7 +93,7 @@ export class Passing {
     const t = clamp((this.age - STILL_S) / (DEATH.FADES_S - STILL_S))
     if (!this.gone) {
       const size = 1 - smooth(t)
-      this.creature.group.scale.setScalar(Math.max(0.001, size))
+      this.creature.group.scale.setScalar(Math.max(0.001, size * this.size))
       if (t > 0) this.glow(dt, size)
     }
     const open = smooth(clamp((this.age - DEATH.FADES_S * 0.6) / OPEN_S))

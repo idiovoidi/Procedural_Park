@@ -1,3 +1,4 @@
+import type { LandShape } from '@systems/terrain/terrain-height'
 import type { BiomeType } from '@systems/terrain/types'
 import type { BiomeGrowth, Giant } from './wilds'
 
@@ -43,6 +44,10 @@ export interface LandLook {
   raise?: number
   /** The lowest anyone can stand: on ice or crust instead of under it. */
   floor?: number
+  /** Relief and lift that differ from place to place. */
+  vary?: LandShape['vary']
+  /** Level, dry spots with nothing growing on them. */
+  clearings?: LandShape['clearings']
 }
 
 /** The stuff the land is made of. Colours are sRGB hex. */
@@ -104,6 +109,8 @@ export interface WorldTheme {
   plants: { trees: number; ferns: number; flowers: number; reeds: number; crystals: number }
   /** Replaces a cell's biome, so a map can lean toward its own. */
   biome?: (natural: BiomeType, height: number, noise: number) => BiomeType
+  /** Lays the biomes out by place instead. */
+  biomeAt?: (x: number, z: number) => BiomeType
   /** Mountains stand round the horizon, or rock closes overhead. */
   backdrop: 'mountains' | 'cavern'
 }
@@ -147,6 +154,8 @@ export const GROUND: WorldTheme['ground'] = {
   wetland: { tint: 0x64763c, grass: 0.75, rock: 0 },
   crystal_cave: { tint: 0x5d5a78, grass: 0.12, rock: 0.8 },
   floating_islands: { tint: 0x7f9d5c, grass: 0.6, rock: 0.1 },
+  snowfield: { tint: 0xe4ebf1, grass: 0, rock: 0.05 },
+  savanna: { tint: 0xb99a4e, grass: 0.95, rock: 0.05 },
 }
 
 export const HUB: WorldTheme = {

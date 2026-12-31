@@ -145,6 +145,7 @@ export class SaveLoadManager {
       contracts: s.contracts,
       autoSell: s.autoSell,
       maps: s.maps,
+      kinlands: s.kinlands,
       arena: s.arena,
       staff: s.staff,
       assistant: s.assistant,

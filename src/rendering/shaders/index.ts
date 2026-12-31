@@ -2,7 +2,6 @@
 // Main exports for the post-processing shader system
 
 export {
-  DEVELOPMENT_PRESETS,
   getQualityPresetForPerformance,
   INSCRYPTION_SHADER_DEFAULTS,
   SHADER_QUALITY_PRESETS,

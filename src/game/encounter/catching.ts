@@ -2,7 +2,7 @@ import { ENCOUNTER } from '@core/constants/encounter-config'
 import type { CreatureInstance } from '@systems/creatures'
 import { rollCrate, type WildOne } from '@systems/encounter'
 import type * as THREE from 'three'
-import { shapeOf } from './body'
+import { shapeOf, sizeOf } from './body'
 import { fitCrate, SprungCrate } from './crate'
 import type { EncounterEffects } from './effects'
 
@@ -27,6 +27,8 @@ export class CrateRound {
   public readonly at: THREE.Vector3
   private readonly crate: SprungCrate
   private readonly effects: EncounterEffects
+  /** Its scale in the open, and in the crate. */
+  private readonly size: number
   private readonly squeeze: number
   private readonly rocks: number
   private rocked = 0
@@ -49,7 +51,8 @@ export class CrateRound {
     this.at = at
     this.holds = holds
     this.rocks = rocks
-    this.squeeze = fit.squeeze
+    this.size = sizeOf(creature)
+    this.squeeze = fit.squeeze * this.size
     this.radius = Math.max(fit.crate.width, fit.crate.depth) / 2
     this.crate = new SprungCrate(fit.crate)
     this.crate.group.position.copy(at)
@@ -109,10 +112,10 @@ export class CrateRound {
       }
       case 'burst': {
         const scale = creature.group.scale.y
-        creature.group.scale.setScalar(scale + (1 - scale) * Math.min(1, dt * 10))
+        creature.group.scale.setScalar(scale + (this.size - scale) * Math.min(1, dt * 10))
         crate.fly(dt, t / PIECES_S)
         if (t < PIECES_S) break
-        creature.group.scale.setScalar(1)
+        creature.group.scale.setScalar(this.size)
         return 'over'
       }
     }

@@ -93,6 +93,20 @@ export class CreatureManager {
     this.syncCreaturesToState()
   }
 
+  /** Put one more wild creature down, for a world that decides for itself who lives where. */
+  public addWild(genome: Genome, x: number, z: number): CreatureInstance {
+    const height = this.groundHeightAt
+    const creature = spawnCreatureAt(
+      this.scene,
+      new THREE.Vector3(x, height?.(x, z) ?? 0, z),
+      genome,
+      { groundHeightAt: height, later: true }
+    )
+    creature.group.visible = this.night || !requiresNight(genome)
+    this.creatures.push(creature)
+    return creature
+  }
+
   /** The railway has a new line: the hub's wild creatures roam beside that one instead. */
   public setCurve(curve: THREE.CatmullRomCurve3): void {
     this.curve = curve
