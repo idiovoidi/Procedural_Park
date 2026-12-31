@@ -37,10 +37,10 @@ export const ENCOUNTER = {
   },
 
   THROW: {
-    SPEED_M_S: 17,
+    SPEED_M_S: 20,
     GRAVITY_M_S2: 14,
     /** The crate leaves the hand a little above where you look. */
-    LOFT_RAD: 0.12,
+    LOFT_RAD: 0.16,
     /** How forgiving the aim is, added to the creature's own size. */
     ASSIST_M: 0.35,
     MAX_FLIGHT_S: 3,

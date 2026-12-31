@@ -34,7 +34,7 @@ export function nextStep(s: GuideState): string | null {
     return `Your pen needs a ${s.troughs === 0 ? 'trough for food' : 'bin for what they make'}. Press [J], then Food or Output.`
   }
   if (!s.foodPicked) return 'Press [B] and pick a food, then go and meet a wild creature.'
-  return 'Walk up to a wild creature and press [F] to feed it. Once it trusts you, press [Y].'
+  return 'Walk up to a wild creature and press [F] to feed it. Once it trusts you, press [Y], or throw a crate at it and hope.'
 }
 
 /**
@@ -121,8 +121,11 @@ export class HudManager {
           : { key: 'B', label: 'Pick a food', ready: true },
         {
           key: 'Y',
-          label: `Crate (${CRATE_COST} coins)`,
-          ready: trust >= 100 && distance <= CAPTURE_RANGE_M && currency.getBalance() >= CRATE_COST,
+          label:
+            trust >= 100 && distance <= CAPTURE_RANGE_M
+              ? `Crate (${CRATE_COST} coins)`
+              : 'Throw a crate',
+          ready: currency.getBalance() >= CRATE_COST,
         },
         { key: 'T', label: 'Photo', ready: true },
       ],

@@ -96,6 +96,8 @@ export class CaptureManager {
   /** Drop the selected food as bait a few metres ahead. */
   public placeLure(): void {
     const { food, camera, ui, scene } = this.deps
+    // Bait takes both hands
+    this.encounter?.putAway()
     const selected = food.getSelectedFood()
     if (!selected || selected.quantity <= 0) {
       ui.showToast('❌ Select a food (B) to use as bait')

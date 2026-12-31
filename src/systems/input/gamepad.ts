@@ -6,8 +6,9 @@
  * controller. The layout follows the standard mapping:
  *
  *   left stick move · right stick look · stick click sprint · A jump · X photo · Y build
- *   LT feed · RT crate · LB bait · RB collect · D-pad up market · down breeding den ·
- *   left Ranch Book · right camera mode · Start settings · Back map
+ *   LT feed · RT take out a crate, then throw it · LB bait (and puts the crate away) ·
+ *   RB collect · D-pad up market · down breeding den · left Ranch Book · right camera mode ·
+ *   Start settings · Back map
  *
  * Build mode has its own buttons (BUILD_BUTTON_ACTIONS).
  */

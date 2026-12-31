@@ -24,7 +24,7 @@ panel lists every key; this page groups them by what the player is doing.
 | `B` | food bag |
 | `O` | food store |
 | `L` | drop bait |
-| `Y` | crate a trusting creature (25 coins) |
+| `Y` | take out a crate; click or `Y` again throws it, right-click puts it away. A trusting creature close by walks in |
 | `Q` | collect output from the pen you are looking into (or all pens) |
 | `J` | build mode (its own keys are below) |
 | `6` | stock: fill a pen's troughs from the bag |
@@ -95,7 +95,8 @@ Park (SIL Open Font License, `src/ui/fonts/`). Pictures of food and output stay 
 ## Gamepad and touch
 
 - **Gamepad** (standard layout, `src/systems/input/gamepad.ts`): left stick moves, right stick
-  looks, stick click sprints. A jump, X photo, Y build, LT feed, RT crate, LB bait, RB collect;
+  looks, stick click sprints. A jump, X photo, Y build, LT feed, RT take out and throw a crate, LB bait (and
+  puts the crate away), RB collect;
   D-pad up market, down breeding den, left Ranch Book, right camera mode; Start settings, Back
   map. In build mode: A place, B remove, X undo, Y leave, LB and RB change piece, D-pad right
   switches view.

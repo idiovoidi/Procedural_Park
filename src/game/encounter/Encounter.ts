@@ -131,6 +131,7 @@ export class Encounter {
   private readonly inHand: THREE.Mesh
   private out = false
   private hasThrown = false
+  private eager = false
   private wait = 0
   private thrown: Thrown | null = null
   private shut: Shut | null = null
@@ -169,6 +170,7 @@ export class Encounter {
   public putAway(): void {
     if (!this.out) return
     this.out = false
+    this.eager = false
     this.target = null
     this.arc.hide()
     this.board.show(null)
@@ -176,7 +178,10 @@ export class Encounter {
   }
 
   public throwCrate(): void {
-    if (!this.out || this.wait > 0 || this.isBusy()) return
+    if (!this.out || this.isBusy()) return
+    // Pressed a moment early: it goes as soon as it can
+    this.eager = this.wait > 0
+    if (this.eager) return
     const mesh = buildFoldedCrate()
     this.deps.scene.add(mesh)
     this.thrown = { flight: this.aim(), mesh, carry: 0 }
@@ -213,6 +218,7 @@ export class Encounter {
     this.moveShut(dt)
     this.moveShove(dt)
     this.effects.update(dt)
+    if (this.eager && this.wait <= 0) this.throwCrate()
     if (this.out) this.showAim()
   }
 
@@ -255,7 +261,8 @@ export class Encounter {
         facing: creature.group.rotation.y,
         player,
         running: camera.isSprint(),
-        threat: this.out,
+        // One that trusts the player isn't bothered by a crate
+        threat: this.out && this.deps.trust(creature) < 1,
         canStand: (x, z) => this.deps.canStand(creature, x, z),
       }
       const move = wild.step(dt, senses)
@@ -307,7 +314,7 @@ export class Encounter {
           this.shove = { x: (player.x - at.x) / away, z: (player.z - at.z) / away, t: 0 }
           if (this.out) {
             this.putAway()
-            toast('💥 Knocked the crate out of your hands. Step aside when it crouches')
+            toast('⚠️ It knocked the crate out of your hands. Step aside when it crouches')
           }
           break
         }
@@ -528,8 +535,8 @@ export class Encounter {
     wild.breakOut(this.deps.camera.getPlayerPosition(), creature.anchor)
     this.deps.toast(
       wild.isSpooked()
-        ? `💨 It broke out and is spooked now: give it a minute (repair 🪙 ${COST.BURST})`
-        : `💨 It broke out! (repair 🪙 ${COST.BURST})`
+        ? `⚠️ It broke out and is spooked now: give it a minute (repair 🪙 ${COST.BURST})`
+        : `⚠️ It broke out! (repair 🪙 ${COST.BURST})`
     )
   }
 

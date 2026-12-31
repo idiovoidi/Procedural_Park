@@ -36,7 +36,7 @@ const ACTIONS: ToolBeltSlot[] = [
     icon: 'crate',
     label: 'Crate',
     key: 'Y',
-    about: 'Crate a creature that trusts you',
+    about: 'Take out a crate to throw, or put it away',
   },
   { id: 'photo', icon: 'photo', label: 'Photo', key: 'T', about: 'Take a photo' },
   {
@@ -131,6 +131,7 @@ export class ToolBeltManager {
     const belt = ui.getToolBelt()
     const active = new Set<string>()
     if (build.isActive()) active.add('build')
+    if (this.systems.capture.getEncounter()?.isOut()) active.add('crate')
     if (ui.getFoodInventory().isOpen()) active.add('bag')
     if (ui.getFoodStore().isOpen()) active.add('shop')
     if (ui.getMarketPanel().isOpen()) active.add('market')
