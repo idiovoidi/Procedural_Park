@@ -65,9 +65,12 @@ test('visit the Kinlands, read a story stone, crate a creature, and come back to
     const { camps } = session.getWorld().state
     const size = (id: number) =>
       camps.find((c: { id: number }) => c.id === id)?.members.length ?? 0
-    // The biggest camp: a small one may lose somebody on a slow machine before the crate is shut,
-    // and then the game rightly won't let another go
-    const [body] = [...session.getHerd().list()].sort((a, b) => size(b.campId) - size(a.campId))
+    // From the biggest camp, and in its prime. A season may turn at any moment: the old die then,
+    // and one on its way to its den for the last time can't be crated any more
+    type Body = { campId: number; leaving: boolean; member: { age: number } }
+    const [body] = [...session.getHerd().list()]
+      .filter(({ leaving, member }: Body) => !leaving && member.age >= 2 && member.age <= 6)
+      .sort((a: Body, b: Body) => size(b.campId) - size(a.campId))
     if (body && size(body.campId) >= 5) {
       const { creature } = body
       const system = s.capture.getSystem()
