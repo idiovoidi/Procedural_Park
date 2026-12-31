@@ -204,6 +204,13 @@ export const GAME_CONFIG = {
   // Distance and detection
   MAX_CREATURE_DISTANCE: 25,
   CREATURE_INFO_DISTANCE: 25,
+  /**
+   * Which creature the player means (the prompt above the belt and the stats page, X): the one
+   * nearest the middle of the view, up to SLACK_DEG past its outline. Every metre away counts as
+   * DEG_PER_M off the middle, so the nearer of two wins a close call. RADIUS_M is half as wide as
+   * a medium creature.
+   */
+  CREATURE_AIM: { SLACK_DEG: 8, DEG_PER_M: 0.5, RADIUS_M: 0.8 },
   STORE_PROXIMITY_M: 10,
   FEED_CREATURE_RANGE_M: 15,
 

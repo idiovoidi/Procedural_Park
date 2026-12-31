@@ -80,6 +80,11 @@ export class ResidentManager {
     return [...this.residents.values()].map((r) => r.instance)
   }
 
+  /** Every drawn resident with the roster creature it is. */
+  public getDrawn(): Array<{ creatureId: string; instance: CreatureInstance }> {
+    return [...this.residents].map(([creatureId, r]) => ({ creatureId, instance: r.instance }))
+  }
+
   /** The drawn instance of a roster creature, if it is currently in a closed pen. */
   public getInstance(creatureId: string): CreatureInstance | undefined {
     return this.residents.get(creatureId)?.instance

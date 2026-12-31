@@ -52,7 +52,6 @@ export class ShopkeeperManager {
         (error) => log.error('The shopkeeper failed to download; the shop key still works', error)
       )
     })
-    input.on('world.use', () => this.use())
     // Clicking on them with the crosshair works as the key does
     scene.getCanvas().addEventListener('mousedown', (e) => {
       if (e.button === 0 && input.isPointerLocked()) this.use()

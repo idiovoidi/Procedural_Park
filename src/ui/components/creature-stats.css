@@ -1,0 +1,227 @@
+/* The creature stats page. Loads with the page itself, not with the first screen. */
+
+/* Everything on one screen: a little wider and taller than other boards. */
+#creature-stats .board {
+  width: min(1080px, 100%);
+  max-height: min(94vh, 100%);
+}
+#creature-stats .board-body {
+  padding-bottom: 14px;
+}
+
+.cs-top {
+  display: grid;
+  grid-template-columns: 262px 1fr;
+  gap: 22px;
+}
+.cs-rarity {
+  font-weight: 700;
+}
+.cs-rarity::first-letter {
+  text-transform: uppercase;
+}
+.cs-whose {
+  margin-left: 0;
+}
+#creature-stats .board-header h2 {
+  overflow-wrap: anywhere;
+}
+.cs-portrait {
+  position: relative;
+  height: 262px;
+  overflow: hidden;
+  border-radius: var(--radius-small);
+  background: radial-gradient(circle at 50% 42%, #456b54, var(--pine-high) 45%, var(--pine-deep));
+  touch-action: pan-y;
+  cursor: grab;
+}
+.cs-portrait:active {
+  cursor: grabbing;
+}
+.cs-portrait canvas {
+  width: 100%;
+  height: 100%;
+}
+.cs-about {
+  margin-top: 10px;
+}
+.cs-about .btn {
+  margin-top: 8px;
+}
+
+/* A name, then a bar with its figure, or words. */
+.cs-bars,
+.cs-rows {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 3px 14px;
+}
+.cs-paired {
+  grid-template-columns: max-content 1fr max-content 1fr;
+  column-gap: 10px;
+}
+.cs-label {
+  color: var(--lichen);
+}
+.cs-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.cs-bar .meter {
+  flex: 1;
+  width: auto;
+}
+.cs-bar b {
+  min-width: 2.2em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.cs-bars {
+  margin-bottom: 12px;
+}
+.cs-paired .cs-bar {
+  gap: 6px;
+}
+.cs-paired .cs-bar b {
+  min-width: 1.4em;
+}
+.cs-bars .cs-label {
+  color: var(--bone);
+  font-weight: 600;
+}
+.cs-bars .meter {
+  height: 12px;
+  border-radius: 6px;
+}
+.cs-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* Pictures of food and output. */
+.cs-goods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+}
+.cs-goods span {
+  white-space: nowrap;
+}
+.goods-icon {
+  width: 1.3em;
+  height: 1.3em;
+  margin-right: 0.4em;
+  vertical-align: -0.3em;
+}
+.cs-good {
+  color: var(--good);
+}
+.cs-warn {
+  color: var(--warn);
+}
+.cs-bad {
+  color: var(--bad);
+}
+.cs-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  gap: 6px;
+}
+.cs-tile {
+  display: grid;
+  align-content: start;
+  padding: 8px 12px;
+  border-radius: var(--radius-small);
+  background: var(--pine-raised);
+}
+.cs-tile span,
+.cs-tile small {
+  color: var(--lichen);
+  font-size: 13.5px;
+}
+.cs-tile b {
+  font-size: 19px;
+  line-height: 1.25;
+}
+/* Two bars to a line need the room. */
+.cs-sections section:has(.cs-paired) {
+  flex-grow: 1.8;
+}
+.board .cs-main h3 {
+  margin: 14px 0 6px;
+}
+.board .cs-sections h3 {
+  margin: 0 0 6px;
+}
+.cs-sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 26px;
+}
+.cs-sections section {
+  flex: 1 1 200px;
+  padding-top: 14px;
+  break-inside: avoid;
+}
+.cs-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+}
+.cs-tags .tag {
+  margin: 0;
+}
+.cs-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--marker);
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.cs-hint {
+  margin: 12px 0 0;
+  color: var(--marker);
+}
+
+/* Smaller windows: sections fill columns from the top, so short ones leave no gaps. */
+html.fit-small .cs-sections {
+  display: block;
+  columns: 2;
+  column-gap: 28px;
+}
+html.fit-narrow {
+  .cs-top {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .cs-sections {
+    columns: 1;
+  }
+  .cs-portrait {
+    height: 210px;
+  }
+  .cs-tile {
+    padding: 7px 10px;
+  }
+  .cs-tile b {
+    font-size: 17px;
+  }
+  .cs-link {
+    min-height: 32px;
+  }
+}
+/* Phones on their side: the picture beside the figures, both small. */
+html.fit-short:not(.fit-phone) .cs-top {
+  grid-template-columns: 190px 1fr;
+  gap: 16px;
+}
+html.fit-short .cs-portrait {
+  height: 170px;
+}
