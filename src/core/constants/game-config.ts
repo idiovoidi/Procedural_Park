@@ -405,11 +405,11 @@ export const GAME_CONFIG = {
        * by a fixed factor per level and there is no last level, so there is always a next goal.
        */
       PRACTICE_BASE: 10,
-      PRACTICE_GROWTH: 1.25,
+      PRACTICE_GROWTH: 1.1,
       FAVOURITE_PRACTICE: 1.5,
       /** Training costs this share of the job's hire cost at level 1, then grows. */
       TRAIN_COST_SHARE: 0.6,
-      TRAIN_COST_GROWTH: 1.5,
+      TRAIN_COST_GROWTH: 1.25,
       /** Highest level a park may train to, by park tier. Legend has no limit. */
       LEVEL_CAP_BY_TIER: [3, 3, 6, 12, Number.POSITIVE_INFINITY],
       /** Pens on one person's round: one, and one more every this many levels. */
@@ -422,10 +422,10 @@ export const GAME_CONFIG = {
       KEEPER_SAVING_PER_LEVEL: 0.05,
       /** Goods from groomed creatures sell for this much more, plus this per further level. */
       GROOM_PRICE_BONUS: 0.1,
-      GROOM_PRICE_PER_LEVEL: 0.05,
+      GROOM_PRICE_PER_LEVEL: 0.08,
       /** Creatures under a vet sell, and fill contracts, for this much more. */
       VET_VALUE_BONUS: 0.1,
-      VET_VALUE_PER_LEVEL: 0.05,
+      VET_VALUE_PER_LEVEL: 0.08,
       /** Extra growing the young do under a vet (0.5 = half again as fast), up to a limit. */
       VET_GROWTH_BONUS: 0.5,
       VET_GROWTH_PER_LEVEL: 0.1,

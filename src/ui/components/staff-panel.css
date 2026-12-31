@@ -128,7 +128,17 @@ html.fit-phone {
     max-width: 130px;
     margin: 0;
   }
+  /* Under the words, level with them: the meter, then the button */
+  .staff-side {
+    flex: 1 0 100%;
+    flex-direction: row;
+    align-items: center;
+    gap: 14px;
+    max-width: none;
+    padding-left: 38px;
+  }
   .staff-side .meter {
-    width: 84px;
+    flex: 1;
+    margin: 0;
   }
 }

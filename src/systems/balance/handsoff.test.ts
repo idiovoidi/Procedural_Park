@@ -88,7 +88,7 @@ describe('a hands-off park', () => {
     expect(w.stats.starvingCreatureCycles).toBe(0)
     // The keeper bought food and was paid: both show in the ledger, and the park still earns.
     expect(w.currency.spent.foodPurchases ?? 0).toBeGreaterThan(0)
-    expect(w.currency.spent.other ?? 0).toBeGreaterThan(0)
+    expect(w.currency.spent.wages ?? 0).toBeGreaterThan(0)
     expect(w.currency.earned.resourceSales ?? 0).toBeGreaterThan(
       w.currency.spent.foodPurchases ?? 0
     )

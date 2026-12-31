@@ -1,3 +1,4 @@
+import type { Random } from '@core/types'
 import { type PersonLook, rollLook } from '@rendering/models/person'
 import { createSeededRandom } from '@systems/creatures/genome/random'
 import type { Job } from '@systems/staff'
@@ -22,10 +23,20 @@ export function rankOf(level: number): number {
   return at < 0 ? 0 : SCARVES.length - at
 }
 
+/**
+ * Dice for one person. Their build and skin come first, and are spread evenly over people hired
+ * one after another, so a small team is never four of the same.
+ */
+function spread(seed: number): Random {
+  const rest = createSeededRandom(seed * 7919 + 17)
+  const first = [(seed * 0.7549 + 0.1) % 1, (seed * 0.5698 + 0.55) % 1]
+  return () => first.shift() ?? rest()
+}
+
 /** The same person every time for the same `seed`, dressed for their job and level. */
 export function employeeLook(seed: number, job: Job, level: number): PersonLook {
   const rank = rankOf(level)
-  const look = rollLook(createSeededRandom(seed * 7919 + 17), {
+  const look = rollLook(spread(seed), {
     ...UNIFORM[job],
     ...(rank > 0 ? { scarf: SCARVES[SCARVES.length - rank][1] } : {}),
   })
