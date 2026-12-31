@@ -157,7 +157,7 @@ test('visit the Kinlands, read a story stone, crate a creature, and come back to
     for (const { creature, campId } of session.getHerd().list()) {
       const camp = camps.find((c: { id: number }) => c.id === campId)
       if (!camp || camp.members.length < 2) continue
-      // One that has just died of old age may still be walking off
+      // One that has just died of itself is still walking off, but no longer counts
       const { seed } = creature.genome
       if (!camp.members.some((m: { seed: number }) => m.seed === seed)) continue
       const before = { fear: camp.fear, members: camp.members.length }

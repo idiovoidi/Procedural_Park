@@ -109,6 +109,22 @@ describe('migration', () => {
     expect(left).toBe(true)
   })
 
+  it('lives on when a whole camp and a whole travelling group are killed', () => {
+    const world = worldAfter(200)
+    until(world, () => world.state.treks.some(far))
+    const trek = world.state.treks.find(far) as Trek
+    const camp = world.state.camps[0]
+    for (const { seed } of [...camp.members, ...trek.members]) {
+      world.frighten(seed, 1)
+      expect(world.take(seed)).toBe(true)
+    }
+    expect(loadWorld(JSON.parse(JSON.stringify(saveWorld(world))))).not.toBeNull()
+    for (let i = 0; i < 20; i++) world.step()
+    expect(world.state.camps.some((c) => c.id === camp.id)).toBe(false)
+    expect(world.state.journeys.find((j) => j.id === trek.id)?.fate).toBe('lost')
+    expect(world.population()).toBeGreaterThan(0)
+  })
+
   it('remembers camps that were left, until someone settles there again', () => {
     const { state } = worldAfter(500)
     const taken = new Set(state.camps.map((c) => c.site))
