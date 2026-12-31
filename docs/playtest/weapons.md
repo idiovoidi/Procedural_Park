@@ -1,4 +1,4 @@
-# Playtest: Weapons
+# Playtest: Weapons (#78)
 
 Before, you could only wear a wild creature down with your own creature and sleep darts. Now you can
 fight it yourself with a spear, a bow, a blunderbuss and a spark rifle.

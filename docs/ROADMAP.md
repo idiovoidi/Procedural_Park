@@ -107,7 +107,7 @@ together as #42.
   plain one (`relief.test.ts`, `model.test.ts`, `builder.test.ts`); hand test in
   `docs/playtest/sculpted-skin.md`.
 
-- [x] **Weapons.** (#PRNUM) A spear, a bow, a blunderbuss and a spark rifle on the catching kit's bar, a
+- [x] **Weapons.** (#78) A spear, a bow, a blunderbuss and a spark rifle on the catching kit's bar, a
   rack to buy them, and wild creatures that can die once they lie worn out. Details in
   `docs/design/weapons.md`.
   Verify: nothing dies of one hit or of nets, darts and bites (`weapons.test.ts`); a fight takes
