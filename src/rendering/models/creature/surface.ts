@@ -4,6 +4,7 @@
  * that sit on or grow out of it, built here as tubes, sheets, eyes and crystals.
  */
 
+import { STUFF } from './light-bake'
 import {
   add,
   addScaled,
@@ -34,6 +35,10 @@ export type Paint = {
   grain?: number
   /** Distance along the body, for patterns that follow it. */
   flow?: number
+  /** How much light comes through from behind, 0..1, for parts that aren't thin sheets. */
+  thin?: number
+  /** What it is made of, if not skin (a number from light-bake.ts). */
+  stuff?: number
   /** Signed distance from the line between the lips, and how dark that line is. */
   lip?: readonly [distance: number, strength: number]
 }
@@ -76,6 +81,8 @@ export class Surface {
   readonly color = new Column(floats, 3, CAPACITY)
   readonly coat = new Column(floats, 4, CAPACITY)
   readonly lip = new Column(floats, 2, CAPACITY)
+  /** For the skin's light: open, thin, stuff, own skin (see light-bake.ts, which fills it in). */
+  readonly light = new Column(bytes, 4, CAPACITY)
   readonly skinIndex = new Column(bytes, 4, CAPACITY)
   readonly skinWeight = new Column(floats, 4, CAPACITY)
   /** Triangles of closed parts, and of thin sheets seen from both sides. */
@@ -103,6 +110,9 @@ export class Surface {
     at = this.lip.at(id)
     this.lip.data[at] = paint.lip ? paint.lip[0] : 1
     this.lip.data[at + 1] = paint.lip ? paint.lip[1] : 0
+    at = this.light.at(id)
+    this.light.data[at + 1] = Math.round(255 * (paint.thin ?? 0))
+    this.light.data[at + 2] = paint.stuff ?? 0
     at = this.skinWeight.at(id)
     this.skinIndex.at(id)
     const used = Math.min(4, pull.length)
@@ -124,6 +134,7 @@ export class Surface {
       this.color,
       this.coat,
       this.lip,
+      this.light,
       this.skinIndex,
       this.skinWeight,
     ]) {
@@ -136,6 +147,7 @@ export class Surface {
   /** A new vertex half way between two others, sharing out their colour and bones. */
   between(a: number, b: number): number {
     const id = this.count++
+    this.light.at(id)
     for (const column of [this.position, this.normal, this.color, this.coat, this.lip]) {
       const { width } = column
       const at = column.at(id)
@@ -468,7 +480,12 @@ export function eyeball(out: Surface, eye: EyeShape, colours: EyeColours, pull: 
       const p = addScaled(eye.centre, d, bulge)
       // Fine spokes in the iris
       const spoke = ring.angle !== 0 && ring.color === colours.iris ? 0.85 + 0.3 * (i % 2) : 1
-      out.vertex(p, d, { color: scale(ring.color, spoke), gloss: ring.gloss }, pull)
+      out.vertex(
+        p,
+        d,
+        { color: scale(ring.color, spoke), gloss: ring.gloss, stuff: STUFF.eye },
+        pull
+      )
     }
   }
   for (let r = 0; r < rings.length - 1; r++) {
@@ -483,6 +500,9 @@ export function eyeball(out: Surface, eye: EyeShape, colours: EyeColours, pull: 
     }
   }
 }
+
+/** A lid is a sheet in the mesh but not in life: little light comes through it. */
+const LID = 0.15
 
 /**
  * An eyelid: a slice of a ball a little bigger than the eye, hinged on the line between the
@@ -520,14 +540,14 @@ export function eyelid(
         const t = j / deep
         // The edge swells into a soft rim
         const { p, n } = point(a, mix(from, to, t), outer * (1 + 0.035 * t * t))
-        out.vertex(p, n, paint(p, n), pull)
+        out.vertex(p, n, { thin: LID, ...paint(p, n) }, pull)
       } else {
         // The rim turns inward onto the eye, dark like a lash line
         const inner = point(a, to, j === deep + 1 ? outer * 1.01 : eye.radius * 0.99)
         const edge = Math.sign(to - from)
         let n: V3 = scale(f, -Math.sin(to) * edge)
         n = normalize(addScaled(addScaled(n, u, Math.cos(to) * edge), f, 0.6))
-        out.vertex(inner.p, n, { color: rim, gloss: 0.6 }, pull)
+        out.vertex(inner.p, n, { color: rim, gloss: 0.6, thin: LID }, pull)
       }
     }
   }
@@ -591,18 +611,38 @@ export function crystal(
     const n = normalize(cross(sub(shoulder[i], base[i]), sub(base[q], base[i])))
     const outward = dot(n, sub(base[i], root)) < 0 ? scale(n, -1) : n
     const ids = [
-      out.vertex(base[i], outward, { color: colourAt(0, shade), gloss: 1 }, pull),
-      out.vertex(base[q], outward, { color: colourAt(0, shade), gloss: 1 }, pull),
-      out.vertex(shoulder[q], outward, { color: colourAt(0.65, shade), gloss: 1 }, pull),
-      out.vertex(shoulder[i], outward, { color: colourAt(0.65, shade), gloss: 1 }, pull),
+      out.vertex(base[i], outward, { color: colourAt(0, shade), gloss: 1, stuff: STUFF.gem }, pull),
+      out.vertex(base[q], outward, { color: colourAt(0, shade), gloss: 1, stuff: STUFF.gem }, pull),
+      out.vertex(
+        shoulder[q],
+        outward,
+        { color: colourAt(0.65, shade), gloss: 1, stuff: STUFF.gem },
+        pull
+      ),
+      out.vertex(
+        shoulder[i],
+        outward,
+        { color: colourAt(0.65, shade), gloss: 1, stuff: STUFF.gem },
+        pull
+      ),
     ]
     out.solid.push(ids[0], ids[2], ids[1], ids[0], ids[3], ids[2])
     let m = normalize(cross(sub(tip, shoulder[i]), sub(shoulder[q], shoulder[i])))
     if (dot(m, axis) < 0) m = scale(m, -1)
     const top = [
-      out.vertex(shoulder[i], m, { color: colourAt(0.65, shade * 1.1), gloss: 1 }, pull),
-      out.vertex(shoulder[q], m, { color: colourAt(0.65, shade * 1.1), gloss: 1 }, pull),
-      out.vertex(tip, m, { color: colourAt(1, shade * 1.15), gloss: 1 }, pull),
+      out.vertex(
+        shoulder[i],
+        m,
+        { color: colourAt(0.65, shade * 1.1), gloss: 1, stuff: STUFF.gem },
+        pull
+      ),
+      out.vertex(
+        shoulder[q],
+        m,
+        { color: colourAt(0.65, shade * 1.1), gloss: 1, stuff: STUFF.gem },
+        pull
+      ),
+      out.vertex(tip, m, { color: colourAt(1, shade * 1.15), gloss: 1, stuff: STUFF.gem }, pull),
     ]
     out.solid.push(top[0], top[2], top[1])
   }
