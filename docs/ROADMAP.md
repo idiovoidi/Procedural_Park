@@ -107,7 +107,7 @@ together as #42.
   plain one (`relief.test.ts`, `model.test.ts`, `builder.test.ts`); hand test in
   `docs/playtest/sculpted-skin.md`.
 
-- [x] **Realistic light on creature skin.** (#PRNUM) Sun through ears and wings, shine along fur
+- [x] **Realistic light on creature skin.** (#75) Sun through ears and wings, shine along fur
   and feathers, a glint on each scale, clear coats on shell, horn and wet skin, depth in cut stone,
   and soft shade in folds. How it works and what it costs: `docs/design/creatures.md`, "Light on
   the skin".
