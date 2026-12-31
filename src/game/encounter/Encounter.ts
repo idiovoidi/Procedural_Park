@@ -1,4 +1,5 @@
 import { ENCOUNTER } from '@core/constants/encounter-config'
+import { WEAPON_IDS, WEAPONS, type WeaponId } from '@core/constants/weapon-config'
 import type { AudioManager } from '@systems/audio'
 import type { CameraController } from '@systems/camera'
 import type { BehaviorState, CreatureInstance } from '@systems/creatures'
@@ -22,7 +23,9 @@ import {
   wildStrikes,
 } from '@systems/encounter'
 import type { InputManager } from '@systems/input'
+import type { Arsenal } from '@systems/weapons'
 import * as THREE from 'three'
+import { Passing, TRUST_LOST, WeaponRack, Weapons, WORDS } from '../weapons'
 import { ThrowArc } from './arc'
 import { type BoardView, CrateBoard } from './board'
 import { bodyOf, middleOf, reachOf, shapeOf } from './body'
@@ -40,6 +43,8 @@ const { THROW, KIT, FIGHT, PARTNER, COST, MOOD } = ENCOUNTER
 
 /** How far around the player wild creatures take part. */
 const NEAR_M = 34
+/** And this far a shot can still hit. */
+const SHOT_M = 60
 /** A creature this near is shown on the board even while the line misses it. */
 const FOCUS_M = 26
 /** A net that is thrown off falls away in this long; a hit shows in the body for this long. */
@@ -65,6 +70,11 @@ export interface EncounterDeps {
   caught: (creature: CreatureInstance) => void
   /** Take it out of the world. */
   remove: (creature: CreatureInstance) => void
+  /** Creatures that belong to a park, the player's or a friend's, and are drawn right now. */
+  tame: () => CreatureInstance[]
+  arsenal: Arsenal
+  /** A wild creature has died. It is taken out of the world a little later. */
+  died: (creature: CreatureInstance) => void
   owned: CompanionDeps['owned']
   away: CompanionDeps['away']
 }
@@ -95,6 +105,7 @@ const STATE: Record<Mood, BehaviorState> = {
   winded: 'resting',
   wornOut: 'resting',
   crated: 'hiding',
+  dead: 'resting',
 }
 
 const WATCHING = {
@@ -115,6 +126,7 @@ const DOING: Partial<Record<Mood, string>> = {
   winded: 'Out of breath: throw now',
   wornOut: 'Worn out: throw a crate',
   crated: 'In the crate',
+  dead: 'Gone',
 }
 
 const _look = new THREE.Vector3()
@@ -134,11 +146,14 @@ export class Encounter {
   private readonly flinches = new Map<CreatureInstance, number>()
   private readonly arc: ThrowArc
   private readonly board = new CrateBoard()
-  private readonly bar = new KitBar((slot) => this.useSlot(slot))
+  private readonly bar: KitBar
   private readonly tags = new FightTags()
   private readonly effects: EncounterEffects
   private readonly hands: Hands
   private readonly companion: Companion
+  private readonly weapons: Weapons
+  private readonly rack: WeaponRack
+  private readonly passing = new Set<Passing>()
   private out = false
   private hasThrown = false
   private eager = false
@@ -157,6 +172,18 @@ export class Encounter {
     this.effects = new EncounterEffects(deps.scene)
     this.hands = new Hands(deps.scene)
     this.companion = new Companion(deps)
+    this.bar = new KitBar((slot) => this.useSlot(slot))
+    this.weapons = new Weapons({
+      ...deps,
+      effects: this.effects,
+      arc: this.arc,
+      targets: () => this.bodies(SHOT_M),
+      tame: () => this.tameBodies(),
+      wild: (creature) => this.wild(creature),
+      struck: (creature, wild, lost, strong) =>
+        this.weakened(creature, wild, lost, strong ? 'big' : 'plain', TRUST_LOST),
+    })
+    this.rack = new WeaponRack({ ...deps, take: (id) => this.takeWeapon(id) })
     window.addEventListener('pointerdown', this.onPointerDown)
     window.addEventListener('wheel', this.onWheel, { passive: true })
   }
@@ -191,12 +218,17 @@ export class Encounter {
     this.board.show(null)
     this.bar.show(null)
     this.hands.show(null, 0)
+    this.weapons.putDown()
     this.sendHome()
   }
 
   /** Throw or shoot what is in hand. */
   public use(): void {
     if (!this.out) return
+    if (this.weapons.inHand()) {
+      this.weapons.press()
+      return
+    }
     const { hands, deps } = this
     const { tool } = hands
     if (tool === 'crate' && this.isBusy()) return
@@ -219,14 +251,38 @@ export class Encounter {
   }
 
   public pick(tool: Tool): void {
+    this.weapons.putDown()
     this.hands.tool = tool
     this.eager = false
   }
 
-  /** The next tool along. */
-  public next(step = 1): void {
-    this.hands.next(step)
+  /** A weapon in hand instead of the kit, or the rack if the player doesn't own it yet. */
+  public takeWeapon(id: WeaponId): void {
+    if (!this.deps.arsenal.has(id)) {
+      this.rack.open()
+      return
+    }
+    if (!this.out) this.takeOut()
     this.eager = false
+    this.hands.show(null, 0)
+    this.weapons.take(id)
+  }
+
+  /** The next thing along, tools first and then the weapons the player owns. */
+  public next(step = 1): void {
+    const all = [...TOOLS, ...this.deps.arsenal.list()]
+    const at = all.indexOf(this.weapons.inHand() ?? this.hands.tool)
+    const to = all[(at + Math.sign(step) + all.length) % all.length]
+    if (isTool(to)) this.pick(to)
+    else this.takeWeapon(to)
+  }
+
+  /** The one weapon slot of a small screen: the next weapon each time, then the rack. */
+  private cycleWeapon(id: WeaponId): void {
+    const mine = this.deps.arsenal.list()
+    if (this.weapons.inHand() !== id) this.takeWeapon(id)
+    else if (mine.length > 1) this.takeWeapon(mine[(mine.indexOf(id) + 1) % mine.length])
+    else this.rack.open()
   }
 
   /** A number key while the kit is out. False if it means nothing here. */
@@ -234,6 +290,9 @@ export class Encounter {
     if (!this.out) return false
     const n = Number(key)
     if (n >= 1 && n <= TOOLS.length) this.pick(TOOLS[n - 1])
+    else if (n > TOOLS.length && n <= TOOLS.length + WEAPON_IDS.length)
+      this.takeWeapon(WEAPON_IDS[n - 1 - TOOLS.length])
+    else if (n === 8) this.rack.open()
     else if (n === 9) this.swap()
     return true
   }
@@ -242,7 +301,9 @@ export class Encounter {
     if (slot === 'partner') this.send()
     else if (slot === 'swap') this.swap()
     else if (slot === 'away') this.putAway()
-    else this.pick(slot)
+    else if (slot === 'rack') this.rack.open()
+    else if (isTool(slot)) this.pick(slot)
+    else this.cycleWeapon(slot)
   }
 
   private onPointerDown = (e: PointerEvent): void => {
@@ -358,7 +419,7 @@ export class Encounter {
             x: prey.anchor.x,
             z: prey.anchor.z,
             reach: reachOf(prey),
-            down: mood === 'wornOut' || mood === 'crated',
+            down: mood === 'wornOut' || mood === 'crated' || mood === 'dead',
           }
         : null
     const playerFacing = deps.camera.getYaw() + Math.PI
@@ -456,6 +517,8 @@ export class Encounter {
     this.moveCompanion(dt)
     this.moveNets(dt)
     for (const thrown of [...this.thrown]) this.moveThrown(dt, thrown)
+    this.weapons.update(dt, this.clock, this.out)
+    this.movePassing(dt)
     this.moveShut(dt)
     this.moveFlinches(dt)
     this.moveShove(dt)
@@ -478,6 +541,12 @@ export class Encounter {
       this.shut = null
     }
     for (const thrown of this.thrown) this.drop(thrown)
+    this.weapons.clear()
+    for (const passing of this.passing) {
+      if (this.wilds.get(passing.creature)?.getMood() === 'dead') this.deps.remove(passing.creature)
+      passing.dispose()
+    }
+    this.passing.clear()
     for (const creature of [...this.wilds.keys()]) this.forget(creature)
     this.shove = null
     this.putAway()
@@ -574,6 +643,7 @@ export class Encounter {
           this.shove = { x: (player.x - at.x) / away, z: (player.z - at.z) / away, t: 0 }
           this.eager = false
           for (const tool of TOOLS) this.hands.wait(tool, MOOD.FUMBLE_S)
+          this.weapons.fumble()
           if (this.out) toast('⚠️ It knocked you back! Step aside when it crouches')
           break
         }
@@ -581,6 +651,43 @@ export class Encounter {
           audio.speak(creature.genome, 'startled', at, 0.6)
           this.effects.dust(this.feet(creature), wide, 18)
           break
+        case 'died':
+          this.die(creature)
+          break
+      }
+    }
+  }
+
+  /** A weapon went on after it lay down: it is gone, and the others saw it. */
+  private die(creature: CreatureInstance): void {
+    const { deps } = this
+    const body = bodyOf(creature)
+    this.flinches.delete(creature)
+    this.nets.get(creature)?.drape.dispose()
+    this.nets.delete(creature)
+    if (this.prey?.creature === creature) this.prey = null
+    this.passing.add(new Passing(deps.scene, this.effects, creature, body, this.feet(creature)))
+    deps.audio.speak(creature.genome, 'startled', creature.group.position, 0.4)
+    deps.died(creature)
+    const player = deps.camera.getPlayerPosition()
+    for (const other of deps.creatures()) {
+      const { x, z } = other.anchor
+      const near = Math.hypot(x - body.x, z - body.z) < WEAPONS.DEATH.SEEN_M
+      if (other === creature || !near) continue
+      deps.loseTrust(other, WEAPONS.DEATH.SEEN_TRUST)
+      this.wild(other).alarm(player, other.anchor)
+    }
+  }
+
+  private movePassing(dt: number): void {
+    for (const passing of this.passing) {
+      const news = passing.update(dt)
+      if (news === 'gone') {
+        this.forget(passing.creature)
+        this.deps.remove(passing.creature)
+      } else if (news === 'over') {
+        passing.dispose()
+        this.passing.delete(passing)
       }
     }
   }
@@ -612,12 +719,20 @@ export class Encounter {
     return launch(_hand, _look, this.hands.tool)
   }
 
-  private bodies(): Array<readonly [CreatureInstance, Body]> {
+  private bodies(within = NEAR_M): Array<readonly [CreatureInstance, Body]> {
     const { camera, creatures } = this.deps
     const { x, z } = camera.getPlayerPosition()
     return creatures()
-      .filter((c) => c !== this.shut?.creature)
-      .filter((c) => Math.hypot(c.anchor.x - x, c.anchor.z - z) < NEAR_M)
+      .filter((c) => c !== this.shut?.creature && this.wilds.get(c)?.getMood() !== 'dead')
+      .filter((c) => Math.hypot(c.anchor.x - x, c.anchor.z - z) < within)
+      .map((c) => [c, bodyOf(c)] as const)
+  }
+
+  private tameBodies(): Array<readonly [CreatureInstance, Body]> {
+    const { x, z } = this.deps.camera.getPlayerPosition()
+    return this.deps
+      .tame()
+      .filter(({ group: { position: p } }) => Math.hypot(p.x - x, p.z - z) < SHOT_M)
       .map((c) => [c, bodyOf(c)] as const)
   }
 
@@ -682,13 +797,19 @@ export class Encounter {
   }
 
   /** The player took `lost` of its strength: the flinch, the number, and what it thinks of that. */
-  private weakened(creature: CreatureInstance, wild: WildOne, lost: number): void {
+  private weakened(
+    creature: CreatureInstance,
+    wild: WildOne,
+    lost: number,
+    tone: 'plain' | 'big' = 'plain',
+    trust: number = FIGHT.TRUST_LOST
+  ): void {
     if (lost <= 0) return
-    this.deps.loseTrust(creature, (lost / wild.stats.maxHp) * FIGHT.TRUST_LOST)
+    this.deps.loseTrust(creature, (lost / wild.stats.maxHp) * trust)
     this.flinches.set(creature, FLINCH_S)
     const { x, z, high } = bodyOf(creature)
     const damage = String(Math.max(1, Math.round(lost)))
-    this.tags.pop(damage, 'plain', _tag.set(x, high, z), this.deps.camera.camera)
+    this.tags.pop(damage, tone, _tag.set(x, high, z), this.deps.camera.camera)
   }
 
   private moveNets(dt: number): void {
@@ -771,10 +892,14 @@ export class Encounter {
     tags.begin()
     for (const [creature, wild] of this.wilds) {
       const fights = creature === this.prey?.creature || wild.getStrength() < 0.995
-      if (!fights || wild.getMood() === 'crated') continue
+      const mood = wild.getMood()
+      if (!fights || mood === 'crated' || mood === 'dead') continue
       if (creature.group.position.distanceTo(eye) > NEAR_M) continue
       const { x, z, high } = bodyOf(creature)
-      tags.bar(creature, wild.getStrength(), false, _tag.set(x, high + 0.12, z), camera)
+      const at = _tag.set(x, high + 0.12, z)
+      // Worn out, a weapon goes for what is left of its life: the bar shows that instead
+      const life = mood === 'wornOut' && (wild.getLife() < 1 || this.weapons.inHand() !== null)
+      tags.bar(creature, life ? wild.getLife() : wild.getStrength(), false, at, camera, life)
     }
     if (companion.body && companion.mind && (this.prey || companion.mind.getStrength() < 0.995)) {
       const { x, z, high } = bodyOf(companion.body)
@@ -787,6 +912,13 @@ export class Encounter {
   private showAim(): void {
     const { hands } = this
     const { camera } = this.deps.camera
+    if (this.weapons.inHand()) {
+      camera.getWorldDirection(_look)
+      this.target = this.weapons.target()
+      this.board.show(this.boardView(false))
+      this.showBar()
+      return
+    }
     const { tool } = hands
     const ready = hands.isReady() && !(tool === 'crate' && this.isBusy())
     const { stays, ring: landing, catches } = TOOLSET[tool]
@@ -805,10 +937,18 @@ export class Encounter {
       this.arc.show(path, camera.position, ring)
     } else this.arc.hide()
     this.board.show(this.boardView(catches && !this.isBusy()))
+    this.showBar()
+  }
+
+  private showBar(): void {
+    const { hands, weapons } = this
     const who = this.companion.who()
     this.bar.show({
-      tool,
-      wait: (of) => hands.waitShare(of),
+      tool: weapons.inHand() ?? hands.tool,
+      wait: (of) => (isTool(of) ? hands.waitShare(of) : weapons.waitShare(of)),
+      weapon: weapons.favourite(),
+      owns: (id) => this.deps.arsenal.has(id),
+      left: (id) => weapons.left(id),
       partner: who && {
         name: who.name,
         strength: Math.round(who.strength * 50) / 50,
@@ -830,7 +970,8 @@ export class Encounter {
     const { camera } = this.deps.camera
     let best: CreatureInstance | null = null
     let least = 0.5
-    for (const creature of this.wilds.keys()) {
+    for (const [creature, wild] of this.wilds) {
+      if (wild.getMood() === 'dead') continue
       _hand.copy(creature.group.position).sub(camera.position)
       if (_hand.length() > FOCUS_M) continue
       const off = _hand.angleTo(_look)
@@ -846,6 +987,7 @@ export class Encounter {
     const creature = this.focus()
     const wild = creature ? this.wild(creature) : null
     const mood = wild?.getMood() ?? 'calm'
+    const weapon = this.weapons.inHand()
     return {
       creature:
         creature && wild
@@ -856,17 +998,27 @@ export class Encounter {
               doing:
                 wild.isSpooked() && mood !== 'crated'
                   ? 'Spooked: give it a minute'
-                  : (DOING[mood] ?? WATCHING[creature.genome.temperament]),
+                  : mood === 'wornOut' && this.weapons.inHand()
+                    ? 'Worn out: you can still crate it'
+                    : (DOING[mood] ?? WATCHING[creature.genome.temperament]),
             }
           : null,
       chance: this.target && aiming ? this.chance(this.target) : null,
-      keys: this.hasThrown
-        ? []
-        : [
-            ['Click', 'Throw'],
-            ['Q', 'Next tool'],
-            ['Right-click', 'Put away'],
-          ],
+      keys: weapon
+        ? this.weapons.isKnown(weapon)
+          ? []
+          : [['Click', WORDS[weapon].about]]
+        : this.hasThrown
+          ? []
+          : [
+              ['Click', 'Throw'],
+              ['Q', 'Next tool'],
+              ['Right-click', 'Put away'],
+            ],
     }
   }
+}
+
+function isTool(id: Slot): id is Tool {
+  return id in TOOLSET
 }

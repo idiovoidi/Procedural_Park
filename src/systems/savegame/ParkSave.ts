@@ -46,6 +46,7 @@ import type {
   StaffSystem,
 } from '@systems/staff'
 import type { Railway, RailwaySnapshot } from '@systems/track'
+import type { Arsenal, ArsenalSnapshot } from '@systems/weapons/arsenal'
 
 export const PARK_SAVE_VERSION = 1
 
@@ -69,6 +70,7 @@ export interface ParkTargets {
   tier?: ParkTierTracker
   photoPay?: PhotoPay
   railway?: Railway
+  arsenal?: Arsenal
   currency: CurrencyManager
   food: FoodManager
 }
@@ -108,6 +110,8 @@ export interface ParkSave {
   photoPay?: PhotoPaySnapshot
   /** The park's one track. Absent in older saves, which get one round the land they own. */
   railway?: RailwaySnapshot
+  /** Weapons owned, and wild creatures that died. Absent in older saves. */
+  arsenal?: ArsenalSnapshot
   /** Genome seeds of wild creatures that have been crated, so they don't respawn. */
   capturedSeeds: number[]
 }
@@ -132,6 +136,7 @@ export type ParkSection =
   | 'tier'
   | 'photoPay'
   | 'railway'
+  | 'arsenal'
   | 'clock'
   | 'captured'
 
@@ -177,6 +182,7 @@ export function capturePark(
     tier: t.tier?.serialize(),
     photoPay: t.photoPay?.serialize(),
     railway: t.railway?.serialize(),
+    arsenal: t.arsenal?.serialize(),
     capturedSeeds: [...capturedSeeds],
   }
 }
@@ -286,6 +292,13 @@ export function restorePark(
     const pay = t.photoPay
     if (data.photoPay !== undefined) section('photoPay', () => pay.restore(data.photoPay))
     else pay.restore({ version: 1, day: 0, paid: [] })
+  }
+
+  // An older save has no weapons yet: back to what everyone starts with
+  if (t.arsenal) {
+    const arsenal = t.arsenal
+    if (data.arsenal !== undefined) section('arsenal', () => arsenal.restore(data.arsenal))
+    else arsenal.restore(null)
   }
 
   section('captured', () => {

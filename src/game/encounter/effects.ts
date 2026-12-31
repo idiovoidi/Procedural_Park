@@ -127,6 +127,39 @@ export class EncounterEffects {
     }
   }
 
+  /** A cloud thrown out along `way` (a unit vector): powder smoke, steam, motes of light. */
+  public puff(
+    at: THREE.Vector3,
+    way: THREE.Vector3,
+    look: { color: THREE.Color; count: number; speed: number; size: number; life: number } & {
+      /** How far it scatters, how much it rises, and whether it shines like a spark. */
+      scatter?: number
+      rise?: number
+      bright?: boolean
+      opacity?: number
+    }
+  ): void {
+    const { scatter = 0.4, rise = 0.4, bright = false } = look
+    for (let i = 0; i < look.count; i++) {
+      const off = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5)
+      this.add({
+        at: at.clone().addScaledVector(off, bright ? scatter : 0.05),
+        velocity: way
+          .clone()
+          .multiplyScalar(look.speed * (0.25 + Math.random()))
+          .addScaledVector(off, look.speed * scatter),
+        gravity: -rise,
+        drag: bright ? 0.8 : 3.2,
+        life: look.life * (0.6 + Math.random() * 0.7),
+        size: look.size * (0.6 + Math.random() * 0.8),
+        grow: bright ? -0.5 : 2.2,
+        color: look.color,
+        opacity: look.opacity ?? (bright ? 1 : 0.55),
+        kind: bright ? 1 : 0,
+      })
+    }
+  }
+
   private add(speck: Omit<Speck, 'age'>): void {
     if (this.specks.length >= MAX) this.specks.shift()
     this.specks.push({ ...speck, age: 0 })

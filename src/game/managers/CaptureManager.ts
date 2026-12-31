@@ -12,6 +12,7 @@ import type { MapManager } from '@systems/maps'
 import { type PenGrid, penLabel } from '@systems/park'
 import type { Roster } from '@systems/roster'
 import { WATER_LEVEL } from '@systems/terrain/terrain-height'
+import { Arsenal } from '@systems/weapons/arsenal'
 import type { UIManager } from '@ui/managers'
 import * as THREE from 'three'
 import type { Encounter } from '../encounter'
@@ -33,6 +34,10 @@ interface Dependencies {
   audio: AudioManager
   layout: WorldLayout
   heightAt: (x: number, z: number) => number
+  /** Creatures that live in a park and are drawn right now: no weapon may hurt them. */
+  tame: () => CreatureInstance[]
+  /** The economy clock, in ticks. */
+  now: () => number
   /** One of the player's creatures has left its pen to come along, or null: it is back. */
   setAway: (creatureId: string | null) => void
 }
@@ -51,8 +56,13 @@ export class CaptureManager {
   private marker: THREE.Mesh | null = null
   /** Genome seeds of wild creatures that have been crated, so they never respawn. */
   private captured = new Set<number>()
+  private readonly arsenal = new Arsenal()
+  private onDeath: ((creature: CreatureInstance) => void) | null = null
   private encounter: Encounter | null = null
   private loading: Promise<Encounter | null> | null = null
+
+  /** A friend's creatures while visiting them: as safe as the player's own. */
+  public getVisitedInstances: () => CreatureInstance[] = () => []
 
   constructor(deps: Dependencies) {
     this.deps = deps
@@ -76,11 +86,23 @@ export class CaptureManager {
     this.applyCaptured()
   }
 
-  /** Remove any wild creature that has already been crated (call after a respawn). */
+  /** The player's weapons, and the wild creatures that died. */
+  public getArsenal(): Arsenal {
+    return this.arsenal
+  }
+
+  /** Hear of every wild creature that is killed: for a world that keeps count of its own herds. */
+  public setOnDeath(listener: ((creature: CreatureInstance) => void) | null): void {
+    this.onDeath = listener
+  }
+
+  /** Remove any wild creature that has been crated or has died (call after a respawn). */
   public applyCaptured(): void {
     const { creatures } = this.deps
     for (const creature of [...creatures.getCreatures()]) {
-      if (this.captured.has(creature.genome.seed)) creatures.removeCreature(creature)
+      const { seed } = creature.genome
+      if (this.captured.has(seed) || this.arsenal.isGone(seed, this.deps.now()))
+        creatures.removeCreature(creature)
     }
   }
 
@@ -275,6 +297,14 @@ export class CaptureManager {
       toast: (message) => ui.showToast(message),
       caught: (c) => this.bringIn(c),
       remove: (c) => creatures.removeCreature(c),
+      tame: () => [...this.deps.tame(), ...this.getVisitedInstances()],
+      arsenal: this.arsenal,
+      died: (c) => {
+        this.system.release(c)
+        this.arsenal.lose(c.genome.seed, this.deps.now())
+        this.onDeath?.(c)
+        ui.showToast('🕊️ It is gone. It will be a while before another lives here')
+      },
       owned: () => roster.list(),
       away: this.deps.setAway,
     })

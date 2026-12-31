@@ -1,0 +1,209 @@
+/* While a weapon is in hand. Loaded with the encounter code, not with the first screen. */
+
+body.weapon-out #crate-ring {
+  display: none;
+}
+
+#weapon-sight {
+  --gap: 9px;
+  --steady: 1;
+  --ink: var(--bone);
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 840;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+#weapon-sight[data-weapon="spear"] {
+  --gap: calc(11px - 5px * var(--steady));
+}
+#weapon-sight[data-weapon="bow"] {
+  --gap: calc(26px - 20px * var(--steady));
+}
+#weapon-sight[data-weapon="thumper"] {
+  --gap: 38px;
+}
+#weapon-sight[data-weapon="rifle"] {
+  --gap: calc(15px - 8px * var(--steady));
+}
+#weapon-sight[data-aim="target"] {
+  --ink: var(--marker);
+}
+#weapon-sight[data-aim="mortal"] {
+  --ink: #ff6a4d;
+}
+#weapon-sight[data-aim="friend"] {
+  --ink: #8fd694;
+}
+#weapon-sight i {
+  position: absolute;
+  border-radius: 2px;
+  background: var(--ink);
+  box-shadow: 0 0 0 1.5px rgba(16, 29, 22, 0.6);
+}
+#weapon-sight[data-ready="false"] i:not(.ws-hit) {
+  opacity: 0.4;
+}
+.ws-n,
+.ws-s {
+  left: -1.25px;
+  width: 2.5px;
+  height: 10px;
+}
+.ws-e,
+.ws-w {
+  top: -1.25px;
+  width: 10px;
+  height: 2.5px;
+}
+.ws-n {
+  bottom: var(--gap);
+}
+.ws-s {
+  top: var(--gap);
+}
+.ws-e {
+  left: var(--gap);
+}
+.ws-w {
+  right: var(--gap);
+}
+.ws-dot {
+  top: -2px;
+  left: -2px;
+  width: 4px;
+  height: 4px;
+}
+/* The thumper's marks are the edge of its spread. */
+#weapon-sight[data-weapon="thumper"] :is(.ws-n, .ws-s) {
+  left: -9px;
+  width: 18px;
+  height: 2.5px;
+}
+#weapon-sight[data-weapon="thumper"] :is(.ws-e, .ws-w) {
+  top: -9px;
+  width: 2.5px;
+  height: 18px;
+}
+#weapon-sight[data-aim="friend"] :is(.ws-n, .ws-e, .ws-s, .ws-w) {
+  display: none;
+}
+#weapon-sight[data-aim="friend"] .ws-dot {
+  top: -13px;
+  left: -13px;
+  width: 20px;
+  height: 20px;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: none;
+}
+#weapon-sight .ws-hit {
+  top: -15px;
+  left: -15px;
+  width: 30px;
+  height: 30px;
+  background:
+    linear-gradient(45deg, transparent 47%, var(--bone) 47% 53%, transparent 53%),
+    linear-gradient(-45deg, transparent 47%, var(--bone) 47% 53%, transparent 53%);
+  box-shadow: none;
+  mask: radial-gradient(circle, transparent 7px, #000 8px);
+  opacity: 0;
+}
+#weapon-sight .ws-hit.on {
+  animation: ws-hit 0.22s ease-out;
+}
+#weapon-sight .ws-hit.strong {
+  filter: sepia(1) saturate(6) hue-rotate(-8deg);
+}
+@keyframes ws-hit {
+  0% {
+    transform: scale(1.35);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.9);
+    opacity: 0;
+  }
+}
+.ws-words {
+  position: absolute;
+  top: 34px;
+  left: 0;
+  width: max-content;
+  padding: 2px 11px;
+  transform: translateX(-50%);
+  border-radius: 20px;
+  background: var(--hud);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+.ws-words:empty {
+  display: none;
+}
+body:has(.modal-overlay:not(.hidden)) #weapon-sight {
+  visibility: hidden;
+}
+
+/* ---- Slots on the kit bar ---- */
+
+#kit-bar .kb-weapon.locked .icon {
+  opacity: 0.45;
+}
+.kb-left {
+  position: absolute;
+  top: 3px;
+  left: 5px;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.kb-left:empty {
+  display: none;
+}
+html.fit-small .kb-left {
+  display: none;
+}
+/* On a phone there is room for one: tap it again for the next. */
+html:is(.fit-small, .fit-phone) #kit-bar .kb-weapon:not(.current),
+html:is(.fit-small, .fit-phone) #kit-bar [data-kit="rack"] {
+  display: none;
+}
+
+/* ---- The rack ---- */
+
+.wr-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px;
+}
+.wr-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.wr-card.owned {
+  border-color: var(--line-strong);
+}
+.wr-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 18px;
+  font-weight: 700;
+}
+.wr-head .icon {
+  width: 34px;
+  height: 34px;
+}
+.wr-card p {
+  margin: 0;
+}
+.wr-card .btn {
+  align-self: flex-start;
+  margin-top: auto;
+}
