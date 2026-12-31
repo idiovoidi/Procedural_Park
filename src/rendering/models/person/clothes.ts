@@ -32,9 +32,9 @@ export function growClothes(out: Surface, look: PersonLook, m: Measures, detail:
   const { build, frame, outfit } = look
   const belly = 0.055 * build ** 1.5
   const shirt = new Layer(0.0175 / detail)
-  const chestW = mix(0.13, 0.152, frame) + 0.022 * build
+  const chestW = mix(0.116, 0.152, frame) + 0.022 * build
   const chestD = mix(0.098, 0.112, frame) + 0.022 * build
-  const waistW = mix(0.122, 0.138, frame) + 0.036 * build
+  const waistW = mix(0.111, 0.138, frame) + 0.036 * build
   const waistD = 0.095 + 0.03 * build
   shirt.add({
     a: [0, 1.32, -0.012],
@@ -78,7 +78,7 @@ export function growClothes(out: Surface, look: PersonLook, m: Measures, detail:
     k: 0.045,
   })
   // Sleeves
-  const limb = 1 + 0.16 * build + 0.05 * frame
+  const limb = 0.88 + 0.16 * build + 0.16 * frame
   const upper = toward(m.shoulder, m.elbow)
   shirt.add({
     a: m.shoulder,

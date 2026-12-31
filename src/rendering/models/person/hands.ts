@@ -28,16 +28,15 @@ export function growHands(out: Surface, look: PersonLook, m: Measures, detail: n
     twin: BONE[right.replace('R', 'L') as 'handL'],
   })
   const thick = 1 + 0.12 * look.build
-  // Forearm from inside the sleeve
+  // Forearm from just inside the sleeve
+  const start = Math.max(0.12, (look.outfit.sleeve - 0.5) * 2 - 0.25)
+  const girth = mix(0.037, 0.024, start) * thick
   layer.add({
-    a: addScaled(
-      m.elbow,
-      normalize([m.wrist[0] - m.elbow[0], m.wrist[1] - m.elbow[1], m.wrist[2] - m.elbow[2]]),
-      0.03
-    ),
+    a: mix3(m.elbow, m.wrist, start),
     b: at(-0.03, 0, 0),
-    ra: [0.037 * thick, 0.036 * thick],
+    ra: [girth, girth],
     rb: [0.0225 * size, 0.0265 * size],
+    caps: [0.02, 0.02],
     up: t,
     k: 0.02,
     ...bones('foreR'),

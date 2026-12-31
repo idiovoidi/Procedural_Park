@@ -10,6 +10,9 @@ import * as THREE from 'three'
 const FRAGMENT_HEAD = /* glsl */ `
 uniform sampler2D uNoise;
 uniform vec3 uCheck;
+uniform vec3 uLips;
+// Middle of the mouth (height and depth), and how full the lips are
+uniform vec3 uMouth;
 varying vec4 vCoat;
 varying vec3 vRest;
 varying vec3 vRestNormal;
@@ -42,8 +45,21 @@ const COLOR = /* glsl */ `
     vec4 mottle = pTri(5.0);
     c *= 0.93 + 0.14 * mottle.r;
     c.gb *= 0.97 + 0.06 * mottle.g;
-    pHeight = (fine.r + fine.g * 0.5) * 0.00045 * near * vCoat.z;
-    pRough = mix(0.62, 0.34, vCoat.y) + 0.12 * (fine.b - 0.5);
+    float mouth = 0.0;
+    if (vRest.y > uMouth.x - 0.02 && vRest.y < uMouth.x + 0.02 && vRest.z > uMouth.y) {
+      // Lips, drawn from where they are: full in the middle, thinning to corners that turn up
+      float x = abs(vRest.x) / 0.0245;
+      float y = vRest.y - uMouth.x - 0.0034 * pow(x, 1.6);
+      float soft = fwidth(vRest.y) + 0.0007;
+      float bow = 0.0078 - 0.0016 * exp(-x * x * 40.0);
+      float tall = (y > 0.0 ? bow : 0.0098) * uMouth.z * sqrt(max(0.0, 1.0 - x * x));
+      mouth = smoothstep(tall + soft, tall - soft, abs(y)) * step(x, 1.0);
+      c = mix(c, uLips, 0.62 * mouth);
+      float line = smoothstep(0.0006 + soft, 0.0, abs(y)) * smoothstep(1.06, 0.9, x);
+      c = mix(c, uLips * 0.16, 0.85 * line);
+    }
+    pHeight = (fine.r + fine.g * 0.5) * 0.00045 * near * vCoat.z * (1.0 - mouth);
+    pRough = mix(0.62, 0.34, vCoat.y + 0.7 * mouth) + 0.12 * (fine.b - 0.5);
     pSoft = 1.0;
   } else if (stuff == 1 || stuff == 2) {
     if (stuff == 2) {
@@ -66,7 +82,7 @@ const COLOR = /* glsl */ `
     vec4 hair = texture2D(uNoise, vec2(across * 0.31, down * 0.07));
     float s = strand.r * 0.55 + hair.g * 0.45;
     c *= mix(0.95, 0.42 + 1.15 * s, 0.35 + 0.65 * near);
-    pHeight = s * 0.0024 * (0.3 + 0.7 * near);
+    pHeight = s * 0.0009;
     pRough = 0.58;
   } else if (stuff == 4) {
     vec4 grain = pTri(11.0);
@@ -102,10 +118,21 @@ if (pSoft > 0.5) {
 }
 `
 
-export function createPersonMaterial(check: THREE.Color): THREE.MeshStandardMaterial {
+export type PersonPaint = {
+  check: THREE.Color
+  lips: THREE.Color
+  /** Height and depth of the mouth, and how full the lips are. */
+  mouth: THREE.Vector3
+}
+
+export function createPersonMaterial(paint: PersonPaint): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide })
   return patchMaterial(material, 'person', {
-    uniforms: { uCheck: { value: check } },
+    uniforms: {
+      uCheck: { value: paint.check },
+      uLips: { value: paint.lips },
+      uMouth: { value: paint.mouth },
+    },
     vertexHead: `attribute vec4 coat;
 varying vec4 vCoat;
 varying vec3 vRest;

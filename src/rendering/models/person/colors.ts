@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { mix3, type V3 } from '../creature/vec'
+import { mix3, smoothstep, type V3 } from '../creature/vec'
 import type { PersonLook } from './look'
 
 const _c = new THREE.Color()
@@ -10,7 +10,7 @@ export function linear(hex: number): V3 {
   return [_c.r, _c.g, _c.b]
 }
 
-const TONES = [0xf0cdb4, 0xe2b392, 0xc98f68, 0xa06a45, 0x6f452c, 0x452a1c].map(linear)
+const TONES = [0xf0cdb4, 0xe2b392, 0xc69675, 0x9a6c50, 0x6c4836, 0x432c22].map(linear)
 
 /** Skin from palest (0) to darkest (1). */
 export function skinTone(at: number): V3 {
@@ -23,5 +23,5 @@ export const shade = (c: V3, s: number): V3 => [c[0] * s, c[1] * s, c[2] * s]
 
 /** Hair colour once age has had its way. */
 export function hairColour(look: PersonLook): V3 {
-  return mix3(linear(look.hair.color), [0.5, 0.48, 0.45], Math.min(0.92, 1.15 * look.age ** 1.6))
+  return mix3(linear(look.hair.color), [0.5, 0.48, 0.45], 0.92 * smoothstep(0.4, 0.8, look.age))
 }
