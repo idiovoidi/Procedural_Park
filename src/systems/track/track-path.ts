@@ -273,17 +273,7 @@ export function nearestTrackT(curve: THREE.Curve<THREE.Vector3>, point: THREE.Ve
   return bestT
 }
 
-export const STATION_APPROACH = 0.03
-export const STATION_DEPART = 0.02
-export const STATION_STOP_EPS = 0.0008
-export const STATION_DWELL_SECONDS = 8
-
 /** Forward distance (in loop fractions) from `from` to `to`. */
 export function forwardDistance(from: number, to: number): number {
   return (((to - from) % 1) + 1) % 1
-}
-
-/** Speed multiplier (0.15..1) that eases the tram out of and into a stop `d` loop-fractions away. */
-export function easeFactor(d: number, zone: number): number {
-  return Math.min(1, Math.max(0.15, Math.sqrt(d / zone)))
 }

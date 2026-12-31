@@ -4,10 +4,11 @@ import { describe, expect, it } from 'vitest'
 import { buildCavern, buildMountains } from './backdrop'
 import { createGroundMaterial } from './ground'
 import { GroundMap } from './ground-map'
+import { LampField } from './lamps'
 import { type PropKind, propGeometry } from './plant-library'
 import { plantMaterial } from './plant-material'
 import { buildFloatingIsland, buildStoneArch } from './rocks'
-import { surfaceMaterial } from './surface-material'
+import { movingSurfaceMaterial, surfaceMaterial } from './surface-material'
 import { themeFor } from './themes'
 import { createPoolMaterial } from './water'
 import { insertAfter, setPlainWorld, worldUniforms } from './world-uniforms'
@@ -95,6 +96,7 @@ describe('world shaders', () => {
   it('fit the shaders of the Three.js version in use', () => {
     const materials = {
       surface: surfaceMaterial(),
+      moving: movingSurfaceMaterial(),
       plant: plantMaterial(),
       ground: createGroundMaterial(),
       pool: createPoolMaterial(0x2c6673),
@@ -198,5 +200,24 @@ describe('themes', () => {
         expect(look.fog[1]).toBeGreaterThan(look.fog[0])
       }
     }
+  })
+})
+
+describe('lamps on something that moves', () => {
+  it('go with it, glow and real light alike', () => {
+    const field = new LampField()
+    const lamp = (x: number) => ({ x, y: 2, z: 0, color: 0xffffff, reach: 10, strength: 5 })
+    const carried = lamp(3)
+    field.set([lamp(50)], [carried])
+    worldUniforms.uNight.value = 1
+    const eye = new THREE.Vector3()
+    field.follow(eye, 600)
+    carried.x = 7
+    field.follow(eye, 600)
+    worldUniforms.uNight.value = 0
+    const halos = field.group.getObjectByName('LampHalos') as THREE.Points
+    expect(halos.geometry.attributes.position.getX(1)).toBe(7)
+    const nearest = field.group.children.find((o) => o instanceof THREE.PointLight)
+    expect(nearest?.position.x).toBe(7)
   })
 })

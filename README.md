@@ -100,7 +100,7 @@ Press **H** in game for the full list.
 - **Mouse** or **Arrow Keys** - Look around (click the game to lock the mouse)
 - **Shift** - Sprint
 - **Space** - Jump
-- **C** - Switch between free roam and the train ride (the train runs at the hub)
+- **C** - Get on or off the park train, which runs round the hub by itself. You ride in the engine's cab
 - **Tab** - Park map (the mini-map in the corner is always on)
 
 ### Ranching
@@ -305,6 +305,8 @@ MIT.
 - **Three.js** - 3D graphics library
 - **Vite** - Build tool and dev server
 - **simple-peer** - WebRTC wrapper
+- **Sound recordings** - public domain (CC0), by the people named in
+  [the sound credits](src/systems/audio/recordings/CREDITS.md)
 
 ## 📧 Contact
 
