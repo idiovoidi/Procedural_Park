@@ -33,18 +33,21 @@ function measure(geometry: THREE.BufferGeometry): TrunkSize {
   const at = geometry.getAttribute('position')
   const middle = (box.min.z + box.max.z) / 2
   const slice = (box.max.z - box.min.z) * 0.08
-  const heights: number[] = []
-  const sides: Array<[number, number]> = []
+  const ring: Array<{ x: number; y: number }> = []
   for (let i = 0; i < at.count; i++) {
-    if (Math.abs(at.getZ(i) - middle) > slice) continue
-    heights.push(at.getY(i))
-    sides.push([at.getY(i), Math.abs(at.getX(i))])
+    if (Math.abs(at.getZ(i) - middle) <= slice)
+      ring.push({ x: Math.abs(at.getX(i)), y: at.getY(i) })
   }
-  if (heights.length === 0) return { side: box.max.x, back: box.max.y }
-  // Not the very top or widest corner, which may be a spine or the tip of a wing
-  const back = quantile(heights, 0.93)
-  const upper = sides.filter(([y]) => y > box.min.y + (back - box.min.y) * 0.45).map(([, x]) => x)
-  return { side: quantile(upper, 0.8), back }
+  if (ring.length === 0) return { side: box.max.x, back: box.max.y }
+  // Its back is the top of what lies along the middle: a raised wing is out to the side. Not the
+  // very top, which may be a spine.
+  ring.sort((a, b) => a.x - b.x)
+  const spine = ring.slice(0, Math.ceil(ring.length / 4)).map((p) => p.y)
+  const back = quantile(spine, 0.9)
+  const belly = quantile(spine, 0.1)
+  // Its side is the widest it gets below that, unless it is wings: no trunk is much wider than deep
+  const widths = ring.filter((p) => p.y > belly && p.y < back).map((p) => p.x)
+  return { side: Math.min(quantile(widths, 0.9), Math.max(0.05, (back - belly) * 0.8)), back }
 }
 
 function quantile(values: number[], share: number): number {

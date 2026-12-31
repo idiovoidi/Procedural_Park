@@ -248,3 +248,31 @@ Measured settings, median breeding over hands-off on the guard seeds:
 
 Over the 12 seeds (`BALANCE_SEEDS=1`), breeding over hands-off moved from a median of about 1.21
 to 1.16, and margin over food from about 0.49 to 0.43. Every rail still passes.
+
+## Employees
+
+Keepers, groomers and vets ([design/employees.md](design/employees.md)) are the coins' way out late in the
+game. The bot can hire and train (`staff: true` in its policy): it puts at most a quarter of its spare
+coins into one hire or one training. Medians over 8 seeds and 12 simulated hours:
+
+| Measure | Without | With employees |
+| --- | --- | --- |
+| Profit after food and wages, before hiring and training | 322,000 | 1,337,000 |
+| Profit in hour 2, 4, 8 and 12 (thousands) | 22, 27, 17, 13 | 64, 100, 122, 120 |
+| Spent on hiring and training | 0 | 1,231,000 |
+| Legend reached at minute | 210 | 117 |
+| Coins in hand at the end | 273,000 | 77,000 |
+| Most starving on any seed | 0.1% | 1.7% |
+
+How steeply training gets dearer decides the late game. Profit in one hour at hours 4, 8, 12 and 20,
+median of 6 seeds, in thousands:
+
+| Price and practice growth a level, bonus a level | 4 h | 8 h | 12 h | 20 h |
+| --- | --- | --- | --- | --- |
+| x1.5, x1.25, +5% | 61 | 45 | 38 | 39 |
+| x1.25, x1.1, +5% | 75 | 78 | 68 | 79 |
+| Chosen: x1.25, x1.1, +8% | 100 | 127 | 126 | 129 |
+
+With the first setting levels stopped coming after a few hours and income sank. With the chosen one it
+climbs, then holds: no runaway over 20 hours. `staffed.test.ts` guards it on five seeds over 8 hours.
+The rails above still use a bot without employees, so they are unchanged.

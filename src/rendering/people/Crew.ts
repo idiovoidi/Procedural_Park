@@ -12,8 +12,6 @@ import { rankOf } from './uniform'
 
 const W = GAME_CONFIG.ECONOMY.STAFF.WALK
 const CELL = GAME_CONFIG.PARK.CELL_SIZE_M
-/** Taken for a creature whose body is still to come. */
-const UNGROWN_SIDE_M = 0.4
 
 export interface CrewDeps {
   scene: THREE.Scene
@@ -52,10 +50,11 @@ export class Crew {
           return m.worker !== worker && Math.hypot(goal.x - at.x, goal.z - at.z) < W.ELBOW_ROOM_M
         }),
       creaturesIn: (penId) =>
-        deps.creaturesIn(penId).map(({ id, group }): Neighbour => {
+        deps.creaturesIn(penId).flatMap(({ id, group }): Neighbour[] => {
+          const trunk = trunkSize(group)
+          if (!trunk) return [] // its body is still to come: nobody brushes thin air
           const { x, z } = group.position
-          const side = trunkSize(group)?.side ?? UNGROWN_SIDE_M
-          return { id, x, z, yaw: group.rotation.y, reach: side + W.BESIDE_M }
+          return [{ id, x, z, yaw: group.rotation.y, reach: trunk.side + W.BESIDE_M }]
         }),
     }
     this.group.name = 'Employees'

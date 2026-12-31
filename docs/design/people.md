@@ -50,5 +50,6 @@ pose.update(dt, metresWalked) // the feet keep step with the ground
 
 ## Open questions
 
-- Keepers and assistants are still names in a menu. The figure is made to serve for them.
+- Employees use the figure, with movements of their own ([employees.md](employees.md)). The breeders'
+  assistant is still a name in a menu.
 - Friends still appear as simple shapes; they could be people too.

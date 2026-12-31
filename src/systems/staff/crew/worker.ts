@@ -6,7 +6,14 @@
  */
 
 import { GAME_CONFIG } from '@core/constants'
-import { type Cell, cellToWorld, type Pen, type PenGrid, type PropKind } from '@systems/park'
+import {
+  type Cell,
+  cellToWorld,
+  type Pen,
+  type PenGrid,
+  type PropKind,
+  worldToCell,
+} from '@systems/park'
 import type { Employee } from '../StaffSystem'
 import { findRoute, type Point, type Waypoint } from './route'
 
@@ -209,7 +216,10 @@ export class Worker {
         const at = { x: c.x + Math.sin(angle) * c.reach, z: c.z + Math.cos(angle) * c.reach }
         if (grid.getPenAtWorld(at.x, at.z)?.id === task.penId) inside.push(at)
       }
-      return inside.find((at) => !this.place.taken?.(this, at)) ?? inside[0] ?? { x: c.x, z: c.z }
+      // Best with nobody and nothing in the way
+      const clear = inside.filter((at) => grid.getProps(worldToCell(at.x, at.z)).length === 0)
+      const free = (at: Point) => !this.place.taken?.(this, at)
+      return clear.find(free) ?? clear[0] ?? inside[0] ?? { x: c.x, z: c.z }
     }
     if (!task.prop) return null
     const { prop } = task
