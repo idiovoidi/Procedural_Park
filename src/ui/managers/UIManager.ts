@@ -204,6 +204,11 @@ export class UIManager {
     this.staffPanel.setAudioCallbacks(callbacks)
   }
 
+  /** For a dialog built outside this class. */
+  public getAudioCallbacks(): UICallbacks {
+    return this.audioCallbacks
+  }
+
   private setupEventListeners() {
     const onClick = (id: string, action: () => void) =>
       document.getElementById(id)?.addEventListener('click', () => {
@@ -373,7 +378,7 @@ export class UIManager {
     this.prompt.show(view)
   }
 
-  public setOnPromptUse(use: () => void): void {
+  public setOnPromptUse(use: () => unknown): void {
     this.prompt.onUse = use
   }
 
