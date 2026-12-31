@@ -282,7 +282,7 @@ These change the shape of the game or need an outside service, so they wait for 
 ## Done since M7
 
 - [x] A soundtrack: music, background, creature voices, train and effects, with volumes and a mute
-  key (#PR)
+  key (#69)
 - [x] One fixed railway for each park, saved with it and clear of bought land (#66)
 - [x] Interface and building overhaul: one look for every screen, a view from above, drag-out pens,
   undo (#64)
