@@ -46,6 +46,8 @@ uniform float uFreq;
 uniform float uSize;
 uniform vec3 uMouth;
 uniform vec4 uRim;
+uniform vec3 uMiddle;
+uniform int uCells;
 varying vec4 vCoat;
 varying vec2 vLip;
 varying vec3 vRest;
@@ -87,6 +89,25 @@ vec3 cCells(vec3 p) {
   }
   return vec3(d1, d2, id);
 }
+// The same scatter as relief.ts sculpts into the skin, so painted edges lie on the sculpted ones
+vec3 cPlates(vec3 p) {
+  ivec3 base = ivec3(floor(p - 0.5));
+  float d1 = 9.0;
+  float d2 = 9.0;
+  float id = 0.0;
+  for (int i = 0; i < 8; i++) {
+    ivec3 c = base + ivec3(i & 1, (i >> 1) & 1, i >> 2);
+    uint h = uint(c.x * 0x27d4eb2d) ^ uint(c.y * 0x165667b1) ^ uint(c.z * 0x1b873593) ^ uint(uCells);
+    h = (h ^ (h >> 15)) * 0x85ebca6bu;
+    h = (h ^ (h >> 13)) * 0xc2b2ae35u;
+    h ^= h >> 16;
+    vec3 r = vec3(h & 1023u, (h >> 10) & 1023u, (h >> 20) & 1023u) / 1023.0;
+    vec3 to = p - vec3(c) - 0.22 - 0.56 * r;
+    float d = length(to);
+    if (d < d1) { d2 = d1; d1 = d; id = r.x; cToCell = to; } else if (d < d2) d2 = d;
+  }
+  return vec3(d1, d2, id);
+}
 float cEdge(float at, float v) {
   float w = max(fwidth(v), 0.02);
   return smoothstep(at - w, at + w, v);
@@ -114,6 +135,17 @@ float cPattern() {
     return max(ring, (1.0 - cEdge(0.2, c.x)) * 0.28);
   }
   return 0.0;
+}
+// Shell: growth rings on plates or ribs along wing cases, worn and flecked
+float cShell(out float shade) {
+  vec3 p = vRest / uSize;
+  float wide = fwidth(vLip.x);
+  float lines = clamp(-vLip.y * 1.05 - 0.05, 0.0, 1.0) * (1.0 - smoothstep(0.2, 0.6, wide));
+  float ring = 0.5 + 0.5 * cos(vLip.x * 6.2832);
+  float fade = 1.0 - smoothstep(0.25, 0.9, length(fwidth(p * 45.0)));
+  float fleck = (cNoise(p * 45.0) - 0.5) * fade;
+  shade = (pow(ring, 3.0) * -0.26 + 0.08) * lines + fleck * 0.16 + (cNoise(p * 9.0) - 0.5) * 0.2;
+  return (1.0 - pow(ring, 2.0)) * 0.55 * lines + fleck * 0.12;
 }
 // Height of the fine skin texture, about -1 to 1, fading out where it would shimmer
 float cGrain(out float shade) {
@@ -145,28 +177,35 @@ float cGrain(out float shade) {
     shade = ((lie - 0.5) * 0.3 + (edge - 0.8) * 0.07 + (c.z - 0.5) * 0.16) * fade + soft;
     return lie * 0.12 * fade;
   }
-  // Scales: small plates, each one's trailing edge raised a little
-  vec3 q = vec3(p.x * 46.0, p.y * 46.0, p.z * 36.0);
+  // Scales: plates with a thin dark edge, each one's rear edge raised a little
+  p += uMiddle;
+  vec3 q = vec3(p.x * 20.0, p.y * 20.0 + p.z * 4.0, p.z * 16.0 - p.y * 3.0);
   float fade = 1.0 - smoothstep(0.35, 1.1, length(fwidth(q)));
-  vec3 c = cCells(q);
-  float edge = smoothstep(0.0, 0.2, c.y - c.x);
+  vec3 c = cPlates(q);
+  float edge = smoothstep(0.0, 0.13, c.y - c.x);
   float lie = clamp(0.5 - cToCell.z * 0.8 - cToCell.y * 0.3, 0.0, 1.0);
-  shade = ((edge - 0.8) * 0.36 + (lie - 0.5) * 0.18 + (c.z - 0.5) * 0.12) * fade + soft;
+  shade = ((edge - 0.8) * 0.4 + (cNoise(p * 60.0) - 0.5) * 0.12) * fade + soft;
   return (edge * 0.16 + lie * 0.1) * fade;
 }
 `
 
 const FRAGMENT_COLOR = /* glsl */ `
 float cShade;
-float cHeight = cGrain(cShade) * vCoat.z;
+float cHeight;
+float cDeep = 1.0;
+if (vLip.y < -0.005) cHeight = cShell(cShade);
+else {
+  cHeight = cGrain(cShade) * vCoat.z;
+  cDeep = vCoat.z;
+}
 {
   float mask = vCoat.x > 0.01 ? cPattern() * vCoat.x : 0.0;
   // The pattern takes the light and shade of the coat under it
   float value = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
   diffuseColor.rgb = mix(diffuseColor.rgb, uPatternColor * clamp(0.65 + value, 0.6, 1.25), mask);
-  diffuseColor.rgb *= 1.0 + cShade * vCoat.z;
+  diffuseColor.rgb *= 1.0 + cShade * cDeep;
   float line = max(fwidth(vLip.x), 0.012);
-  float lips = (1.0 - smoothstep(line * 0.7, line * 2.0, abs(vLip.x))) * vLip.y;
+  float lips = (1.0 - smoothstep(line * 0.7, line * 2.0, abs(vLip.x))) * max(vLip.y, 0.0);
   diffuseColor.rgb = mix(diffuseColor.rgb, uMouth, lips);
 }
 `
@@ -176,7 +215,7 @@ roughnessFactor = mix(roughnessFactor, 0.12, vCoat.y);
 `
 
 const FRAGMENT_NORMAL = /* glsl */ `
-if (vCoat.z > 0.01) {
+if (cDeep > 0.01) {
   // Tilt the surface by the slope of its texture, as a bump map does
   vec3 cPx = dFdx(-vViewPosition);
   vec3 cPy = dFdy(-vViewPosition);
@@ -232,6 +271,9 @@ export type SkinOptions = {
   /** The creature's size multiplier, so texture and pattern scale with it. */
   size: number
   mouth: V3
+  /** Where the body's middle was when it was designed, and its scatter of scales (relief.ts). */
+  middle: V3
+  cells: number
   /** Colour and strength of the glow around its edges. */
   rim: { color: V3; strength: number }
   glow: { color: V3; strength: number }
@@ -258,6 +300,8 @@ export function createSkinMaterial(options: SkinOptions): THREE.MeshStandardMate
     },
     uFreq: { value: 3.6 + ((seed >>> 21) % 100) / 35 },
     uSize: { value: options.size },
+    uMiddle: { value: new THREE.Vector3(...options.middle) },
+    uCells: { value: options.cells },
     uMouth: { value: new THREE.Color(...options.mouth) },
     uRim: { value: new THREE.Vector4(...options.rim.color, options.rim.strength) },
   }
@@ -265,7 +309,7 @@ export function createSkinMaterial(options: SkinOptions): THREE.MeshStandardMate
     Object.assign(shader.uniforms, uniforms)
     injectCoat(shader)
   }
-  material.customProgramCacheKey = () => 'creature-coat-1'
+  material.customProgramCacheKey = () => 'creature-coat-3'
   material.userData.coat = uniforms
   return material
 }

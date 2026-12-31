@@ -20,7 +20,6 @@ export function growOrnaments(print: Blueprint): void {
   }
   if (anatomy.spineCount > 0 && anatomy.spineType !== 'none') growSpines(print)
   if (anatomy.furTufts) growMane(print)
-  if (anatomy.hasScales) growPlates(print)
   if (anatomy.archetype === 'crystalline') growCrystals(print)
 }
 

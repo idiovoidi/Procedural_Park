@@ -11,6 +11,7 @@ import type { PartFamily } from '@systems/creatures/genome/types'
 import type { Anatomy } from '@systems/creatures/types'
 import type { Coat } from './coat'
 import { type FieldGrid, Flesh, type FleshShape, type Focus, readField } from './field'
+import type { ShellPatch } from './relief'
 import type { Paint, Pull, Surface } from './surface'
 import { addScaled, clamp, normalize, smoothstep, type V3 } from './vec'
 
@@ -129,6 +130,9 @@ export class Blueprint {
   grain = 1
   /** Flat facets instead of smooth skin, for bodies of stone. */
   faceted = false
+  /** Shells that grow from the skin, and the line they follow if not the usual one. */
+  readonly shells: ShellPatch[] = []
+  spine: V3[] | null = null
 
   constructor(anatomy: Anatomy, coat: Coat, roll: (family: PartFamily) => Random) {
     this.anatomy = anatomy

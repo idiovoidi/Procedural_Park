@@ -15,6 +15,8 @@ import { type FieldMesh, growField, meshField } from './field'
 import { createSkinMaterial, type SkinKind } from './material'
 import { growOrnaments } from './ornaments'
 import { growPlan } from './plans'
+import { type BodyPlace, sculpt } from './sculpt'
+import { planRelief, shellLook } from './shell'
 import { Surface } from './surface'
 import { cross, normalize, smoothstep, type V3 } from './vec'
 
@@ -37,10 +39,11 @@ export type CreatureModel = {
 }
 
 function skinKind(anatomy: Anatomy): SkinKind {
+  if (anatomy.bodyPlan === 'hexapod') return 'smooth'
   if (anatomy.hasScales) return 'scales'
   switch (anatomy.archetype) {
     case 'terrestrial':
-      return anatomy.bodyPlan === 'hexapod' || anatomy.bodyPlan === 'serpent' ? 'scales' : 'fur'
+      return anatomy.bodyPlan === 'serpent' ? 'scales' : 'fur'
     case 'aerial':
       return anatomy.wingCount > 0 && anatomy.wingType === 'membrane' ? 'fur' : 'feathers'
     default:
@@ -48,7 +51,12 @@ function skinKind(anatomy: Anatomy): SkinKind {
   }
 }
 
-function buildMaterial(anatomy: Anatomy, coat: Coat, size: number): THREE.MeshStandardMaterial {
+function buildMaterial(
+  anatomy: Anatomy,
+  coat: Coat,
+  size: number,
+  middle: V3
+): THREE.MeshStandardMaterial {
   const { archetype, genes } = anatomy
   const spirit = archetype === 'ethereal'
   const crystal = archetype === 'crystalline'
@@ -63,6 +71,8 @@ function buildMaterial(anatomy: Anatomy, coat: Coat, size: number): THREE.MeshSt
     opacity: spirit ? 0.86 : 1,
     size,
     mouth: coat.mouth,
+    middle,
+    cells: anatomy.patternSeed | 0,
     rim: {
       color: spirit ? coat.accent : coat.belly,
       strength: spirit ? 0.75 : crystal ? 0.22 : wet ? 0.12 : 0.07,
@@ -96,17 +106,19 @@ export function buildCreatureModel(
   const body = meshField(grid)
   const skin = new Skin(print, grid)
   if (print.faceted) breakIntoFacets(body)
-  const furShare = new Float32Array(anatomy.furTufts ? body.positions.length / 3 : 0)
+  const furShare: number[] = []
+  const where: BodyPlace = { far: [], face: [], fold: [] }
   for (let i = 0; i < body.positions.length; i += 3) {
     const p: V3 = [body.positions[i], body.positions[i + 1], body.positions[i + 2]]
     const n: V3 = [body.normals[i], body.normals[i + 1], body.normals[i + 2]]
     const read = skin.read(p)
+    const fold = skin.fold(p, n)
     const paint = skinPaint(
       coat,
       {
         up: n[1],
         far: read.far,
-        fold: skin.fold(p, n),
+        fold,
         face: read.face,
         grain: print.grain * (1 - 0.35 * read.face),
         flow: read.flow,
@@ -115,15 +127,24 @@ export function buildCreatureModel(
       print.gloss
     )
     surface.vertex(p, n, paint, read.pull)
+    where.far.push(read.far)
+    where.face.push(read.face)
+    where.fold.push(fold)
     if (anatomy.furTufts) {
-      furShare[i / 3] = (1 - 0.72 * read.face) * (1 - smoothstep(0.35, 0.9, read.far))
+      furShare.push((1 - 0.72 * read.face) * (1 - smoothstep(0.35, 0.9, read.far)))
     }
   }
   for (const i of body.indices) surface.solid.push(i)
+  const relief = planRelief(print)
+  if (relief) {
+    const fine = sculpt(surface, grid, relief, where, shellLook(print))
+    surface.solid.length = 0
+    for (const i of fine) surface.solid.push(i)
+  }
   const skinTriangles = surface.solid.length / 3
   for (const finish of print.finishes) finish(surface, skin)
 
-  return assemble(print, surface, buildMaterial(anatomy, coat, size), size, skinTriangles, furShare)
+  return assemble(print, surface, buildMaterial(anatomy, coat, size, middleOf(print)), size, skinTriangles, Float32Array.from(furShare))
 }
 
 /** Give every triangle its own corners and one flat normal, in place. */
