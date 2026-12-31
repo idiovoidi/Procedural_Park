@@ -290,17 +290,17 @@ const EFFECTS: Readonly<Record<SoundEffect, (kit: Kit) => void>> = {
 
   // The shop: the bell over the counter, a hummed hello, and paper round what was bought
   shop_bell: ({ hit, rand }) => {
-    hit('bell', { gain: 0.07, rate: 1.32 * vary(rand, 0.02), echo: 0.3 })
-    hit('bell', { gain: 0.045, at: 0.16, rate: 1.48 * vary(rand, 0.02), echo: 0.3 })
+    hit('bell', { gain: 0.14, rate: 1.32 * vary(rand, 0.02), echo: 0.3 })
+    hit('bell', { gain: 0.09, at: 0.16, rate: 1.48 * vary(rand, 0.02), echo: 0.3 })
   },
   greet: ({ hit, rand }) => {
-    // Two or three rising syllables behind closed lips
+    // Two or three rising syllables behind closed lips, once the bell has rung
     const count = rand() < 0.5 ? 2 : 3
     for (let i = 0; i < count; i++) {
       const rate = (0.72 + i * 0.09) * vary(rand, 0.03)
       hit('voices:63', {
         gain: 0.2,
-        at: i * 0.21,
+        at: 0.55 + i * 0.21,
         offset: 0.4 + i * 0.5,
         rate: rate * 0.94,
         rateTo: rate * 1.05,
