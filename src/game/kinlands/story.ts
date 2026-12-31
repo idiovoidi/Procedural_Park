@@ -1,5 +1,14 @@
 import { generateSpeciesName } from '@systems/creatures'
-import { AGES, type Evolution, type Kind, REGIONS, type RegionId, SITES } from '@systems/evolution'
+import {
+  AGES,
+  type Evolution,
+  type Journey,
+  type Kind,
+  REGIONS,
+  type Reason,
+  type RegionId,
+  SITES,
+} from '@systems/evolution'
 
 /** What happened between two visits, most telling first, in plain words. */
 export interface News {
@@ -12,7 +21,7 @@ export interface News {
 export const nameOf = (world: Evolution, kind: Kind) => generateSpeciesName(world.portrait(kind))
 
 export const countOf = (world: Evolution, id: number) =>
-  world.state.camps.reduce((n, c) => n + c.members.filter((m) => m.kind === id).length, 0)
+  world.groups().reduce((n, c) => n + c.members.filter((m) => m.kind === id).length, 0)
 
 /** Regions a kind camps in, the busiest first. */
 export function homesOf(world: Evolution, id: number): RegionId[] {
@@ -32,6 +41,41 @@ export function lineOf(world: Evolution, kind: Kind): Kind[] {
     line.unshift(at)
   }
   return line
+}
+
+const REASONS: Readonly<Record<Reason, string>> = {
+  room: 'Looking for room',
+  crowded: 'Too crowded at home',
+  hungry: 'Not enough to eat at home',
+  suited: 'Their bodies suited it better',
+  danger: 'Driven out by hunters',
+}
+
+/** The regions a journey led from and to: to where it was headed, for one that never got there. */
+export function endsOf(journey: Journey): { from: RegionId; to: RegionId } {
+  const { route, goal, fate } = journey
+  const arrived = fate === 'settled' || fate === 'joined'
+  const end = arrived ? route[route.length - 1] : goal
+  return { from: SITES[route[0]].region, to: SITES[end].region }
+}
+
+/** One journey in two lines: who went where, and how it went. */
+export function tellJourney(world: Evolution, journey: Journey): { what: string; how: string } {
+  const kind = world.kind(journey.kind)
+  const who = kind ? nameOf(world, kind) : 'Travellers'
+  const { from, to } = endsOf(journey)
+  const became = journey.became >= 0 && world.kind(journey.became)
+  const ends: Record<Journey['fate'], string> = {
+    walking: `${journey.went} on the way`,
+    settled: `${journey.came} of ${journey.went} settled`,
+    joined: `${journey.came} of ${journey.went} moved in with their kin`,
+    back: 'They turned back',
+    lost: 'None of them made it',
+  }
+  return {
+    what: `${who}: ${REGIONS[from].name} to ${REGIONS[to].name}`,
+    how: `${REASONS[journey.why]}. ${ends[journey.fate]}${became ? `, and became the ${nameOf(world, became)}` : ''}`,
+  }
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
@@ -59,12 +103,24 @@ export function newsSince(world: Evolution, season: number): News {
     const kind = world.kind(e.kind)
     return (e.type === 'arrived' || e.type === 'kind') && kind?.form.temperament === 'aggressive'
   })
+  const moves = world.state.journeys
+    .filter((j) => j.ended > season && (j.fate === 'settled' || j.fate === 'joined'))
+    .sort((a, b) => b.came - a.came)
+  const [move] = moves
+  const mover = move && world.kind(move.kind)
+  if (mover) {
+    const { from, to } = endsOf(move)
+    const more = moves.length - 1
+    lines.push(
+      `${move.came} ${nameOf(world, mover)}s moved from ${REGIONS[from].name} to ${REGIONS[to].name}${more > 0 ? `, and ${plural(more, 'other group')} moved too` : ''}`
+    )
+  }
   if (hunters.some((e) => world.kind(e.kind)?.died === -1)) lines.push('Hunters are about')
   const settled = new Set(events.filter((e) => e.type === 'settled').map((e) => e.region))
   const reached = [...settled].filter(
     (r): r is RegionId => r !== null && world.state.camps.some((c) => SITES[c.site].region === r)
   )
-  if (reached.length > 0) {
+  if (reached.length > 0 && !mover) {
     lines.push(`Camps have spread to ${list(reached.map((r) => REGIONS[r].name))}`)
   }
   const lost = events.filter((e) => e.type === 'lost').length

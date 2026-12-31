@@ -75,7 +75,11 @@ export class HudManager {
     ui.showPrompt(
       build.isActive()
         ? null
-        : (this.atGlobe() ?? this.atStone() ?? this.creatureAhead() ?? this.hint())
+        : (this.atGlobe() ??
+            this.atStone() ??
+            this.creatureAhead() ??
+            this.nearTravellers() ??
+            this.hint())
     )
   }
 
@@ -93,6 +97,12 @@ export class HudManager {
   /** Beside a story stone in the Kinlands. */
   private atStone(): PromptView | null {
     const text = this.systems.kinlands.prompt()
+    return text ? { kind: 'use', key: this.systems.input.isPadConnected() ? 'B' : 'E', text } : null
+  }
+
+  /** A herd going past in the Kinlands. */
+  private nearTravellers(): PromptView | null {
+    const text = this.systems.kinlands.passing()
     return text ? { kind: 'use', key: this.systems.input.isPadConnected() ? 'B' : 'E', text } : null
   }
 

@@ -12,6 +12,7 @@ import {
   saveWorld,
 } from '@systems/evolution'
 import {
+  type BoardJourney,
   type BoardKind,
   type BoardPicture,
   KinlandsBoard,
@@ -21,7 +22,8 @@ import type { GameSystems } from '../SystemsCoordinator'
 import { CampField, kindColor } from './camps'
 import { Herd } from './herd'
 import { Portraits } from './portraits'
-import { countOf, homesOf, lineOf, nameOf, newsSince } from './story'
+import { countOf, homesOf, lineOf, nameOf, newsSince, tellJourney } from './story'
+import { Ways } from './ways'
 
 const { SEASON_TICKS, MAX_CATCH_UP } = EVOLUTION
 
@@ -29,6 +31,8 @@ const { SEASON_TICKS, MAX_CATCH_UP } = EVOLUTION
 const SEASONS_A_FRAME = 8
 /** How near a story stone the player must stand to read it. */
 const READ_RANGE_M = 4.6
+/** How near travellers have to pass to be asked about. */
+const MEET_RANGE_M = 7
 /** Away for fewer seasons than this, nothing is worth reporting. */
 const NEWS_AFTER = 8
 /** The most telling lines of news shown at once. */
@@ -62,6 +66,7 @@ export class KinlandsSession {
   private readonly news = new KinlandsNews()
   private readonly portraits = new Portraits()
   private chosen = -1
+  private paths: Ways | null = null
   /** The season the news on the board counts from. */
   private newsFrom = -1
 
@@ -100,6 +105,7 @@ export class KinlandsSession {
     for (let i = 0; i < SEASONS_A_FRAME && this.ticks >= SEASON_TICKS; i++) this.season()
     if (!this.camps || !this.herd) return
     if (this.camps.update(dt)) this.light()
+    this.herd.setClock(this.ticks / SEASON_TICKS)
     this.herd.setNight(this.systems.scene.getDayNightMode() === 'night')
     const at = this.systems.camera.getPlayerPosition()
     this.herd.update(dt, { x: at.x, z: at.z })
@@ -123,15 +129,21 @@ export class KinlandsSession {
     const { scene, creatures, camera } = this.systems
     const { terrainSystem } = scene
     const heightAt = (x: number, z: number) => terrainSystem.getFloorHeightAt(x, z)
-    this.camps = new CampField(this.world, heightAt, terrainSystem.getGround())
+    this.paths = null
+    const ways = this.ways()
+    this.camps = new CampField(this.world, heightAt, terrainSystem.getGround(), ways)
     scene.scene.add(this.camps.group)
     this.camps.sync(true)
     this.light()
-    this.herd = new Herd(this.world, {
-      spawn: (genome, x, z) => creatures.addWild(genome, x, z),
-      remove: (creature) => creatures.removeCreature(creature),
-      heightAt,
-    })
+    this.herd = new Herd(
+      this.world,
+      {
+        spawn: (genome, x, z) => creatures.addWild(genome, x, z),
+        remove: (creature) => creatures.removeCreature(creature),
+        heightAt,
+      },
+      ways
+    )
     const at = camera.getPlayerPosition()
     this.herd.arrive({ x: at.x, z: at.z })
     this.greet()
@@ -208,6 +220,20 @@ export class KinlandsSession {
     return kind ? `Read the story of the ${nameOf(this.world, kind)}` : null
   }
 
+  /** What a herd on its way past is up to. */
+  public passing(): string | null {
+    const trek = this.travellersHere()
+    const kind = trek && this.world.kind(trek.kind)
+    if (!kind) return null
+    const { region } = SITES[trek.route[trek.route.length - 1]]
+    return `See why the ${nameOf(this.world, kind)}s are going to ${REGIONS[region].name}`
+  }
+
+  private travellersHere() {
+    const at = this.systems.camera.getPlayerPosition()
+    return this.herd?.passing({ x: at.x, z: at.z }, MEET_RANGE_M) ?? null
+  }
+
   /** The use key while the arrival card is up opens the board. */
   public readNews(): boolean {
     return this.news.follow()
@@ -215,8 +241,13 @@ export class KinlandsSession {
 
   public use(): boolean {
     const camp = this.campHere()
-    if (!camp) return false
-    this.openBoard(camp.kind)
+    if (camp) {
+      this.openBoard(camp.kind)
+      return true
+    }
+    const trek = this.travellersHere()
+    if (!trek) return false
+    this.openBoard(trek.kind, trek.id)
     return true
   }
 
@@ -226,7 +257,7 @@ export class KinlandsSession {
     return this.camps.campAt(at.x, at.z, READ_RANGE_M)
   }
 
-  public openBoard(kind = this.commonest()?.id ?? -1): void {
+  public openBoard(kind = this.commonest()?.id ?? -1, journey = -1): void {
     this.news.hide()
     if (!this.board) {
       this.board = new KinlandsBoard()
@@ -252,6 +283,7 @@ export class KinlandsSession {
       })
     }
     this.chosen = kind
+    this.board.focus(journey)
     this.renderBoard()
     this.board.open()
   }
@@ -266,6 +298,7 @@ export class KinlandsSession {
       age: AGES[state.age],
       news: newsSince(world, this.newsFrom).lines.slice(0, NEWS_LINES),
       pictures: this.pictures(),
+      journeys: this.journeys(),
       kinds: living.slice(0, KINDS_SHOWN).map((k) => ({
         id: k.id,
         name: nameOf(world, k),
@@ -296,6 +329,30 @@ export class KinlandsSession {
         }
       }),
     }))
+  }
+
+  private journeys(): BoardJourney[] {
+    const { world } = this
+    return world.state.journeys.map((journey) => {
+      const kind = world.kind(journey.kind)
+      return {
+        id: journey.id,
+        set: journey.set,
+        ended: journey.ended,
+        lost: journey.fate === 'lost',
+        color: css(kind ? kindColor(kind) : 0x9a958c),
+        way: journey.route
+          .slice(1)
+          .flatMap((site, i) => this.ways().trace(journey.route[i], site, 6)),
+        ...tellJourney(world, journey),
+      }
+    })
+  }
+
+  /** The ways between camps as they lie over this land. */
+  private ways(): Ways {
+    this.paths ??= new Ways((x, z) => this.systems.scene.terrainSystem.getFloorHeightAt(x, z))
+    return this.paths
   }
 
   private describe(kind: Kind): BoardKind {
@@ -340,10 +397,26 @@ export class KinlandsSession {
 
   /** Why a creature can't be crated, or null if it can. */
   public refusal(creature: CreatureInstance): string | null {
-    if (!this.herd?.bodyOf(creature)) return null
-    return this.world.canTake(creature.genome.seed)
-      ? null
+    const body = this.herd?.bodyOf(creature)
+    if (!body || this.world.canTake(creature.genome.seed)) return null
+    const travels = this.world.state.treks.some((t) => t.id === body.campId)
+    return travels
+      ? 'They need everyone they have left on the way. Wait until they settle'
       : 'This camp is too small to lose anyone. Try a bigger one'
+  }
+
+  /**
+   * Something hurt a creature here, or killed it. Its camp remembers: after a few deaths they
+   * leave for somewhere safer. For whatever deals the harm to call; hunting among the creatures
+   * themselves already counts.
+   */
+  public onHurt(creature: CreatureInstance, died: boolean): void {
+    if (!this.herd?.bodyOf(creature)) return
+    const { seed } = creature.genome
+    this.world.frighten(seed, died ? 1 : 0.25)
+    if (!died) return
+    this.herd.release(creature)
+    this.world.take(seed)
   }
 
   public onCrated(creature: CreatureInstance): void {

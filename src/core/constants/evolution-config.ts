@@ -60,10 +60,50 @@ export const EVOLUTION = {
     /** Seasons a camp must stay full before it grows, or thin before it shrinks. */
     GROW_SEASONS: 5,
     /** A full camp sends explorers out with this chance a season; this many go. */
-    EXPLORE_CHANCE: 0.3,
     EXPLORERS: 3,
     /** Chance a season that one creature moves in with a neighbouring camp of its own kind. */
     VISIT_CHANCE: 0.12,
+  },
+
+  /** Groups on the move from one place to another, a stretch of way each season. */
+  TREK: {
+    /** How often a camp looks at whether it would live better elsewhere, in seasons. */
+    THINK_EVERY: 4,
+    /** Seasons before a camp sends off another group. */
+    REST: 24,
+    /** The most groups walking between regions at once. */
+    AT_ONCE: 5,
+    /** The longest way anyone sets out on, in stretches. */
+    FAR: 7,
+    PARTY: [3, 6],
+    /** A camp this small goes as a whole, when it has to go. */
+    WHOLE: 6,
+    /** Less than this share of what it needs, and a camp is hungry. */
+    HUNGRY: 0.7,
+    /** Fear past this makes a camp leave. It fades by this share each season. */
+    AFRAID: 0.75,
+    FEAR_FADES: 0.8,
+    FEAR_PER_KILL: 0.2,
+    /** How much better life elsewhere must look, for each reason to go. */
+    BETTER: { room: 0, crowded: 1, hungry: 0.8, suited: 1.15, danger: 0.5 },
+    /** Chance of going once there is a reason and somewhere to go. */
+    GO: { room: 0.3, crowded: 0.6, hungry: 0.4, suited: 0.6, danger: 0.9 },
+    /** Chance for each walker to be lost on a stretch, and how much hard country and hunters add. */
+    RISK: 0.03,
+    HARD_COUNTRY: 0.2,
+    HUNTERS: 0.07,
+    /** Finding the place taken, a group tries this many others before it gives up. */
+    TRIES: 3,
+    /** Journeys kept for the map and the story. */
+    REMEMBER: 70,
+  },
+  /** Scouting beyond the camp. How each temperament does it is in `HABITS`. */
+  PATROL: {
+    CHANCE: 0.4,
+    /** Chance that a patrol which runs into hunters loses one of its own. */
+    LOST: 0.06,
+    /** How much harder hunters find it to surprise a camp whose patrol has just been round. */
+    WATCHED: 0.8,
   },
 
   KIND: {

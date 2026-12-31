@@ -1,12 +1,14 @@
 import { denSpots } from '@rendering/world/kin-camp'
 import type { CreatureInstance } from '@systems/creatures'
 import type { CreatureDrive } from '@systems/creatures/types'
-import { Evolution, SITES } from '@systems/evolution'
+import { Evolution, HABITS, NEIGHBOURS, SITES, T } from '@systems/evolution'
 import { WATER_LEVEL } from '@systems/terrain/terrain-height'
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { mouthOf } from './camps'
 import { HERD, Herd } from './herd'
+import { wakes } from './patrol'
+import { Ways } from './ways'
 
 const SEED = 7707
 
@@ -51,7 +53,7 @@ describe('the herd near the player', () => {
     expect(herd.count()).toBeGreaterThan(3)
     expect(herd.count()).toBeLessThanOrEqual(HERD.MAX_BODIES)
     expect(alive.size).toBe(herd.count())
-    const members = new Set(world.state.camps.flatMap((c) => c.members.map((m) => m.seed)))
+    const members = new Set(world.groups().flatMap((c) => c.members.map((m) => m.seed)))
     for (const { genome } of alive) expect(members.has(genome.seed)).toBe(true)
   })
 
@@ -96,7 +98,7 @@ describe('the herd near the player', () => {
       live(6, 0.2)
     }
     live(20, 0.2)
-    const members = new Set(world.state.camps.flatMap((c) => c.members.map((m) => m.seed)))
+    const members = new Set(world.groups().flatMap((c) => c.members.map((m) => m.seed)))
     for (const body of herd.list()) expect(members.has(body.member.seed)).toBe(true)
     expect(alive.size).toBe(herd.count())
     expect(herd.count()).toBeLessThanOrEqual(HERD.MAX_BODIES)
@@ -161,5 +163,89 @@ describe('the herd near the player', () => {
     creature.drive = theirs
     live(3)
     expect(creature.drive).toBe(theirs)
+  })
+})
+
+describe('patrols near the player', () => {
+  it('go round the camp and come home again', () => {
+    const { world, herd, alive, at, live, busiest } = setUp()
+    const site = SITES[busiest.site]
+    herd.arrive(at)
+    let out = 0
+    let furthest = 0
+    for (let i = 0; i < 400; i++) {
+      live(0.5)
+      const party = [...herd.list()].filter((b) => b.task.kind === 'patrol')
+      if (party.length > 0) out++
+      for (const b of party) {
+        const { x, z } = b.creature.anchor
+        if (b.campId === busiest.id)
+          furthest = Math.max(furthest, Math.hypot(x - site.x, z - site.z))
+      }
+    }
+    expect(out).toBeGreaterThan(20)
+    expect(out).toBeLessThan(400)
+    const { temperament } = world.kind(busiest.kind)?.form ?? { temperament: 'shy' as const }
+    expect(furthest).toBeLessThan(HABITS[temperament].range[1] + 12)
+    expect(alive.size).toBe(herd.count())
+  })
+
+  it('leave the going round to big eyes at night', () => {
+    const { world } = setUp()
+    const member = { ...world.state.camps[0].members[0] }
+    const eyes = (share: number) => {
+      const traits = member.traits.slice()
+      traits[T.eye] = share * 255
+      return { ...member, traits }
+    }
+    expect(wakes(eyes(0.95), true)).toBe(true)
+    expect(wakes(eyes(0.95), false)).toBe(false)
+    expect(wakes(eyes(0.3), true)).toBe(false)
+    expect(wakes(eyes(0.3), false)).toBe(true)
+  })
+})
+
+describe('a group on its way to another region', () => {
+  function onTheWay() {
+    const all = setUp(150)
+    const { world } = all
+    const far = () => world.state.treks.find((t) => t.why !== 'room' && t.leg < t.route.length - 1)
+    for (let i = 0; i < 500 && !far(); i++) world.step()
+    const trek = far()
+    if (!trek) throw new Error('Nobody travelled')
+    return { ...all, trek }
+  }
+
+  it('walks past the player, along the way, together', () => {
+    const { herd, trek } = onTheWay()
+    herd.setClock(0.4)
+    const from = herd.placeOf(trek)
+    herd.arrive(from)
+    const walkers = [...herd.list()].filter((b) => b.campId === trek.id)
+    expect(walkers.length).toBe(trek.members.length)
+    for (const { creature } of walkers) {
+      const { x, z } = creature.anchor
+      expect(Math.hypot(x - from.x, z - from.z)).toBeLessThan(25)
+    }
+    expect(herd.passing(from, 7)).toBe(trek)
+    expect(herd.passing({ x: from.x + 200, z: from.z }, 7)).toBeNull()
+    herd.setClock(0.6)
+    herd.update(0.1, from)
+    const to = herd.placeOf(trek)
+    expect(Math.hypot(to.x - from.x, to.z - from.z)).toBeGreaterThan(0.5)
+  })
+
+  it('keeps to dry ground', () => {
+    const wet = (x: number, z: number) => (Math.hypot(x, z) < 6 ? WATER_LEVEL - 2 : 1)
+    const ways = new Ways(wet)
+    for (const [from, near] of NEIGHBOURS.entries()) {
+      for (const to of near) {
+        for (const spot of ways.trace(from, to, 24)) {
+          if (Math.hypot(SITES[from].x, SITES[from].z) < 12) continue
+          if (Math.hypot(SITES[to].x, SITES[to].z) < 12) continue
+          expect(wet(spot.x, spot.z)).toBeGreaterThan(WATER_LEVEL)
+        }
+      }
+    }
   })
 })

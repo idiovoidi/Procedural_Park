@@ -21,7 +21,7 @@ at **Keeper**, for **1,500 coins and 6 species**.
 | Away for hours | caught up on return, at most 960 seasons (8 hours) | |
 
 - The far layer decides who is born, dies and moves. The near layer acts it out: the young come out of
-  a den, the old walk back into one, hunters chase, explorers set off on foot to their new camp.
+  a den, the old walk back into one, hunters chase, patrols go their rounds and travellers pass on foot.
 - It works the other way too: how well the creatures near you forage counts in their next season.
 - Nobody changes shape in view. A new kind begins with the young.
 - Camps go up and down one a frame, so a season passing never stutters.
@@ -50,10 +50,54 @@ at **Keeper**, for **1,500 coins and 6 species**.
 2. Those who suit the place eat better, die less and leave more young.
 3. When a whole camp has drifted past what its body plan can show (wings,
    horns, scales, a bigger size), its young are a **new kind**, with its own name in the codex.
-4. A full camp sends three explorers to a free site, up to 30 in all. If they reach another region, the
-   place starts working on them.
+4. A full camp sends three explorers to a free site nearby, up to 30 in all. When a place no longer
+   suits a camp, a group of them **migrates** to another region, and the new place starts working on
+   them. The ones who stayed and the ones who left grow apart until they are two kinds.
 
 If hardly anyone is left, newcomers wander in from beyond the map, so the land never stays empty.
+
+## Patrols
+
+Every camp sends some of its grown members out to look round. They only know the country they have
+seen, and nobody migrates to a place no patrol has been.
+
+| Temperament | How far it scouts | Near the player: how far out, how many | Meeting a stranger |
+| --- | --- | --- | --- |
+| Shy | 2 camp sites | 9 to 14 m, 3 | turns for home |
+| Playful | 3 | 12 to 22 m, 3 | comes for a closer look |
+| Territorial | 3 | 13 to 20 m, 4 | stands its ground |
+| Curious | 4 | 16 to 30 m, 2 | comes for a closer look |
+| Aggressive | 5 | 22 to 38 m, 3 | stands its ground |
+
+- Kinds with very big eyes go round at night, all others by day.
+- Near you they walk it: in file from stop to stop, looking about, and home again. A stranger is another
+  kind, or you.
+- Far away only the result counts: a place scouted, hunters met (the camp takes fright), or one lost.
+
+## Migration
+
+Every 4 seasons a camp of 3 or more asks whether it would live better elsewhere, among the free sites
+its patrols know. A camp that sent a group out waits 24 seasons.
+
+| Reason | When |
+| --- | --- |
+| Crowded | no free site left close to home |
+| Hungry | not enough to eat at home |
+| Suited | their bodies fit another region better |
+| Danger | hunters, or a player who kills there: fear builds up, fades, and in the end they all consider leaving |
+
+1. Three to six set off, from camp site to camp site, one stretch each season.
+2. Every stretch costs lives: a little always, more in country that doesn't suit them, more past
+   hunters. A group of one doesn't make it.
+3. They settle if the place is still free, move in with their own kind, look further, or turn back.
+
+- **On the ground** they walk in file with the young in the middle, along a real way that keeps to dry
+  land. Faint paths show the ways used in the last 90 seasons. `E` near a herd says why it is moving.
+- **On the board** the map draws each journey as an arrow, or a cross where it failed, at the season
+  you have wound back to. The list says who, from where to where, when, why and how many arrived.
+- **On arrival** the card names the latest move.
+- A camp that is left stays on record until someone settles there again, with who lived there, how big
+  it was and since when.
 
 ## What the player sees
 
@@ -73,19 +117,25 @@ If hardly anyone is left, newcomers wander in from beyond the map, so the land n
 - **Feed** one: besides trust, it is well fed for 4 seasons and raises more young. Keep feeding the
   odd one out and you steer where a line goes.
 - **Crate** one: it leaves its camp for good. A camp of 3 or fewer won't give anyone up.
+- **Scare** them, once something can hurt a wild creature: `KinlandsManager.onHurt(creature, died)`
+  tells the camp. After a few deaths they leave.
 - Evolved creatures sell for **less** than founders from any other map (on average 40 to 90 coins,
   against 105 in Greenwood and 186 in the Cinderlands), so there is nothing to farm. They are worth
   having for the codex, contracts and breeding.
 
 ## Does it hold up?
 
-Twenty-one worlds, 1,500 seasons each (12.5 hours of play):
+Twelve worlds, 900 seasons each (7.5 hours of play):
 
 | | Lowest | Highest |
 | --- | --- | --- |
-| Creatures | 21 | 300 |
-| Kinds alive at once | 3 | 20 |
-| Share that hunts, on average | 2% | 10% |
+| Creatures | 24 | 242 |
+| Kinds alive at once | 3 | 18 |
+| Share that hunts, on average | 2% | 24% |
+| Migrations | 64 | 127 |
+| Migrations nobody came back from | 8% | 16% |
+| Travellers who arrive | 58% | 69% |
+| New kinds founded by migrants | 0 | 13 |
 
 `evolution.test.ts` keeps guard on this: nobody takes over, regions pull bodies apart, saves carry on
 exactly, and a long absence is cheap.

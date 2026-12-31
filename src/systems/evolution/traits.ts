@@ -242,13 +242,45 @@ export function nextForm(form: Form, mean: ArrayLike<number>, seed: number): For
     changed = true
   }
 
-  return changed ? next : form
+  return changed ? tidyForm(next) : form
+}
+
+/**
+ * Take off whatever the rules for bodies don't allow together (see `validateGenome`), so that no
+ * change, and no old save, leaves a kind that can't be grown.
+ */
+export function tidyForm(form: Form): Form {
+  const plan = BODY_PLANS[form.bodyPlan]
+  const next = structuredClone(form)
+  if (!plan.archetypes[next.archetype]) {
+    const allowed = Object.keys(plan.archetypes) as Form['archetype'][]
+    next.archetype = allowed[0]
+  }
+  if (!plan.torso.some(([shape]) => shape === next.torsoShape)) next.torsoShape = plan.torso[0][0]
+  next.locomotion = plan.locomotion
+  next.limbSets = next.limbSets.filter((set) =>
+    plan.limbs.some((r) => r.layout === set.layout && r.type.some(([type]) => type === set.type))
+  )
+  if (plan.wingChance === 0) next.wings.pairs = 0
+  if (plan.tailChance === 0) next.tails.count = 0
+  if (!next.head.present) {
+    next.head.eyeCount = 0
+    next.horns.count = 0
+    next.ears.count = 0
+    next.antennae.count = 0
+  }
+  if (next.horns.count > 0) next.antennae.count = 0
+  if (next.spines.type === 'tail' && next.tails.count === 0) next.spines.type = 'none'
+  if (next.spines.type === 'none') next.spines.count = 0
+  return next
 }
 
 /** The great leaps: a body that no longer uses its legs loses them; one that lives on the wing flies. */
 function changePlan(form: Form, mean: ArrayLike<number>): boolean {
   const walks = form.bodyPlan === 'quadruped' || form.bodyPlan === 'biped'
-  if (walks && mean[T.limb] < 0.12 && mean[T.length] > 0.68) {
+  // Creatures of the air or of crystal keep their legs: no serpent is made of either
+  const allowed = BODY_PLANS.serpent.archetypes[form.archetype] !== undefined
+  if (walks && allowed && mean[T.limb] < 0.12 && mean[T.length] > 0.68) {
     form.bodyPlan = 'serpent'
     form.locomotion = 'slither'
     form.torsoShape = 'segmented'

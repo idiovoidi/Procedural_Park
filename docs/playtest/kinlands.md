@@ -18,6 +18,16 @@ species, from the globe on the plaza or the Travel menu (`3`).
 2. Play for ten minutes, or close the game for a few hours.
 3. Travel back. The card says how many seasons went by and what is new.
 
+## Patrols and migration
+
+1. Stay near a camp for a minute or two. A few should leave together, walk round, stop to look about and
+   come home. Step in their way: shy ones turn back, curious ones come closer.
+2. Open the board. **Journeys** lists the latest moves; tap one to see its route on the map.
+3. Wind the map back and press **Play**: arrows should appear as groups move, crosses where they failed.
+4. When a journey says "on the way", walk its route until you meet the herd. `E` beside it says why it
+   is moving.
+5. Visit where they settled an hour later. They should have begun to look different from those at home.
+
 ## Watch for
 
 - Creatures popping up or vanishing in plain sight, or walking through dens or water.

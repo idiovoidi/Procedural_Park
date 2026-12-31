@@ -21,7 +21,7 @@ import type { CreatureCollection } from '../components/creature-collection'
 import { CurrencyDisplay } from '../components/currency-display'
 import { FoodInventory } from '../components/food-inventory'
 import type { FoodStore } from '../components/food-store'
-import { Gallery } from '../components/gallery'
+import type { Gallery, Photo } from '../components/gallery'
 import type { MapPanel, MapPanelCallbacks, MapPanelView } from '../components/map-panel'
 import type { MarketPanel, MarketPanelCallbacks, MarketView } from '../components/market-panel'
 import { MiniMap } from '../components/mini-map'
@@ -64,7 +64,9 @@ export type LazyBreedingPanel = LazyBalancePanel<
 >
 
 export class UIManager {
-  private gallery: Gallery
+  /** Photos taken this session, newest first. */
+  private readonly photos: Photo[] = []
+  private gallery: LazyDialog<Gallery>
   private settings: Settings
   private toast: Toast
   private shortcuts: LazyDialog<Shortcuts>
@@ -104,7 +106,6 @@ export class UIManager {
   private shaderAutoPerformance: boolean | null = null
 
   constructor() {
-    this.gallery = new Gallery()
     this.settings = new Settings()
     this.toast = new Toast()
     this.miniMap = new MiniMap()
@@ -122,6 +123,10 @@ export class UIManager {
     this.saveLoadMenu = new LazyDialog(
       () => import('../components/save-load-menu').then((m) => new m.SaveLoadMenu()),
       failed('saves')
+    )
+    this.gallery = new LazyDialog(
+      () => import('../components/gallery').then((m) => new m.Gallery(this.photos)),
+      failed('photos')
     )
     this.creatureCollection = new LazyDialog(
       () => import('../components/creature-collection').then((m) => new m.CreatureCollection()),
@@ -207,6 +212,7 @@ export class UIManager {
       })
     onClick('toggleMap', () => this.toggleWorldMap())
     onClick('mini-map', () => this.toggleWorldMap())
+    onClick('toggleGallery', () => this.toggleGallery())
     onClick('toggleShortcuts', () => this.toggleShortcuts())
     onClick('toggleMultiplayer', () => this.toggleMultiplayer())
     onClick('toggleSaveLoad', () => this.toggleSaveLoadMenu())
@@ -215,8 +221,10 @@ export class UIManager {
     // Wire up settings callbacks
     this.settings.onRideSpeedChange = (speed) => this.onRideSpeedChange?.(speed)
     this.settings.onRestartRide = () => this.onRestartRide?.()
-    this.gallery.onClear = () => this.onClearGallery?.()
-    this.gallery.onSavedCards = () => this.creatureCollection.open()
+    this.gallery.tell('callbacks', (gallery) => {
+      gallery.onClear = () => this.onClearGallery?.()
+      gallery.onSavedCards = () => this.creatureCollection.open()
+    })
     this.settings.onTimeOfDay = () => this.onTimeOfDay?.()
     this.settings.onShaderConfigChange = (config) => this.onShaderConfigChange?.(config)
     this.settings.onShaderToggle = (enabled) => this.onShaderToggle?.(enabled)
@@ -254,11 +262,13 @@ export class UIManager {
   }
 
   public addPhotoToGallery(dataUrl: string, score: number, creatureName?: string) {
-    this.gallery.addPhoto(dataUrl, score, creatureName)
+    this.photos.unshift({ dataUrl, score, name: creatureName || 'Unknown creature' })
+    this.gallery.tell('photos', (gallery) => gallery.refresh())
   }
 
   public clearGallery() {
-    this.gallery.clear()
+    this.photos.length = 0
+    this.gallery.tell('photos', (gallery) => gallery.refresh())
   }
 
   // Settings methods
@@ -386,11 +396,11 @@ export class UIManager {
   }
 
   public getPhotoCount(): number {
-    return this.gallery.getPhotoCount()
+    return this.photos.length
   }
 
   public getTotalScore(): number {
-    return this.gallery.getTotalScore()
+    return this.photos.reduce((sum, p) => sum + p.score, 0)
   }
 
   // Sprint indicator methods
@@ -469,6 +479,7 @@ export class UIManager {
       this.foodStore,
       this.saveLoadMenu,
       this.playerStats,
+      this.gallery,
       this.creatureCollection,
       this.shortcuts,
     ]) {
