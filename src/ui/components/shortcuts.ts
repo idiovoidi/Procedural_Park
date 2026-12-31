@@ -25,7 +25,7 @@ const GROUPS: ReadonlyArray<readonly [title: string, keys: Keys]> = [
       ['B', 'Food bag: pick what to feed'],
       ['F', 'Feed the nearest creature'],
       ['L', 'Drop bait'],
-      ['Y', 'Catching kit: crate, net and darts'],
+      ['Y', 'Catching kit: crate, net, darts and weapons'],
       ['X', "Stats of the creature you're looking at"],
       ['T', 'Take a photo'],
       ['Q', "Collect from the pen you're facing, or from all"],
@@ -38,6 +38,8 @@ const GROUPS: ReadonlyArray<readonly [title: string, keys: Keys]> = [
     [
       ['Click or Y', 'Throw, or shoot'],
       ['1 2 3', 'Crate, net, dart (also Q or the wheel)'],
+      ['4 5 6 7', 'Spear, bow, thumper, spark rifle'],
+      ['8', 'Weapon rack: buy and choose'],
       ['F', 'Send your own creature in, or call it back'],
       ['9', 'Bring another of your creatures'],
       ['Right-click', 'Put it away'],

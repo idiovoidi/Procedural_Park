@@ -354,6 +354,12 @@ export class SystemsCoordinator {
       layout: sceneManager.layout,
       heightAt: (x, z) => sceneManager.terrainSystem.getFloorHeightAt(x, z),
       setAway: (id) => residents.setAway(id),
+      tame: () => {
+        const lab = creatureManager.getExperimentCreature()
+        const all = [...residents.getInstances(), ...(lab ? [lab] : [])]
+        return all.filter((c) => c.group.visible)
+      },
+      now: () => simClock.getTick(),
     })
 
     // Residents: owned creatures shown inside their closed pens

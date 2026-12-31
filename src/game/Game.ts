@@ -168,7 +168,9 @@ export class Game {
       this.display = new DisplaySettingsManager(this.systems)
       this.display.initialize()
       this.gameLoop.addAlwaysUpdater(() => this.display.update())
-      this.photos.getVisitedInstances = () => this.social.visit.getInstances()
+      const visited = () => this.social.visit.getInstances()
+      this.photos.getVisitedInstances = visited
+      this.systems.capture.getVisitedInstances = visited
       this.gameLoop.addUpdater((dt, now) => this.social.visit.update(dt, now))
       installSound(this.systems, this.gameLoop, () => this.social.visit.getInstances())
       this.gameLoop.addUpdater((dt) => this.systems.kinlands.update(dt))

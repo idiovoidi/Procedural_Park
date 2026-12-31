@@ -31,6 +31,7 @@ Conventions used on every page:
 | [capture-and-combat.md](capture-and-combat.md) | Crate, net and sleep darts, fighting beside your own creature, how wild ones react, and what comes next |
 | [kinlands.md](kinlands.md) | The map whose creatures evolve by themselves: seasons, regions, camps, story stones |
 | [photos-and-codex.md](photos-and-codex.md) | Photo scoring and rewards, studying species, the codex |
+| [weapons.md](weapons.md) | Spear, bow, thumper and spark rifle: how each handles, what a hit takes, and how a wild creature can die |
 | [arena.md](arena.md) | Combat stats from the genome, the auto-battle and the ladder |
 | [online-play.md](online-play.md) | Peer-to-peer play: connecting, trades, visits, shared codex, joint breeding, duels |
 | [controls-and-ui.md](controls-and-ui.md) | Keys, gamepad, touch, the tool belt, the HUD and the ride |

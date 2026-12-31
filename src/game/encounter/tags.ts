@@ -47,7 +47,9 @@ export class FightTags {
     strength: number,
     mine: boolean,
     head: THREE.Vector3,
-    camera: THREE.Camera
+    camera: THREE.Camera,
+    /** What is left of its life, once it has no strength. */
+    life = false
   ): void {
     let bar = this.bars.get(key)
     if (!bar) {
@@ -58,7 +60,7 @@ export class FightTags {
       this.bars.set(key, bar)
     }
     this.shown.add(key)
-    setMeter(bar, strength * 100)
+    setMeter(bar, strength * 100, life ? 'bad' : undefined)
     const at = this.place(head, camera)
     bar.hidden = at === null
     if (at) bar.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`
