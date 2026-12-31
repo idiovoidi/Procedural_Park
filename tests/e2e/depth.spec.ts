@@ -86,11 +86,16 @@ test('inbreeding is flagged, and a keeper looks after a pen', async ({ page }) =
     s.simClock.fastForward(30 * 60)
     return {
       starving: s.roster.list().filter((c: { fullness: number }) => c.fullness <= 0).length,
-      spent: before - s.currency.getBalance(),
+      kept: s.currency.getBalance() / before,
+      ...s.purse.getReport(),
     }
   })
   expect(after.starving).toBe(0)
-  expect(after.spent).toBeGreaterThan(0) // wages and food
+  // Half an hour nobody was there: food and wages were paid, and the park's goods paid for them.
+  expect(after.food).toBeGreaterThan(0)
+  expect(after.wages).toBeGreaterThan(0)
+  expect(after.earned).toBeGreaterThan(0)
+  expect(after.kept).toBeGreaterThanOrEqual(0.75)
 
   expect(errors.filter((e) => !/favicon|WebGL|GPU stall/i.test(e))).toEqual([])
 })

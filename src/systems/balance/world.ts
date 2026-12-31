@@ -22,7 +22,7 @@ import { PenGrid } from '@systems/park'
 import { inventoryCapacity, ProductionSystem, ResourceInventory } from '@systems/production'
 import { tierLockReason } from '@systems/progression'
 import { Roster } from '@systems/roster'
-import { JOB_FEATURE, levelCap, StaffSystem } from '@systems/staff'
+import { AwayPurse, JOB_FEATURE, levelCap, StaffSystem } from '@systems/staff'
 
 export type LedgerCategory =
   | 'resourceSales'
@@ -85,6 +85,7 @@ export interface BalanceWorld {
   market: MarketSystem
   autoSell: AutoSeller
   staff: StaffSystem
+  purse: AwayPurse
   contracts: ContractBoard
   breeding: BreedingSystem
   codex: Codex
@@ -149,18 +150,21 @@ export function createBalanceWorld(seed: number = GAME_CONFIG.WORLD_SEED): Balan
   resources.setCapacity(inventoryCapacity(grid))
   const autoSell = new AutoSeller(market, resources, grid)
   clock.onTick((tick) => autoSell.tick(tick))
+  const purse = new AwayPurse(currency, market, resources)
   const staff = new StaffSystem({
     roster,
     grid,
     care,
     production,
-    wallet: currency,
+    wallet: purse,
     bag: food,
     prices: (id) => STORE_ITEMS.find((i) => i.id === id)?.price,
     lock: (job) => tierLockReason(JOB_FEATURE[job], contracts.getLevel()),
     levelCap: () => levelCap(contracts.getLevel()),
   })
   clock.onTick((tick) => staff.tick(tick))
+  clock.onAway(purse)
+  clock.onAway({ back: () => staff.resume() })
   const contracts = new ContractBoard(roster, currency, seed)
   market.setBonuses({
     goods: () => staff.getPriceBonus(),
@@ -184,6 +188,7 @@ export function createBalanceWorld(seed: number = GAME_CONFIG.WORLD_SEED): Balan
     market,
     autoSell,
     staff,
+    purse,
     contracts,
     breeding,
     codex,

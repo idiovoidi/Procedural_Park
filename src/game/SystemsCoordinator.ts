@@ -45,7 +45,7 @@ import {
   unlocksBetween,
 } from '@systems/progression'
 import { Roster } from '@systems/roster'
-import { BreedersAssistant, JOB_FEATURE, levelCap, StaffSystem } from '@systems/staff'
+import { AwayPurse, BreedersAssistant, JOB_FEATURE, levelCap, StaffSystem } from '@systems/staff'
 import { createStateSyncHelpers, type GameStateType, IntegratedStateManager } from '@systems/state'
 import { MAP_SIZE, WATER_LEVEL } from '@systems/terrain/terrain-height'
 import { DebugPanel } from '@ui/debug'
@@ -93,6 +93,8 @@ export interface GameSystems {
   autoSell: AutoSeller
   /** Employees who look after the creatures for a wage. */
   staff: StaffSystem
+  /** What employees pay from, and how that went while the player was away. */
+  purse: AwayPurse
   /** Breeders' assistants who pick pairs and start breeds toward a target. */
   assistant: BreedersAssistant
   /** The optional auto-battler ladder. */
@@ -274,23 +276,27 @@ export class SystemsCoordinator {
     simClock.onTick(() => kinlands.tick())
     const arena = new ArenaSystem(roster, currencyManager)
     // Keepers work after production in each feeding cycle, so food is in place for the next one
+    // While the player is away the team pays its way with goods it sells (see AwayPurse)
+    const purse = new AwayPurse(currencyManager, market, resources)
     const staff = new StaffSystem({
       roster,
       grid: park,
       care,
       production,
-      wallet: currencyManager,
+      wallet: purse,
       bag: foodManager,
       prices: (id) => getStoreItem(id)?.price,
       lock: (job) => tierLockReason(JOB_FEATURE[job], tier.getIndex()),
       levelCap: () => levelCap(tier.getIndex()),
     })
     simClock.onTick((tick) => staff.tick(tick))
+    simClock.onAway(purse)
+    simClock.onAway({ back: () => staff.resume() })
     // Ticks after breeding, so dens that hatched this tick are free for the assistant
     const assistant = new BreedersAssistant({
       roster,
       den: breeding,
-      wallet: currencyManager,
+      wallet: purse,
       lock: () => tierLockReason('assistant', tier.getIndex()),
     })
     simClock.onTick((tick) => assistant.tick(tick))
@@ -413,6 +419,7 @@ export class SystemsCoordinator {
       kinlands,
       arena,
       staff,
+      purse,
       assistant,
       contracts,
       tier,

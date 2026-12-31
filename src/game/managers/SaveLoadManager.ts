@@ -1,7 +1,7 @@
 import { GAME_CONFIG } from '@core/constants'
 import { log } from '@core/utils'
 import { HUB_ID } from '@systems/maps'
-import { awayMinutes, capturePark, restorePark } from '@systems/savegame'
+import { capturePark, restorePark } from '@systems/savegame'
 import {
   createWorldStateSnapshot,
   type PlayerProgress,
@@ -10,6 +10,7 @@ import {
 } from '@systems/state'
 import type { SaveLoadCallbacks } from '@ui/components/save-load-menu'
 import type { GameSystems } from '../SystemsCoordinator'
+import { awayWords } from './away-words'
 import type { PhotoManager } from './PhotoManager'
 
 const AUTOSAVE_SLOT = 'autosave'
@@ -25,6 +26,8 @@ export class SaveLoadManager {
   private systems: GameSystems
   private photos: PhotoManager
   private onStateRestored: () => void
+  /** While a save opens, its greeting tells about the time away. */
+  private restoring = false
 
   constructor(systems: GameSystems, photos: PhotoManager, onStateRestored: () => void) {
     this.systems = systems
@@ -53,6 +56,15 @@ export class SaveLoadManager {
     this.systems.ui.getSaveLoadMenu().tell('setup', (menu) => {
       menu.setWorldStateManager(this.worldStateManager)
       menu.setCallbacks(callbacks)
+    })
+
+    // Back from a background tab or a sleeping laptop: say what went on meanwhile
+    this.systems.simClock.onAway({
+      back: (seconds) => {
+        if (this.restoring) return
+        const away = awayWords(seconds, this.systems.purse.getReport())
+        this.systems.ui.showToast(`🏡 Welcome back. ${away}`)
+      },
     })
 
     // Setup keyboard shortcuts
@@ -186,7 +198,9 @@ export class SaveLoadManager {
 
   /** Restore ranch data into the live systems and tell the player what happened. */
   private applyPark(data: unknown, greeting: string): void {
+    this.restoring = true
     const result = restorePark(this.parkTargets(), data)
+    this.restoring = false
     if (!result.ok) {
       this.systems.ui.showToast('⚠️ Ranch data could not be read')
       return
@@ -195,11 +209,10 @@ export class SaveLoadManager {
     this.systems.ui.updateFoodInventory(this.systems.food.getInventory())
     this.systems.ui.updateParkTier(this.systems.tier.getTier(), this.systems.tier.getNext())
 
-    const minutes = awayMinutes(result)
-    const away = minutes >= 1 ? `, the park ran ${minutes} min while you were away` : ''
+    const away = awayWords(result.awaySeconds, this.systems.purse.getReport())
     const failed =
       result.failed.length > 0 ? ` (could not restore: ${result.failed.join(', ')})` : ''
-    this.systems.ui.showToast(`🏡 ${greeting}${away}${failed}`, 3500)
+    this.systems.ui.showToast(`🏡 ${greeting}${away && `. ${away}`}${failed}`, 3500)
   }
 
   /**
@@ -219,11 +232,10 @@ export class SaveLoadManager {
       if (!this.systems.maps.isAtHub()) this.systems.maps.travel(HUB_ID)
 
       this.restoreGameState(state)
-      if (state.park) this.applyPark(state.park, 'Ranch restored')
-
       const displayName =
         slotId === 'quicksave' ? 'Quick Save' : `Slot ${slotId.replace('slot_', '')}`
-      this.systems.ui.showToast(`📂 ${displayName} loaded!`)
+      if (state.park) this.applyPark(state.park, `${displayName} loaded`)
+      else this.systems.ui.showToast(`📂 ${displayName} loaded!`)
     } catch (error) {
       log.error('Load error:', error)
       this.systems.ui.showToast('❌ Load error!')

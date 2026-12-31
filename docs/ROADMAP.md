@@ -303,6 +303,8 @@ These change the shape of the game or need an outside service, so they wait for 
 
 - [x] Catching by hand and first fights: a crate to throw, a net, sleep darts, and one of your own
   creatures at your side (#76)
+- [x] Employees pay their way while the player is away: a park is fed from what it earns, most of the
+  coins stay, and a message says what was spent (#82)
 - [x] The Kinlands: a world whose creatures camp, spread and evolve by natural selection (#74)
 - [x] Park employees: keepers, groomers and vets who walk the park and work, with levels to train and no
   top level at Legend (#73)

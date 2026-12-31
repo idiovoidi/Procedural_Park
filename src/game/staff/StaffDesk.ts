@@ -1,4 +1,5 @@
 import { GAME_CONFIG } from '@core/constants'
+import { penLabel } from '@systems/park'
 import {
   type Employee,
   groomBonus,
@@ -13,6 +14,7 @@ import {
   wageOf,
 } from '@systems/staff'
 import type { StaffMemberView, StaffPanelView } from '@ui/components/staff-panel'
+import { awayCoins } from '../managers/away-words'
 import type { GameSystems } from '../SystemsCoordinator'
 import { describeStatus, UNPAID } from './words'
 
@@ -33,6 +35,8 @@ const JOB_WORDS: Record<Job, { title: string; about: string; gain: string }> = {
     gain: 'Each level raises both.',
   },
 }
+
+const KEPT = 1 - GAME_CONFIG.ECONOMY.AWAY.STAFF_SHARE
 
 const pct = (share: number) => `${Math.round(share * 100)}%`
 
@@ -105,6 +109,8 @@ export class StaffDesk {
     const team = staff.getTeam().map((e) => this.member(e))
     const wages = team.reduce((n, m) => n + (m.status === 'resting' ? 0 : m.wage), 0)
     const goods = staff.getPriceBonus()
+    const pens = park.getPens().map((p) => ({ id: p.id, residents: roster.getByPen(p.id).length }))
+    const alone = pens.filter((p) => p.residents > 0 && !staff.whoDoes('keeper', p.id))
     return {
       balance,
       jobs: JOBS.map((job) => ({
@@ -114,14 +120,21 @@ export class StaffDesk {
         lock: staff.hireLock(job),
       })),
       team,
-      pens: park.getPens().map((p) => ({ id: p.id, residents: roster.getByPen(p.id).length })),
-      summary: `Wages come to ${wages} coins a minute.${goods > 0 ? ` Your goods sell for ${pct(goods)} more.` : ''}`,
+      pens,
+      summary: `Wages come to ${wages} coins a minute.${goods > 0 ? ` Your goods sell for ${pct(goods)} more.` : ''}${unkept(alone.map((p) => p.id))}`,
+      away: this.away(),
       ready: affordable(team, balance),
       assistants: assistant.getAssistants().map((penId) => ({
         penId,
         doing: assistant.isUnpaid(penId) ? UNPAID : 'Breeding toward your target',
       })),
     }
+  }
+
+  /** The rule for when the player is away, and how it went the last time. */
+  private away(): string {
+    const last = awayCoins(this.systems.purse.getReport())
+    return `While you are away, your team sells goods to pay for food and wages, and leaves at least ${pct(KEPT)} of your coins and goods alone.${last && ` Last time the park ${last}.`}`
   }
 
   private member(e: Readonly<Employee>): StaffMemberView {
@@ -149,6 +162,14 @@ export class StaffDesk {
 
 const CYCLES_PER_MINUTE =
   60 / (GAME_CONFIG.ECONOMY.FEED_CYCLE_TICKS * GAME_CONFIG.ECONOMY.TICK_SECONDS)
+
+/** Pens whose creatures only eat what the player brings them. */
+function unkept(pens: string[]): string {
+  if (pens.length === 0) return ''
+  return pens.length === 1
+    ? ` No keeper feeds ${penLabel(pens[0])}.`
+    : ` No keeper feeds ${pens.length} of your pens.`
+}
 
 /** What the next level (or the next one that brings a pen) gives. */
 function nextLevel(e: Readonly<Employee>): string {

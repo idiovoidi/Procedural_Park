@@ -16,6 +16,12 @@ const { ECONOMY } = GAME_CONFIG
 /** Called once per simulation tick. `tick` is the new total tick count (1-based). */
 export type TickListener = (tick: number, stepSeconds: number) => void
 
+/** Told when a stretch of time the player missed starts to be caught up on, and when it is done. */
+export interface AwayListener {
+  leave?(): void
+  back?(seconds: number): void
+}
+
 /** Everything needed to restore the clock from a save. */
 export interface SimClockState {
   tick: number
@@ -31,6 +37,7 @@ export class SimClock {
   private accumulator = 0
   private speed = 1
   private readonly listeners = new Set<TickListener>()
+  private readonly awayListeners: AwayListener[] = []
   private readonly stepSeconds: number
   private readonly maxStepsPerAdvance: number
 
@@ -74,6 +81,11 @@ export class SimClock {
     return () => {
       this.listeners.delete(listener)
     }
+  }
+
+  /** Hear about gaps long enough to count as the player being away. */
+  public onAway(listener: AwayListener): void {
+    this.awayListeners.push(listener)
   }
 
   /**
@@ -121,9 +133,7 @@ export class SimClock {
 
     const total = Math.min(this.accumulator + scaled, ECONOMY.OFFLINE_CAP_SECONDS)
     const ticks = Math.floor((total + EPSILON) / this.stepSeconds)
-    for (let i = 0; i < ticks; i++) {
-      this.runTick()
-    }
+    this.catchUp(ticks)
     this.accumulator = Math.max(0, total - ticks * this.stepSeconds)
     return ticks
   }
@@ -136,9 +146,7 @@ export class SimClock {
     if (!Number.isFinite(seconds) || seconds <= 0) return 0
 
     const ticks = Math.floor((Math.min(seconds, maxSeconds) + EPSILON) / this.stepSeconds)
-    for (let i = 0; i < ticks; i++) {
-      this.runTick()
-    }
+    this.catchUp(ticks)
     return ticks
   }
 
@@ -156,6 +164,14 @@ export class SimClock {
       typeof accumulator === 'number' && Number.isFinite(accumulator) && accumulator >= 0
         ? Math.min(accumulator, this.stepSeconds)
         : 0
+  }
+
+  private catchUp(ticks: number): void {
+    const listeners =
+      ticks * this.stepSeconds >= ECONOMY.AWAY.LEAST_SECONDS ? this.awayListeners : []
+    for (const l of listeners) l.leave?.()
+    for (let i = 0; i < ticks; i++) this.runTick()
+    for (const l of listeners) l.back?.(ticks * this.stepSeconds)
   }
 
   private runTick(): void {

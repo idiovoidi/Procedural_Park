@@ -53,6 +53,8 @@ export interface StaffPanelView {
   pens: Array<{ id: string; residents: number }>
   /** One line on what the whole team costs and brings. */
   summary: string
+  /** What the team does while the player is away, and did the last time. */
+  away: string
   /** People ready to be trained that the coins stretch to. */
   ready: number
   /** Breeders' assistants, who are hired and managed at their den. */
@@ -116,6 +118,7 @@ export class StaffPanel extends Dialog {
       view.team.map((m) => [{ ...m, practice: 0 }, view.balance >= m.trainCost]),
       view.pens,
       view.summary,
+      view.away,
       view.ready,
       view.assistants,
       this.choosing,
@@ -152,7 +155,7 @@ export class StaffPanel extends Dialog {
         })
       )
     }
-    if (view.team.length > 0) nodes.push(head, summaryLine(view.summary))
+    if (view.team.length > 0) nodes.push(head, summaryLine(view.summary), summaryLine(view.away))
     else if (view.pens.length === 0) {
       nodes.push(el('p', 'note staff-first', 'Build a closed pen first, so they have work to do.'))
     } else {

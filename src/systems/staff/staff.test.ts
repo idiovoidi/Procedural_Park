@@ -309,6 +309,15 @@ describe('a keeper at work', () => {
     expect(staff.isUnpaid(penId)).toBe(false)
   })
 
+  it('still empties the bin when there is no wage, so there is something to sell', () => {
+    const { staff, penId, production, inventory, run } = setup(HIRE)
+    staff.hire('keeper', penId)
+    production.restore({ version: 1, bins: [{ penId, contents: { fibre: 5 } }] })
+    run(1)
+    expect(staff.isUnpaid(penId)).toBe(true)
+    expect(inventory.get('fibre')).toBeGreaterThanOrEqual(5)
+  })
+
   it('says when a pen has no trough, or there are no coins for food', () => {
     const bare = setup(5000)
     bare.staff.hire('keeper', bare.penId)
