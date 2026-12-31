@@ -153,6 +153,14 @@ export class SystemsCoordinator {
       waterLevel: WATER_LEVEL,
       heightAt: (x, z) => sceneManager.terrainSystem.getHeightAt(x, z),
       biomeAt: (x, z) => sceneManager.terrainSystem.getBiomeAt(x, z),
+      getAway: () => {
+        const { terrainSystem } = sceneManager
+        if (maps.isAtHub()) return null
+        return {
+          id: maps.getCurrentId(),
+          colorAt: (x, z) => terrainSystem.getMapColorAt(x, z) ?? [109, 134, 86],
+        }
+      },
       layout: sceneManager.layout,
       getPlayer: () => {
         const pos = cameraController.camera.position

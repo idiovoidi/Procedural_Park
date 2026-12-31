@@ -284,6 +284,8 @@ export class ShaderManager {
   // Safely update uniforms with error handling
   private updateUniformsSafely(config: Partial<ShaderConfig>): void {
     try {
+      // Not downloaded yet: it reads the whole configuration when it is made
+      if (!this.passes) return
       if (!this.inscryptionPass?.uniforms) {
         throw new Error('Shader pass or uniforms not initialized')
       }
@@ -298,6 +300,10 @@ export class ShaderManager {
   // Safely enable/disable shader with error handling
   private setEnabledSafely(enabled: boolean): void {
     try {
+      if (!this.passes) {
+        if (enabled) this.load()
+        return
+      }
       if (!this.inscryptionPass) {
         throw new Error('Shader pass not initialized')
       }

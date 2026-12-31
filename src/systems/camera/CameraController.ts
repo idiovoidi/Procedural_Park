@@ -477,6 +477,12 @@ export class CameraController {
     this.jumpVelocity = 0
   }
 
+  /** Turn the view at once. A yaw of 0 looks toward -Z; a pitch of 0 is level. */
+  public face(yaw: number, pitch = 0): void {
+    this.yaw = this.yawTarget = yaw
+    this.pitch = this.pitchTarget = pitch
+  }
+
   public getMode(): CameraMode {
     return this.mode
   }

@@ -57,6 +57,10 @@ export class WorldPicker extends Dialog {
     super({ id: 'world-picker', title: 'Choose a world', icon: 'online', seeThrough: true })
     this.body.append(this.card, this.places)
     this.overlay.addEventListener('pointerdown', (e) => this.onDown(e))
+    // Turning the globe leaves the arrow keys with the board
+    this.overlay.addEventListener('mousedown', (e) => {
+      if (e.target === this.overlay) e.preventDefault()
+    })
     this.overlay.addEventListener('pointermove', (e) => this.onMove(e))
     this.overlay.addEventListener('pointerup', (e) => this.onUp(e))
     this.overlay.addEventListener('pointercancel', () => {

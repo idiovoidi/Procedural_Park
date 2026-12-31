@@ -8,7 +8,7 @@ import type { WildsContext } from '@rendering/world/wilds'
 import * as THREE from 'three'
 import { generateBiomeMap } from './biome-generator'
 import { noise2D } from './noise-utils'
-import { createHeightSampler, MAP_SIZE, wildness } from './terrain-height'
+import { createHeightSampler, MAP_SIZE, WATER_LEVEL, wildness } from './terrain-height'
 import type { BiomeType } from './types'
 
 /** Cells along each side of the biome grid. */
@@ -19,6 +19,9 @@ const LAWN_GRASS = 0.46
 /** Water reaches well past the land, to the feet of the mountains. */
 const WATER_SPAN = 2.6
 
+type RGB = [number, number, number]
+const rgb = (hex: number): RGB => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255]
+
 /** Everything built for one map. The hub's is kept while the player is away. */
 interface Land {
   group: THREE.Group
@@ -26,6 +29,8 @@ interface Land {
   /** Null until the scenery has downloaded. */
   wilds: Scatter | null
   heightAt: (x: number, z: number) => number
+  /** The colours a map of this place is drawn in, by biome, and its lakes'. Null for the hub. */
+  mapColors: { ground: Record<string, RGB>; liquid: RGB } | null
   /** What feet meet: the land, or the ice or crust lying over it. */
   floorAt: (x: number, z: number) => number
   weather: InstanceType<Scenery['WeatherField']> | null
@@ -93,6 +98,14 @@ export class TerrainSystem {
       wilds: null,
       heightAt,
       floorAt: floor === undefined ? heightAt : (x, z) => Math.max(floor, heightAt(x, z)),
+      mapColors: hub
+        ? null
+        : {
+            ground: Object.fromEntries(
+              Object.entries(theme.ground).map(([biome, look]) => [biome, rgb(look.tint)])
+            ),
+            liquid: rgb(theme.water),
+          },
       weather: null,
       biomes,
       gone: false,
@@ -220,6 +233,14 @@ export class TerrainSystem {
     const cx = Math.floor((x / this.mapSize + 0.5) * BIOME_CELLS)
     const cz = Math.floor((z / this.mapSize + 0.5) * BIOME_CELLS)
     return biomes[cx]?.[cz] ?? 'forest'
+  }
+
+  /** The colour a spot has on a map (r, g, b), or null at the hub, whose map has its own. */
+  public getMapColorAt(x: number, z: number): RGB | null {
+    const land = this.current
+    if (!land?.mapColors) return null
+    if (land.heightAt(x, z) < WATER_LEVEL) return land.mapColors.liquid
+    return land.mapColors.ground[this.lookup(land.biomes, x, z)]
   }
 
   public getBiomeAt(x: number, z: number): BiomeType {

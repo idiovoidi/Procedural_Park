@@ -354,7 +354,8 @@ export function buildPine(rand: Rand, snowy = false): THREE.BufferGeometry {
       const rows = [0, 0.5, 1].map((s) => {
         const px = top.x * t * t + dx * length * s
         const pz = top.z * t * t + dz * length * s
-        const py = y + length * (0.12 * s - droop * s * s * 1.25)
+        // Laden branches lie on the snow under them instead of reaching into it
+        const py = Math.max(snowy ? 0.05 : -9, y + length * (0.12 * s - droop * s * s * 1.25))
         const w = half
         return [-1, 1].map((side) => {
           const tone = Math.min(1, 0.08 + s * 0.62 + t * 0.25 + rand() * 0.14)

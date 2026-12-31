@@ -281,6 +281,8 @@ These change the shape of the game or need an outside service, so they wait for 
 
 ## Done since M7
 
+- [x] A holographic globe on the plaza for choosing worlds, and three new ones: Frostveil,
+  Cloudreach and the Cinderlands (#PRNUM)
 - [x] One fixed railway for each park, saved with it and clear of bought land (#66)
 - [x] Interface and building overhaul: one look for every screen, a view from above, drag-out pens,
   undo (#64)
