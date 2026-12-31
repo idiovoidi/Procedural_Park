@@ -1,21 +1,30 @@
-export interface AudioSettings {
-  masterVolume: number
-  sfxVolume: number
-  ambientVolume: number
-  musicVolume: number
-  enabled: boolean
-}
+export type { AudioSettings } from '@core/settings'
 
 export type SoundEffect =
-  | 'camera_shutter'
-  | 'camera_focus'
   | 'ui_click'
   | 'ui_hover'
-  | 'creature_chirp'
-  | 'creature_growl'
-  | 'creature_flutter'
-  | 'creature_splash'
+  | 'panel_open'
+  | 'panel_close'
+  | 'refuse'
+  | 'notice'
+  | 'camera_shutter'
   | 'photo_score'
-  | 'ride_move'
-
-export type AmbientSound = 'forest_ambient' | 'wind_gentle' | 'water_flowing' | 'birds_distant'
+  | 'step_grass'
+  | 'step_gravel'
+  | 'jump'
+  | 'land'
+  | 'build_place'
+  | 'build_remove'
+  | 'coins'
+  | 'sale'
+  | 'eat'
+  | 'crate'
+  | 'trust'
+  | 'egg'
+  | 'hatch'
+  | 'discovery'
+  | 'milestone'
+  | 'contract'
+  | 'travel'
+  | 'nightfall'
+  | 'dawn'
