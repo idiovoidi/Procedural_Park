@@ -1,9 +1,8 @@
 import { log } from '@core/utils'
 import * as THREE from 'three'
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
-import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js'
-import { InscryptionShader } from './InscryptionShader'
+import type { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
+import type { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
+import type { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js'
 import { INSCRYPTION_SHADER_DEFAULTS, validateShaderConfig } from './InscryptionShaderConfig'
 import { ShaderPerformanceMonitor } from './ShaderPerformanceMonitor'
 import type {
@@ -16,6 +15,9 @@ import type {
 
 // Main shader manager class
 export class ShaderManager {
+  /** The filter's own code. It starts off, so it is only downloaded once someone turns it on. */
+  private passes?: typeof import('./retro-passes')
+  private loading = false
   private composer?: EffectComposer
   private renderPass?: RenderPass
   private inscryptionPass?: ShaderPass
@@ -62,14 +64,9 @@ export class ShaderManager {
     this.performanceMonitor = new ShaderPerformanceMonitor(performanceCallbacks)
 
     try {
-      this.initializePostProcessing()
       this.setupWebGLContextHandlers()
       // Don't start monitoring by default - auto-adjustment is disabled
       // this.performanceMonitor.startMonitoring()
-
-      // Force update all uniforms to ensure they're properly initialized
-      log.debug('Initializing shader uniforms with config:', this.config)
-      this.updateUniforms(this.config)
     } catch (error) {
       console.error('Failed to initialize shader system:', error)
       this.hasShaderError = true
@@ -77,8 +74,26 @@ export class ShaderManager {
     }
   }
 
+  /** Fetch the filter's code and set it up; the plain picture shows until it is ready. */
+  private load(): void {
+    if (this.loading) return
+    this.loading = true
+    import('./retro-passes')
+      .then((passes) => {
+        this.passes = passes
+        this.initializePostProcessing()
+      })
+      .catch((error) => {
+        console.error('Failed to load the retro filter:', error)
+        this.hasShaderError = true
+        this.config.enabled = false
+      })
+  }
+
   // Initialize post-processing pipeline with error handling
   private initializePostProcessing(): void {
+    if (!this.passes) return
+    const { EffectComposer, InscryptionShader, RenderPass, ShaderPass } = this.passes
     try {
       // Create effect composer
       this.composer = new EffectComposer(this.renderer)
@@ -317,16 +332,15 @@ export class ShaderManager {
   // Enable or disable the shader effect
   setEnabled(enabled: boolean): void {
     this.config.enabled = enabled
+    if (enabled && !this.composer) this.load()
     if (this.inscryptionPass) this.inscryptionPass.enabled = enabled
   }
 
   // Handle window resize with error handling
   setSize(width: number, height: number): void {
     try {
-      if (!this.composer) {
-        console.warn('Cannot resize: composer not initialized')
-        return
-      }
+      // Until the filter is on there is nothing to resize; it takes the size when it is made
+      if (!this.composer) return
 
       // Validate dimensions
       if (width <= 0 || height <= 0 || !Number.isFinite(width) || !Number.isFinite(height)) {
@@ -363,6 +377,7 @@ export class ShaderManager {
         // Record frame for performance monitoring
         this.performanceMonitor.recordFrame()
       } else {
+        if (this.config.enabled && !this.hasShaderError && !this.composer) this.load()
         // Fallback to standard rendering if disabled or error occurred
         this.renderFallback()
       }

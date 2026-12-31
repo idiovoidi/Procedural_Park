@@ -393,7 +393,9 @@ export class HoloGlobe {
     this.group.getWorldPosition(_at)
     const close = _at.distanceTo(eye) < LABEL_RANGE_M * Math.sqrt(this.site.scale)
     for (const pin of this.pins) {
-      pin.label.visible = close && this.facing(pin, eye)
+      // A small globe has no room for every name, only for the way home
+      const named = this.site.onFountain || pin.spot.id === 'hub' || this.chosen !== null
+      pin.label.visible = close && named && this.facing(pin, eye)
       if (!pin.label.visible) continue
       // Names grow no bigger on the screen as the viewer comes closer than this
       const { width = 1, height = 1 } = pin.label.userData

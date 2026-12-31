@@ -1,4 +1,4 @@
-import { whenScenery } from '@rendering/scene/scenery-loader'
+import { type Scenery, whenScenery } from '@rendering/scene/scenery-loader'
 import { GroundMap } from '@rendering/world/ground-map'
 import { buildLand } from '@rendering/world/land'
 import type { Scatter } from '@rendering/world/scatter'
@@ -26,6 +26,9 @@ interface Land {
   /** Null until the scenery has downloaded. */
   wilds: Scatter | null
   heightAt: (x: number, z: number) => number
+  /** What feet meet: the land, or the ice or crust lying over it. */
+  floorAt: (x: number, z: number) => number
+  weather: InstanceType<Scenery['WeatherField']> | null
   biomes: BiomeType[][]
   /** Thrown away, so nothing more should grow on it. */
   gone: boolean
@@ -82,12 +85,30 @@ export class TerrainSystem {
     }
     const group = new THREE.Group()
     group.name = 'Terrain'
-    group.add(buildLand(this.mapSize, heightAt), buildWater(this.mapSize * WATER_SPAN, theme.water))
-    const land: Land = { group, ground, wilds: null, heightAt, biomes, gone: false }
+    group.add(buildLand(this.mapSize, heightAt))
+    const { floor } = theme.land
+    const land: Land = {
+      group,
+      ground,
+      wilds: null,
+      heightAt,
+      floorAt: floor === undefined ? heightAt : (x, z) => Math.max(floor, heightAt(x, z)),
+      weather: null,
+      biomes,
+      gone: false,
+    }
+    const span = this.mapSize * WATER_SPAN
+    if (theme.liquid === 'water') group.add(buildWater(span, theme.water))
     whenScenery((scenery) => {
       if (land.gone) return
       land.wilds = scenery.growWilds(context)
       group.add(land.wilds.build(), scenery.buildLandmarks(context))
+      if (theme.liquid !== 'water') group.add(scenery.buildLiquid(theme.liquid, span, theme.water))
+      if (theme.volcano) group.add(scenery.buildVolcano())
+      if (theme.weather) {
+        land.weather = new scenery.WeatherField(theme.weather)
+        group.add(land.weather.points)
+      }
     })
     return land
   }
@@ -139,15 +160,14 @@ export class TerrainSystem {
   private discard(land: Land): void {
     land.gone = true
     land.wilds?.dispose()
-    for (const child of [...land.group.children]) {
-      // The land and the water have materials of their own; everything else shares
-      if (child instanceof THREE.Mesh) child.material.dispose()
-      const meshes = child instanceof THREE.Mesh ? [child] : child.children
-      for (const mesh of meshes as THREE.Mesh[]) {
-        // Giants share their shape with the woods; every other mesh here is this map's own
-        if (mesh.geometry && !SHARED_SHAPES.has(mesh.name)) mesh.geometry.dispose()
+    land.group.traverse((child) => {
+      const { geometry, material } = child as THREE.Mesh
+      // Trees and rocks lend their shape, and the park its materials, to every map
+      if (geometry && !child.userData.shared) geometry.dispose()
+      if (material && !(material as THREE.Material).userData.shared) {
+        ;(material as THREE.Material).dispose()
       }
-    }
+    })
     land.ground.dispose()
     land.group.removeFromParent()
   }
@@ -167,12 +187,13 @@ export class TerrainSystem {
   /** The height function of the map on screen, which stays that map's after the player leaves. */
   public getHeightSampler(): (x: number, z: number) => number {
     const land = this.current
-    return (x, z) => land?.heightAt(x, z) ?? 0
+    return (x, z) => land?.floorAt(x, z) ?? 0
   }
 
   /** Skip drawing plants too far off to see. Call once a frame. */
   public follow(eye: THREE.Vector3, share = 1): void {
     this.current?.wilds?.cull(eye, share)
+    this.current?.weather?.setShare(share * share)
   }
 
   /** Heights at the centre of each biome cell, indexed [x][z]. */
@@ -188,7 +209,7 @@ export class TerrainSystem {
    * and creature stands on, so they all agree.
    */
   public getFloorHeightAt(x: number, z: number): number {
-    return this.getHeightAt(x, z)
+    return this.current?.floorAt(x, z) ?? 0
   }
 
   public getHeightAt(x: number, z: number): number {
@@ -209,5 +230,3 @@ export class TerrainSystem {
     return [...new Set(this.current?.biomes.flat() ?? [])]
   }
 }
-
-const SHARED_SHAPES = new Set(['AncientTree', 'CrystalSpire'])

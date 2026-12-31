@@ -1,3 +1,4 @@
+import { whenScenery } from '@rendering/scene/scenery-loader'
 import { findPenFor } from '@systems/capture'
 import { generateWildPopulation, HUB_ID } from '@systems/maps'
 import type { GameSystems } from '../SystemsCoordinator'
@@ -23,7 +24,8 @@ export class ExpeditionManager {
   }
 
   public initialize(): void {
-    this.systems.maps.onTravel((to) => this.arrive(to))
+    // How other worlds look comes with the scenery, which may still be on its way
+    this.systems.maps.onTravel((to) => whenScenery(() => this.arrive(to)))
   }
 
   /** Crates carried home are opened: each founder goes to a pen with room, if there is one. */

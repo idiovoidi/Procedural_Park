@@ -1,7 +1,6 @@
 // Inscryption Shader System
 // Main exports for the post-processing shader system
 
-export { InscryptionShader } from './InscryptionShader'
 export {
   DEVELOPMENT_PRESETS,
   getQualityPresetForPerformance,

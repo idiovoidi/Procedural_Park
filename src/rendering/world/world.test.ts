@@ -1,7 +1,8 @@
 import { createRng } from '@systems/terrain/noise-utils'
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { buildCavern, buildMountains } from './backdrop'
+import { buildMountains, type HazeUniforms } from './backdrop'
+import { buildCavern } from './cavern'
 import { createGroundMaterial } from './ground'
 import { GroundMap } from './ground-map'
 import { type PropKind, propGeometry } from './plant-library'
@@ -12,7 +13,12 @@ import { themeFor } from './themes'
 import { createPoolMaterial } from './water'
 import { insertAfter, setPlainWorld, worldUniforms } from './world-uniforms'
 
-const haze = { uHaze: { value: new THREE.Color() }, uHazeDepth: { value: 600 } }
+const haze: HazeUniforms = {
+  uHaze: { value: new THREE.Color() },
+  uHazeDepth: { value: 600 },
+  uPeaks: { value: [0, 1, 2, 3].map(() => new THREE.Color()) },
+  uPeakLook: { value: new THREE.Vector2(72, 0) },
+}
 
 describe('world geometry', () => {
   const kinds: PropKind[] = [

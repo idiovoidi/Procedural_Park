@@ -5,6 +5,7 @@
  * the screen is left clear, so the globe itself can be spun and its beacons clicked. Pure view.
  */
 
+import '../styles/world-picker.css'
 import { button, Dialog, el, icon } from '../kit'
 
 export interface WorldCardView {

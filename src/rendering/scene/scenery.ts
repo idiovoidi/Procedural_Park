@@ -3,7 +3,12 @@
  * the pieces players build with. It downloads on its own while the game starts (`whenScenery`),
  * so import only types from here.
  */
+export { buildCavern } from '@rendering/world/cavern'
+export { EXPEDITION_THEMES } from '@rendering/world/expedition-themes'
+export { buildLiquid } from '@rendering/world/liquids'
 export { surfaceMaterial } from '@rendering/world/surface-material'
+export { buildVolcano } from '@rendering/world/volcano'
+export { WeatherField } from '@rendering/world/weather'
 export { buildLandmarks, growWilds } from '@rendering/world/wilds'
 export { buildFencePiece, buildPropPiece, buildRoofFrame } from '../park/pieces'
 export { propGeometry } from '../world/plant-library'

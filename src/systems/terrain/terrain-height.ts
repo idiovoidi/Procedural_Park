@@ -57,6 +57,10 @@ export interface LandShape {
   relief?: number
   /** Raises or sinks the land, in metres; water stands at a fixed level. */
   lift?: number
+  /** Cuts the slopes into steps this many metres high, with flat ground between them. */
+  steps?: number
+  /** Lifts the finished steps, so the lowest stands clear of what fills the hollows. */
+  raise?: number
 }
 
 /**
@@ -66,7 +70,7 @@ export interface LandShape {
  */
 export function createHeightSampler(
   seed: number,
-  { flatPark = true, relief = 1, lift = 0 }: LandShape = {}
+  { flatPark = true, relief = 1, lift = 0, steps = 0, raise = 0 }: LandShape = {}
 ): (x: number, z: number) => number {
   const ox = ((seed * 0.6180339) % 97) + 11.3
   const oz = ((seed * 0.7548776) % 89) + 5.7
@@ -89,6 +93,11 @@ export function createHeightSampler(
     // Soften the extremes instead of clipping them into plateaus
     if (h > 5) h = 5 + (h - 5) * 0.5
     if (h < 0) h *= 0.65
+    if (steps > 0) {
+      const level = Math.floor(h / steps)
+      const into = h / steps - level
+      h = (level + into * 0.22 + 0.78 * smoothstep(0.62, 0.98, into)) * steps + raise
+    }
     h = Math.max(-2.2, h)
 
     const edge = Math.max(Math.abs(x), Math.abs(z)) / half
