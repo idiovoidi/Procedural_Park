@@ -367,7 +367,7 @@ export class UIManager {
     this.prompt.show(view)
   }
 
-  public setOnPromptUse(use: () => void): void {
+  public setOnPromptUse(use: () => unknown): void {
     this.prompt.onUse = use
   }
 

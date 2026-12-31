@@ -22,7 +22,7 @@ panel lists every key; this page groups them by what the player is doing.
 |---|---|
 | `F` | feed the nearest creature (wild: builds trust; yours: fills up and cheers up) |
 | `B` | food bag |
-| `O` | food store |
+| `O` | food store, from anywhere |
 | `L` | drop bait |
 | `Y` | catching kit: click or `Y` again throws, `1` `2` `3` (or `Q`, wheel) pick crate, net or dart, `4` to `7` a [weapon](weapons.md), `8` opens the weapon rack, `F` sends your own creature in, `9` swaps it, right-click puts the kit away. A trusting creature close by walks into a crate |
 | `Q` | collect output from the pen you are looking into (or all pens) |
@@ -35,7 +35,7 @@ panel lists every key; this page groups them by what the player is doing.
 | `1` `2` `3` `4` `5` | contracts, keepers, travel, friends, arena |
 | `T` | take a photo |
 | `G` | photo gallery |
-| `E` | at a globe: choose a world to travel to; anywhere else: export a creature card |
+| `E` | at a globe: choose a world to travel to; at the food store's counter: open the shop; anywhere else: export a creature card |
 
 ## Building
 
@@ -126,8 +126,9 @@ Park (SIL Open Font License, `src/ui/fonts/`). Pictures of food and output stay 
   out and throws, LB bait, RB collect (with the kit out: LT sends your creature, RB next tool, LB puts
   it away);
   D-pad up market, down breeding den, left Ranch Book, right camera mode; Start settings, Back
-  map; B uses the globe you are looking at, and away from one opens the creature's stats. At the
-  globe: A goes, B steps back, LB, RB or the D-pad change world, right stick turns it. In build mode: A place, B remove, X undo, Y leave, LB and RB change piece, D-pad right
+  map; B uses the globe or the shopkeeper you are looking at (and closes the shop again), and away
+  from both opens the creature's stats. At the globe: A goes, B steps back, LB, RB or the D-pad
+  change world, right stick turns it. In build mode: A place, B remove, X undo, Y leave, LB and RB change piece, D-pad right
   switches view.
 - **Touch** (`TouchManager`, shown on touch-first devices or with `?touch=1`): a move stick, drag
   to look, a sprint hold, and buttons for jump, crate, feed, creature stats and photo. In build mode one
@@ -141,7 +142,7 @@ it is a pleasant way to see the park and take photos, but earns nothing.
 
 ## Open questions
 
-- Gamepad and touch reach only the core actions. Food bag, store, contracts, trade,
+- Gamepad and touch reach only the core actions. Food bag, contracts, trade,
   arena and staff need the tool belt or a keyboard.
 - There are many keys for a calm game. A radial menu or fewer, context-sensitive keys (one
   "use" key that feeds, collects or crates depending on what you face) would lighten it.

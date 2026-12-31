@@ -526,7 +526,7 @@ Ambient layered soundscapes per biome, soft mechanical hum for facilities, disti
 
 ### 17.2 Still open
 
-9. **Staff:** NPC keepers visible in the world, or abstract "workers" in a menu? *(M5.)*
+9. **Staff:** NPC keepers visible in the world, or abstract "workers" in a menu? *(M5.)* The food store has a visible shopkeeper, made from a figure staff can share (design/people.md).
 10. **Mobile scope:** is mobile a first-class target for the vertical slice, or a later port? *(M7; affects performance budgets early.)*
 11. **Naming and branding** for the game and for the in-world park-owner role.
 

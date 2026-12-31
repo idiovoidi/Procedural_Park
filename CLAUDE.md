@@ -41,6 +41,6 @@ Direct pushes to `main` are refused, so every change goes in through a pull requ
 - Game keys: `J` build, `Z` breeding den, `U` market, `F` feed, `L` bait, `Y` catching kit (then `1` to
   `3` and `Q` tools, `4` to `7` weapons, `8` weapon rack, `F` your creature), `Q` collect
   bins, `T` photo, `B` food inventory, `X` creature stats, `K` Ranch Book, `1` to `6` contracts,
-  keepers, travel, friends, arena, stock, `0` sound on or off, `Tab` park map. Build mode has its
-  own keys. The full list is in
+  keepers, travel, friends, arena, stock, `0` sound on or off, `Tab` park map, `E` use a globe or
+  the shop counter. Build mode has its own keys. The full list is in
   `src/systems/input/InputManager.ts` and the in-game `H` panel.

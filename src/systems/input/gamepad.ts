@@ -5,9 +5,9 @@
  * the previous one (for "just pressed" edges) and returns what to do, so it is tested without a
  * controller. The layout follows the standard mapping:
  *
- *   left stick move · right stick look · stick click sprint · A jump · B use the globe, or creature
- *   stats away from it · X photo · Y build · LT feed · RT catching kit, then throw or shoot ·
- *   LB bait · RB collect · D-pad up market · down breeding den · left Ranch Book ·
+ *   left stick move · right stick look · stick click sprint · A jump · B use the globe or the shop
+ *   counter, or creature stats away from both · X photo · Y build · LT feed · RT catching kit, then
+ *   throw or shoot · LB bait · RB collect · D-pad up market · down breeding den · left Ranch Book ·
  *   right camera mode · Start settings · Back map.
  *   With the kit out: RB next tool · LT send your creature · LB put it away
  *
