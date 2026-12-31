@@ -1,4 +1,4 @@
-# Playtest: The world globe and three new worlds (#PRNUM)
+# Playtest: The world globe and three new worlds (#71)
 
 A holographic globe floats over the fountain, just inside the main gate. It is the new way to travel,
 and there are three new worlds to travel to.
