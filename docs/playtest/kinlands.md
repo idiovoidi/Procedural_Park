@@ -1,4 +1,4 @@
-# Playtest: the Kinlands (#PR)
+# Playtest: the Kinlands (#74)
 
 A new world where the creatures evolve by themselves. It opens at Keeper, for 1,500 coins and 6
 species, from the globe on the plaza or the Travel menu (`3`).

@@ -288,7 +288,7 @@ These change the shape of the game or need an outside service, so they wait for 
 
 ## Done since M7
 
-- [x] The Kinlands: a world whose creatures camp, spread and evolve by natural selection (#PR)
+- [x] The Kinlands: a world whose creatures camp, spread and evolve by natural selection (#74)
 - [x] A holographic globe on the plaza for choosing worlds, and three new ones: Frostveil,
   Cloudreach and the Cinderlands (#71)
 - [x] A soundtrack: music, background, creature voices, train and effects, with volumes and a mute
