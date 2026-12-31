@@ -102,7 +102,7 @@ export class Game {
       this.globe = new GlobeManager(this.systems, () => this.social.visit.isVisiting())
       this.shopkeeper = new ShopkeeperManager(this.systems, () => this.food.openStore())
       this.arenaUI = new ArenaUIManager(this.systems, () => this.social)
-      this.staffUI = new StaffUIManager(this.systems)
+      this.staffUI = new StaffUIManager(this.systems, () => this.breedingUI.toggle())
       this.toolBelt = new ToolBeltManager(this.systems, {
         bag: () => this.food.toggleInventory(),
         feed: () => this.food.feedNearestCreature(),
@@ -150,12 +150,10 @@ export class Game {
 
       // Initialize food system
       this.food.initialize()
-      this.market.initialize()
       this.breedingUI.initialize()
       this.ranchBook.initialize()
       this.ranchBook.onStats = (id) => void this.withStats((page) => page.showFromBook(id))
       this.systems.ui.onParkTierClick(() => this.ranchBook.openPark())
-      this.contractsUI.initialize()
       this.expeditions.initialize()
       this.mapsUI.initialize()
       this.social.initialize()
@@ -164,7 +162,6 @@ export class Game {
       this.gameLoop.addUpdater((dt) => this.shopkeeper.update(dt))
       this.food.onBought = () => this.shopkeeper.thank()
       this.arenaUI.initialize()
-      this.staffUI.initialize()
       this.touch = new TouchManager(this.systems, false)
       this.touch.initialize() // wires the buttons; the display settings decide whether they show
       this.display = new DisplaySettingsManager(this.systems)

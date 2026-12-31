@@ -130,7 +130,7 @@ function busyWorld() {
     { penId: pen.id, stats: { fullness: 90, happiness: 90, trust: 90 } }
   )
   w.currency.addMoney(300)
-  w.staff?.hire(pen.id)
+  w.staff?.hire('keeper', pen.id)
   w.currency.addMoney(1000)
   const hired = w.assistant?.hire(pen.id, [{ kind: 'size', value: 'medium' }])
   if (!hired?.ok) throw new Error('test setup: assistant was not hired')

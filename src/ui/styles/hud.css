@@ -334,6 +334,9 @@ body.touch-mode #park-prompt .pp-use kbd {
 #park-prompt .pp-actions span.off {
   color: var(--lichen);
 }
+#park-prompt .pp-trouble {
+  color: var(--warn);
+}
 #park-prompt .pp-trust {
   display: flex;
   align-items: center;

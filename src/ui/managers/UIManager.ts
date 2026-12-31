@@ -164,7 +164,7 @@ export class UIManager {
     )
     this.staffPanel = new LazyPanel(
       () => import('../components/staff-panel').then((m) => new m.StaffPanel()),
-      failed('keepers')
+      failed('employees')
     )
     this.touchControls = new TouchControls()
 

@@ -85,7 +85,11 @@ export class HudManager {
     ui.showPrompt(
       build.isActive()
         ? null
-        : (this.atGlobe() ?? this.shopkeeper.getPrompt() ?? this.creatureAhead() ?? this.hint())
+        : (this.atGlobe() ??
+            this.shopkeeper.getPrompt() ??
+            this.systems.employees.getPrompt() ??
+            this.creatureAhead() ??
+            this.hint())
     )
   }
 

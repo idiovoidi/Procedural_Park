@@ -15,7 +15,7 @@ export type ParkTierId = ParkTierDef['id']
 
 /** What the tier is worked out from. */
 export interface ParkStats {
-  /** Coins plus what every owned creature would sell for. */
+  /** Coins, what every owned creature would sell for and what the team has learnt. */
   netWorth: number
   /** Species the player has owned at some point. */
   species: number

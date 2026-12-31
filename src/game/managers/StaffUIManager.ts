@@ -1,57 +1,21 @@
-import { GAME_CONFIG } from '@core/constants'
-import { penLabel } from '@systems/park'
-import type { StaffPanelView } from '@ui/components/staff-panel'
 import type { GameSystems } from '../SystemsCoordinator'
+import type { StaffDesk } from '../staff/StaffDesk'
+import { LateDesk } from './late-desk'
 
-const S = GAME_CONFIG.ECONOMY.STAFF
-
-/** Connects the Keepers panel to the staff system, the pens and the wallet. */
+/** Opens the Employees menu. */
 export class StaffUIManager {
   private readonly systems: GameSystems
+  private readonly desk: LateDesk<StaffDesk>
 
-  constructor(systems: GameSystems) {
+  /** `openDen` opens the breeding menu, where breeders' assistants are managed. */
+  constructor(systems: GameSystems, openDen: () => void) {
     this.systems = systems
-  }
-
-  public initialize(): void {
-    const { ui, staff, currency, park, roster } = this.systems
-    ui.getStaffPanel().setCallbacks({
-      onHire: (penId) => {
-        const r = staff.hire(penId)
-        ui.showToast(r.ok ? `🧑‍🌾 Keeper hired for ${penLabel(penId)}` : `⚠️ ${r.reason}`)
-      },
-      onDismiss: (penId) => {
-        staff.dismiss(penId)
-        ui.showToast(`🧑‍🌾 Keeper let go from ${penLabel(penId)}`)
-      },
-    })
-    const refresh = () => this.refresh()
-    staff.onChange(refresh)
-    currency.onBalanceChange(refresh)
-    park.onEdit(refresh)
-    roster.onChange(refresh)
+    this.desk = new LateDesk(() =>
+      import('../staff/StaffDesk').then((m) => new m.StaffDesk(systems, openDen))
+    )
   }
 
   public toggle(): void {
-    this.systems.ui.getStaffPanel().toggle()
-    this.refresh()
-  }
-
-  private refresh(): void {
-    const { ui, staff, currency, park, roster } = this.systems
-    const panel = ui.getStaffPanel()
-    if (!panel.isOpen()) return
-    const view: StaffPanelView = {
-      pens: park.getPens().map((p) => ({
-        penId: p.id,
-        residents: roster.getByPen(p.id).length,
-        keeper: staff.hasKeeper(p.id),
-        unpaid: staff.isUnpaid(p.id),
-      })),
-      hireCost: S.HIRE_COST,
-      wage: S.WAGE_PER_CYCLE,
-      balance: currency.getBalance(),
-    }
-    panel.render(view)
+    this.desk.toggle(this.systems.ui.getStaffPanel())
   }
 }

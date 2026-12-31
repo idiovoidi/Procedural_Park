@@ -71,7 +71,7 @@ and hatch, read the Ranch Book, reload.
   siblings). Its happiness is capped at (1 - F x 1.2) of what its pen deserves and its parents rest
   longer. The breeding panel warns before the pairing; the Ranch Book shows "inbred N%". Pedigree
   survives sold parents (it is fixed when the egg is laid).
-- **Keepers:** 250 to hire, 3 a minute. They restock troughs (bag first, else buying), empty the
+- **Keepers** (more in [playtest/park-employees.md](playtest/park-employees.md))**:** 250 to hire, 3 a minute. They restock troughs (bag first, else buying), empty the
   bin and add a little happiness. If the wage cannot be paid they stop, nothing else happens.
   A keeper pen with no farms stays fed for 90 simulated minutes (guarded by a balance test).
 

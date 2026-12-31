@@ -32,7 +32,7 @@ panel lists every key; this page groups them by what the player is doing.
 | `U` | market |
 | `X` | the stats page of the creature you are looking at |
 | `K` | Ranch book: your creatures, species met and the park's rank |
-| `1` `2` `3` `4` `5` | contracts, keepers, travel, friends, arena |
+| `1` `2` `3` `4` `5` | contracts, employees, travel, friends, arena |
 | `T` | take a photo |
 | `G` | photo gallery |
 | `E` | at a globe: choose a world to travel to; at the food store's counter: open the shop; anywhere else: export a creature card |
@@ -58,7 +58,7 @@ Every control has one place.
 
 - **Top left, the park sign:** coins, the park's rank (click for what the next one needs) and the
   time of day.
-- **Top middle, the park's menus:** Market, Food shop, Breeding, Ranch, Contracts, Keepers,
+- **Top middle, the park's menus:** Market, Food shop, Breeding, Ranch, Contracts, Employees,
   Travel, Friends, Arena.
 - **Top right, small tools:** map, photos, profile, online, saves, settings, help.
 - **Bottom, the tool belt:** what the player does with their hands. Food, Feed, Bait, Crate, Photo,

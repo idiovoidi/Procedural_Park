@@ -1,3 +1,5 @@
+import { MarketSystem } from '@systems/market'
+import { ResourceInventory } from '@systems/production'
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { GAME_CONFIG } from '../../core/constants'
@@ -77,6 +79,7 @@ function park() {
     park: grid,
     breeding: new BreedingSystem(roster, grid, new CurrencyManager(0), 1),
     codex: new Codex(),
+    market: new MarketSystem(roster, new ResourceInventory(), new CurrencyManager(0)),
     capture: { getSystem: () => capture },
     creatures: { getCreatures: () => wild, getExperimentCreature: () => lab },
     residents: { getDrawn: () => penned },
