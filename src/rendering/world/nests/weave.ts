@@ -1,9 +1,10 @@
 import { TAU } from '@core/constants'
+import * as THREE from 'three'
+import type { Kit } from '../kit'
 import type { V3 } from '../mesh-builder'
 import {
   clanRand,
   type Design,
-  mouth,
   type NestLook,
   type Piece,
   type Rand,
@@ -14,6 +15,7 @@ import {
   stick,
   strand,
   tone,
+  wayIn,
 } from './pieces'
 
 type Pod = {
@@ -61,6 +63,8 @@ function podPieces(look: NestLook, pod: Pod, rand: Rand): Piece[] {
   ) =>
     pieces.push({
       stacked,
+      // From far off, the packed inside is enough
+      fine: !stacked,
       at: [at[0], at[1] + y, at[2]],
       loose,
       draw: (kit, roll) => kit.group({ at, turn: [0, turn, 0] }, () => draw(kit, roll)),
@@ -68,9 +72,10 @@ function podPieces(look: NestLook, pod: Pod, rand: Rand): Piece[] {
     })
   const layers = 4
   const door = form !== 'bowl'
-  const doorR = r * 0.44
+  const doorR = r * 0.5
   const doorY = h * 0.72
-  const thick = 0.022 + r * 0.013
+  const thick = 0.016 + r * 0.018
+  const opening = door ? wayIn(doorR * 0.94, doorY + doorR * 0.05, true) : null
   const lean = (style.twist - 0.3) * 0.26
   for (let i = 0; i < pod.strands; i++) {
     const layer = Math.floor((i / pod.strands) * layers)
@@ -93,6 +98,7 @@ function podPieces(look: NestLook, pod: Pod, rand: Rand): Piece[] {
             surface: 'bark',
             metres,
             wound: true,
+            cut: opening,
           })
         },
         undefined,
@@ -122,7 +128,12 @@ function podPieces(look: NestLook, pod: Pod, rand: Rand): Piece[] {
     if (points.length < 3) continue
     const hex = tone(twig[Math.floor(rand() * twig.length)], rand, 0.24)
     const width = thick * (0.7 + rand() * 0.7)
-    add(points[0][1], 0.25 + u0 * 0.6, (kit) => strand(kit, points, width, hex), fallenTwig(r, hex))
+    add(
+      points[0][1],
+      0.25 + u0 * 0.6,
+      (kit) => strand(kit, points, width, hex, 'bark', points.length + 1),
+      fallenTwig(r, hex)
+    )
   }
   // Ends that wouldn't be tucked in
   for (let i = 0; i < 5 + (1 - style.neat) * 12; i++) {
@@ -135,9 +146,20 @@ function podPieces(look: NestLook, pod: Pod, rand: Rand): Piece[] {
     add(y, 0.85, (kit) => stick(kit, [x * 0.95, y, z * 0.95], tip, thick * 0.7, hex, { sides: 3 }))
   }
   if (door) {
+    add(h * 0.3, 0.1, (kit) => {
+      // The far wall seen through the door, and a soft floor
+      const wall = (u: number, a: number): V3 => {
+        const [x, y, z] = shape(u, a)
+        return [x * 0.92, h + (y - h) * 0.92, z * 0.92]
+      }
+      const part = { rows: 6, sides: 16, surface: 'bark' as const, wound: true }
+      const metres: [number, number] = [r * 6.28, h * 14]
+      skin(kit, wall, { ...part, hex: shade(twig[1], 0.42), inside: true, metres, cut: opening })
+      const bed = new THREE.SphereGeometry(r * 0.72, 12, 4, 0, TAU, 0, Math.PI / 2)
+      bed.scale(1, 0.4, 1)
+      kit.shape(bed, { at: [0, h * 0.38, 0] }, shade(twig[2], 0.8), 'shingles', [3, 1])
+    })
     add(doorY, 0.3, (kit, roll) => {
-      const z = shape((Math.acos(1 - doorY / h) / Math.PI) * 1.02, 0)[2]
-      mouth(kit, [0, doorY, Math.min(r * 1.01, z + r * 0.06)], 0, doorR, shade(twig[1], 0.4))
       for (let i = 0; i < 4; i++) {
         const hoop: V3[] = []
         const wide = doorR * (1 + i * 0.05)
@@ -346,23 +368,79 @@ function boughPieces(look: NestLook, pod: Pod, rand: Rand): Piece[] {
           twig[1]
         )
       }
+      cradle(kit, pod, twig)
     },
   })
   return pieces
 }
 
+/** Two loops slung under a nest from where its cord ends, to hold it from the first twig on. */
+function cradle(kit: Kit, { at, h, r }: Pod, hexes: readonly number[]): void {
+  for (const [i, turn] of [0.35, -0.35].entries()) {
+    const across = (out: number, up: number, side: number): V3 => [
+      at[0] + Math.cos(turn) * out * side,
+      at[1] + h * up,
+      at[2] + Math.sin(turn) * out * side,
+    ]
+    const side = (s: number) => [
+      across(r * 0.4, 2.05, s),
+      across(r * 0.88, 1.5, s),
+      across(r * 1.04, 0.85, s),
+      across(r * 0.72, 0.2, s),
+    ]
+    const top: V3 = [at[0], at[1] + h * 2.55, at[2]]
+    const path = [top, ...side(1), [at[0], at[1] - 0.03, at[2]] as V3, ...side(-1).reverse(), top]
+    strand(kit, path, 0.02, hexes[i], 'bark', 18)
+  }
+}
+
+/** Twisted grass from the top of a nest up into the leaves, or to where another is tied. */
+function cordPiece(look: NestLook, pod: Pod): Piece {
+  const { twig } = STUFF[look.region]
+  const { at, h, r } = pod
+  const from = at[1] + h * 2.5
+  const to = Math.max(from + 0.3, look.branch ?? from) + 0.5
+  return {
+    at: [at[0], at[1], at[2]],
+    loose: 0.1,
+    draw: (kit) => {
+      for (let i = 0; i < 3; i++) {
+        const turn = (i / 3) * TAU
+        const path = [0, 0.33, 0.66, 1].map((t): V3 => {
+          const wide = r * 0.16 * (1 - t) + 0.02
+          const a = turn + t * 5
+          // Both nests hang from the one bough
+          const x = at[0] * (1 - t)
+          const z = at[2] * (1 - t)
+          return [x + Math.sin(a) * wide, from + (to - from) * t, z + Math.cos(a) * wide]
+        })
+        strand(kit, path, 0.026, twig[i % twig.length])
+      }
+      cradle(kit, pod, twig)
+    },
+  }
+}
+
 export function weave(look: NestLook, rand: Rand): Design {
   const { style } = look
   const clan = clanRand(look)
-  const up = style.perch > 0.42
-  const hung = up && clan() < 0.5
-  const r = (0.6 + roomFor(style) * 0.72) * (hung ? 0.86 : 1)
-  const high = up ? 0.6 + style.perch * (hung ? 0.75 : 1.25) : 0
+  const up = style.perch > 0.42 && style.scale < 0.75
+  const tree = look.branch !== undefined
+  const hung = tree || (up && clan() < 0.5)
+  const r = (0.36 + roomFor(style) * 0.92) * (hung ? 0.9 : 1)
   const form = hung ? 'flask' : style.tall < 0.36 ? 'bowl' : style.tall < 0.6 ? 'ball' : 'flask'
   const h = r * (form === 'bowl' ? 0.8 : 0.78 + style.tall * 0.35)
+  // In a tree the top of the cord is given; on a stand, how high it is up to the builder
+  const high =
+    look.branch !== undefined
+      ? Math.max(0.5, look.branch - h * 3.6)
+      : up
+        ? 0.5 + style.perch * (hung ? 0.7 : 1.1) + r * 0.3
+        : 0
   const main: Pod = { at: [0, high, 0], r, h, form, turn: 0, strands: 124 }
   const home: Piece[] = []
-  if (hung) home.push(...boughPieces(look, main, rand))
+  if (tree) home.push(cordPiece(look, main))
+  else if (hung) home.push(...boughPieces(look, main, rand))
   else if (up) home.push(...standPieces(look, high, r * 0.95, rand))
   home.push(...podPieces(look, main, rand))
 
@@ -379,7 +457,8 @@ export function weave(look: NestLook, rand: Rand): Design {
     strands: 44,
   }
   const more: Piece[] = []
-  if (hung) more.push(...boughPieces(look, second, rand))
+  if (tree) more.push(cordPiece(look, second))
+  else if (hung) more.push(...boughPieces(look, second, rand))
   else if (up) {
     const { wood, cut } = STUFF[look.region]
     for (const [dx, dz] of [

@@ -15,6 +15,7 @@ import {
   skin,
   stone,
   tone,
+  wayIn,
 } from './pieces'
 
 type Tower = {
@@ -50,7 +51,7 @@ const towerShape =
   }
 
 /** A tower going up a course at a time, its top always left open and wet. */
-function towerPieces(look: NestLook, tower: Tower): Piece[] {
+function towerPieces(look: NestLook, tower: Tower, door = 0): Piece[] {
   const { earth } = STUFF[look.region]
   const shape = towerShape(tower)
   const { courses, at } = tower
@@ -69,11 +70,13 @@ function towerPieces(look: NestLook, tower: Tower): Piece[] {
       at: [at[0], to * tower.h, at[2]],
       loose: 0.05 + 0.9 * to,
       stacked: true,
+      fine: true,
       draw: (kit) =>
         kit.group({ at }, () => {
           skin(kit, shape, {
             from,
             to,
+            cut: door ? wayIn(door) : null,
             rows: 2,
             sides: 24,
             hex: mud(i),
@@ -88,9 +91,15 @@ function towerPieces(look: NestLook, tower: Tower): Piece[] {
               const s = 1 - u * (last ? 0.72 : 0.42)
               return [x * s, y + (u < 0.4 ? 0.035 : -u * (last ? 0.06 : 0.16)), z * s]
             },
-            { rows: 3, sides: 24, hex: shade(mud(i), 0.72), surface: paper ? 'plaster' : 'gravel' }
+            {
+              rows: 3,
+              sides: 24,
+              hex: shade(mud(i), 0.72),
+              surface: paper ? 'plaster' : 'gravel',
+              cut: door ? wayIn(door) : null,
+            }
           )
-          if (!last) {
+          if (!last && to * tower.h > door * 2.2) {
             // Dark down inside, a little below the wet edge
             const pit = (u: number, a: number): V3 => {
               const [x, y, z] = shape(to, a)
@@ -127,6 +136,7 @@ function towerPieces(look: NestLook, tower: Tower): Piece[] {
       // Gone with the wall it is in
       loose: 0.05 + 0.9 * (Math.ceil(u * courses) / courses),
       stacked: true,
+      fine: true,
       draw: (kit) =>
         kit.group(
           { at: [at[0] + x * 1.02, at[1] + y, at[2] + z * 1.02], turn: [-0.15, a, 0] },
@@ -147,14 +157,14 @@ function towerPieces(look: NestLook, tower: Tower): Piece[] {
 
 export function spire(look: NestLook, rand: Rand): Design {
   const { style, color } = look
-  const { earth, gem } = STUFF[look.region]
+  const { earth, gem, thatch } = STUFF[look.region]
   const clan = clanRand(look)
-  const r = 0.64 + roomFor(style) * 0.5
+  const r = 0.52 + roomFor(style) * 0.68
   const shape = (['cone', 'pillar', 'pagoda'] as const)[Math.floor(clan() * 3)]
   const main: Tower = {
     at: [0, 0, 0],
     r,
-    h: 1.5 + style.tall * 1.9,
+    h: 1.15 + style.tall * 1.7 + roomFor(style) * 0.7,
     ribs: 4 + Math.floor(clan() * 5),
     deep: 0.07 + (1 - style.neat) * 0.15,
     twist: (style.twist - 0.25) * 0.9,
@@ -171,8 +181,23 @@ export function spire(look: NestLook, rand: Rand): Design {
     seed: rand() * 40,
     courses: 5,
   })
-  const home = towerPieces(look, main)
-  const doorR = 0.24 + style.scale * 0.2
+  const doorR = 0.19 + roomFor(style) * 0.4
+  /** One plain tower, for far off. */
+  const plain = (tower: Tower, door = 0): Piece => ({
+    at: tower.at,
+    loose: 0.6,
+    draw: (kit) =>
+      kit.group({ at: tower.at }, () =>
+        skin(kit, towerShape(tower), {
+          rows: shape === 'pagoda' ? 12 : 6,
+          sides: 12,
+          hex: look.region === 'wood' ? 0xa5967c : look.region === 'frost' ? 0xc9d3da : earth,
+          surface: look.region === 'wood' ? 'plaster' : 'gravel',
+          cut: door ? wayIn(door) : null,
+        })
+      ),
+  })
+  const home = towerPieces(look, main, doorR)
   home.splice(4, 0, {
     at: [0, 0, r],
     loose: 0.1,
@@ -183,8 +208,7 @@ export function spire(look: NestLook, rand: Rand): Design {
           u * main.h < doorR * 2.2 ? towerShape(main)(u, 0)[2] : 0
         )
       )
-      const at: V3 = [0, 0.02, z + 0.08]
-      mouth(kit, at, 0, doorR, shade(earth, 0.5))
+      mouth(kit, [0, 0, z + 0.04], 0, doorR, { wall: earth, bed: thatch, deep: r * 1.1 })
       const arch: V3[] = []
       for (let i = 0; i <= 8; i++) {
         const a = -0.3 + (i / 8) * (Math.PI + 0.6)
@@ -194,8 +218,9 @@ export function spire(look: NestLook, rand: Rand): Design {
     },
   })
   const first = 1.2 + rand() * 0.8
-  home.push(...towerPieces(look, around(first, r * 1.05, rand())))
-  if (shape === 'pillar') home.push(...towerPieces(look, around(first + 3, r, rand())))
+  const beside = [around(first, r * 1.05, rand())]
+  if (shape === 'pillar') beside.push(around(first + 3, r, rand()))
+  for (const tower of beside) home.push(...towerPieces(look, tower))
   // A smear of its own colour round each tower it is proud of
   const bands = Math.round(style.trim * 3)
   for (let i = 0; i < bands; i++) {
@@ -240,5 +265,6 @@ export function spire(look: NestLook, rand: Rand): Design {
         ),
     })
   }
-  return { home, more, radius: r * 1.45, height: main.h + 0.7 }
+  const far = [plain(main, doorR), ...beside.map((tower) => plain(tower))]
+  return { home, more, far, radius: r * 1.45, height: main.h + 0.7 }
 }

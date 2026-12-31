@@ -14,6 +14,7 @@ import {
   skin,
   stick,
   tone,
+  wayIn,
 } from './pieces'
 
 type Pile = { at: V3; r: number; h: number; sticks: number; seed: number; thick: number }
@@ -28,12 +29,13 @@ const pileShape =
   }
 
 /** Logs round the foot first, then lighter branches higher and higher, mud pressed in between. */
-function pilePieces(look: NestLook, pile: Pile, door: number, rand: Rand): Piece[] {
+function pilePieces(look: NestLook, pile: Pile, doorR: number, rand: Rand): Piece[] {
   const { style } = look
   const { wood, cut, earth } = STUFF[look.region]
   const shape = pileShape(pile)
   const pieces: Piece[] = []
   const rounds = 5
+  const door = (doorR * 1.25) / pile.r
   for (let round = 0; round < rounds; round++) {
     const to = (round + 1) / rounds
     pieces.push({
@@ -49,7 +51,7 @@ function pilePieces(look: NestLook, pile: Pile, door: number, rand: Rand): Piece
               const s = u > to ? 1 - (u - to) / (1.001 - to) : 1
               return [x * s * 0.95, y, z * s * 0.95]
             },
-            { rows: 8, sides: 20, hex: shade(earth, 0.85), surface: 'gravel' }
+            { rows: 8, sides: 20, hex: shade(earth, 0.85), surface: 'gravel', cut: wayIn(doorR) }
           )
         ),
     })
@@ -72,6 +74,7 @@ function pilePieces(look: NestLook, pile: Pile, door: number, rand: Rand): Piece
       pieces.push({
         at: [pile.at[0] + from[0], from[1], pile.at[2] + from[2]],
         loose: 0.2 + (round / rounds) * 0.7,
+        fine: i % 3 > 0,
         draw: (kit) =>
           kit.group({ at: pile.at }, () => stick(kit, from, end, radius, hex, { cut, thin: 0.75 })),
         rubble: (kit, roll) => {
@@ -102,6 +105,7 @@ function pilePieces(look: NestLook, pile: Pile, door: number, rand: Rand): Piece
     pieces.push({
       at: [pile.at[0] + x, y, pile.at[2] + z],
       loose: 0.9,
+      fine: true,
       draw: (kit) =>
         kit.group({ at: pile.at }, () =>
           stick(
@@ -120,18 +124,18 @@ function pilePieces(look: NestLook, pile: Pile, door: number, rand: Rand): Piece
 
 export function lodge(look: NestLook, rand: Rand): Design {
   const { style, color } = look
-  const { wood, cut, earth, turf, gem } = STUFF[look.region]
-  const r = 1.2 + roomFor(style) * 0.5
+  const { wood, cut, earth, turf, gem, thatch } = STUFF[look.region]
+  const r = 0.9 + roomFor(style) * 0.92
   const main: Pile = {
     at: [0, 0, -0.1],
     r,
-    h: 1 + style.tall * 0.8 + style.scale * 0.35,
+    h: 0.62 + style.tall * 0.7 + roomFor(style) * 0.95,
     sticks: 74,
     seed: rand() * 80,
     thick: 0.05 + style.scale * 0.035,
   }
-  const doorR = 0.3 + roomFor(style) * 0.22
-  const home = pilePieces(look, main, (doorR * 1.25) / r, rand)
+  const doorR = 0.2 + roomFor(style) * 0.44
+  const home = pilePieces(look, main, doorR, rand)
   const front = pileShape(main)(0.1, 0)[2]
   const post = tone(wood, rand)
   const lintel = tone(wood, rand)
@@ -141,7 +145,7 @@ export function lodge(look: NestLook, rand: Rand): Design {
     loose: 0.12,
     draw: (kit) => {
       const z = front + 0.1
-      mouth(kit, [0, 0, z], 0, doorR, shade(earth, 0.5))
+      mouth(kit, [0, 0, z], 0, doorR, { wall: earth, bed: thatch, deep: r })
       for (const side of [-1, 1]) {
         stick(
           kit,
@@ -175,6 +179,7 @@ export function lodge(look: NestLook, rand: Rand): Design {
     home.push({
       at: [x, doorR * 2, front],
       loose: 0.8,
+      fine: true,
       draw: (kit) => {
         const z = front + 0.2
         stick(kit, [x, doorR * 2, z], [x, doorR * 1.62, z + 0.02], 0.012, wood, { sides: 3 })
@@ -199,6 +204,7 @@ export function lodge(look: NestLook, rand: Rand): Design {
     more.push({
       at: from,
       loose: 0.4,
+      fine: true,
       draw: (kit, roll) => {
         stick(kit, from, to, 0.055, hex, { cut })
         for (let leaf = 0; leaf < 5; leaf++) {

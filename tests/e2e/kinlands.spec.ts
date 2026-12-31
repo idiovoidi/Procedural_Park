@@ -46,10 +46,21 @@ test('visit the Kinlands, read a story stone, crate a creature, and come back to
       bodies: session.getHerd().count(),
       camps: session.getWorld().state.camps.length,
       season: session.getWorld().season,
+      homes: session
+        .getWorld()
+        .state.camps.reduce((sum: number, c: { homes: unknown[] }) => sum + c.homes.length, 0),
     }
   })
   expect(arrived.bodies).toBeGreaterThan(0)
   expect(arrived.camps).toBeGreaterThan(3)
+
+  // Some of them have built homes, and those stand in the land
+  expect(arrived.homes).toBeGreaterThan(0)
+  await expect
+    .poll(() =>
+      page.evaluate(() => sys().scene.scene.getObjectByName('KinHomes')?.children.length ?? 0)
+    )
+    .toBeGreaterThan(0)
 
   // The card opens the board, and so does a story stone
   await page.keyboard.press('e')

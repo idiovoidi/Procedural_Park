@@ -21,8 +21,9 @@ import {
 import type { GameSystems } from '../SystemsCoordinator'
 import { CampField, kindColor } from './camps'
 import { Herd } from './herd'
+import { Plots, treesIn } from './homes'
 import { Portraits } from './portraits'
-import { countOf, homesOf, lineOf, nameOf, newsSince, tellJourney } from './story'
+import { buildsOf, countOf, homesOf, lineOf, nameOf, newsSince, tellJourney } from './story'
 import { Ways } from './ways'
 
 const { SEASON_TICKS, MAX_CATCH_UP } = EVOLUTION
@@ -104,10 +105,10 @@ export class KinlandsSession {
   public update(dt: number): void {
     for (let i = 0; i < SEASONS_A_FRAME && this.ticks >= SEASON_TICKS; i++) this.season()
     if (!this.camps || !this.herd) return
-    if (this.camps.update(dt)) this.light()
     this.herd.setClock(this.ticks / SEASON_TICKS)
     this.herd.setNight(this.systems.scene.getDayNightMode() === 'night')
     const at = this.systems.camera.getPlayerPosition()
+    if (this.camps.update(dt, at)) this.light()
     this.herd.update(dt, { x: at.x, z: at.z })
   }
 
@@ -131,9 +132,13 @@ export class KinlandsSession {
     const heightAt = (x: number, z: number) => terrainSystem.getFloorHeightAt(x, z)
     this.paths = null
     const ways = this.ways()
-    this.camps = new CampField(this.world, heightAt, terrainSystem.getGround(), ways)
+    const plots = new Plots(this.world, heightAt, treesIn(scene.scene))
+    const camps = new CampField(this.world, heightAt, terrainSystem.getGround(), ways, plots)
+    this.camps = camps
     scene.scene.add(this.camps.group)
     this.camps.sync(true)
+    const at = camera.getPlayerPosition()
+    this.camps.update(0, at, true)
     this.light()
     this.herd = new Herd(
       this.world,
@@ -141,10 +146,11 @@ export class KinlandsSession {
         spawn: (genome, x, z) => creatures.addWild(genome, x, z),
         remove: (creature) => creatures.removeCreature(creature),
         heightAt,
+        openHome: (site) => camps.openHome(site),
       },
-      ways
+      ways,
+      plots
     )
-    const at = camera.getPlayerPosition()
     this.herd.arrive({ x: at.x, z: at.z })
     this.greet()
   }
@@ -371,6 +377,7 @@ export class KinlandsSession {
         camps > 0
           ? `${places}: ${count} ${count === 1 ? 'creature' : 'creatures'} in ${camps} ${camps === 1 ? 'camp' : 'camps'}`
           : `${count} left, among another kind`,
+      builds: buildsOf(world, kind),
       before: this.portraits.of(world.portrait(root, root.first), `The first ${name}`),
       now: this.portraits.of(world.portrait(kind), name),
       beforeName:

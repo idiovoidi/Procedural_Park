@@ -42,6 +42,8 @@ export interface BoardKind {
   color: string
   /** "Frostback Heights, 3 camps, 24 creatures" */
   where: string
+  /** What they build and how that is going, if they build. */
+  builds: string | null
   before: HTMLElement
   now: HTMLElement
   beforeName: string
@@ -199,6 +201,7 @@ export class KinlandsBoard extends Dialog {
       changes.append(item)
     }
     const nodes: HTMLElement[] = [faces, el('p', 'kin-where', kind.where)]
+    if (kind.builds) nodes.push(el('p', 'kin-where', kind.builds))
     if (kind.changes.length > 0) nodes.push(changes)
     else nodes.push(el('p', 'kin-same', 'Much as its first ancestors were. Come back in a while.'))
     if (!same) {

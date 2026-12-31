@@ -8,7 +8,7 @@ import type { Random } from '@core/types'
 import type { Genome, PartFamily } from '@systems/creatures/genome/types'
 import type { Anatomy } from '@systems/creatures/types'
 import * as THREE from 'three'
-import { Blueprint, type Rig, Skin } from './blueprint'
+import { Blueprint, inHead, type Rig, Skin } from './blueprint'
 import { getSizeMultiplier } from './body-types'
 import { type Coat, makeCoat, skinPaint } from './coat'
 import { type FieldMesh, growField, meshField } from './field'
@@ -271,6 +271,16 @@ function assemble(
       )
     )
   })
+  const { head } = print
+  if (head) {
+    // Where it holds what it carries: just under the end of its muzzle
+    const grip = new THREE.Object3D()
+    grip.name = 'grip'
+    const at = inHead(head, 0, -0.16, head.reach * 0.94)
+    const from = print.bones[head.bone].at
+    grip.position.set(...(at.map((v, a) => (v - from[a]) * size) as [number, number, number]))
+    bones[head.bone].add(grip)
+  }
   const mesh = new THREE.SkinnedMesh(geometry, materials)
   mesh.name = 'creature'
   mesh.add(bones[0])

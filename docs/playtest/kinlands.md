@@ -28,7 +28,20 @@ species, from the globe on the plaza or the Travel menu (`3`).
    is moving.
 5. Visit where they settled an hour later. They should have begun to look different from those at home.
 
+## Builders
+
+1. Look for a camp with nests, mud towers, lodges or huts. The stone in the middle says what that kind
+   builds and how many are going up.
+2. Stand 10 to 20 m off for a minute or two. Grown ones should walk out, pick something up, carry it
+   home in their mouths and put it on.
+3. Look closely at two homes in one camp: same style, not the same. Then find another builder kind.
+4. In the wood, look up: weavers hang their nests in the trees.
+5. Come back an hour later. Homes should be further along, and empty camps falling down.
+
 ## Watch for
+
+- Homes standing in each other, in a tree trunk or half in the ground, or hanging from nothing.
+- Something carried that floats beside the mouth, or stays there when the creature does something else.
 
 - Creatures popping up or vanishing in plain sight, or walking through dens or water.
 - A stutter every 30 seconds. `F3` shows frames a second: compare a busy camp with Greenwood.

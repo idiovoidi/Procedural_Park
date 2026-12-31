@@ -13,6 +13,7 @@ import { EVOLUTION } from '@core/constants/evolution-config'
 import { computeSpeciesId, generateGenome } from '@systems/creatures/genome/genome'
 import { createSeededRandom, hashSeed } from '@systems/creatures/genome/random'
 import type { BodyPlanId, Genome } from '@systems/creatures/genome/types'
+import { build, craftOfKind, type Home, shelterOf, weather } from '@systems/nests/homes'
 import {
   add,
   around,
@@ -41,7 +42,7 @@ import {
   toByte,
 } from './traits'
 
-const { LIFE, HUNT, CAMP, KIND, NEWCOMERS, TREK, PATROL } = EVOLUTION
+const { LIFE, HUNT, CAMP, KIND, NEWCOMERS, TREK, PATROL, HOMES } = EVOLUTION
 
 /** One creature, as light as it can be. */
 export type Member = {
@@ -82,6 +83,8 @@ export type Camp = {
   journey: number
   /** What its last patrol came across. */
   patrol: Patrol | null
+  /** What its creatures have built, and what they found standing. */
+  homes: Home[]
 }
 
 export type Patrol = {
@@ -101,6 +104,8 @@ export type Ruin = {
   left: number
   /** They went elsewhere, or there was nobody left to go. */
   why: 'moved' | 'died'
+  /** What they left standing. */
+  homes: Home[]
 }
 
 /** A group on its way from one site to another. */
@@ -294,6 +299,7 @@ export class Evolution {
     for (const region of REGION_IDS) this.live(region, game, rand, report)
     for (const camp of [...state.camps]) this.breed(camp, rand, report)
     this.settleCamps()
+    this.buildHomes()
     this.walk(rand, report)
     for (const camp of [...state.camps]) this.travel(camp, rand, report)
     this.clearEmpty()
@@ -426,19 +432,23 @@ export class Evolution {
     for (const camp of here) {
       const watched = camp.patrol?.season === this.state.season - 1 ? PATROL.WATCHED : 1
       camp.fear *= TREK.FEAR_FADES
+      const shelter = this.shelter(camp)
+      const busy = camp.homes.length > 0 && this.craft(camp) ? HOMES.COST : 0
       camp.members = camp.members.filter((m) => {
         const row = (at.get(m) as number) * ways
         let fed = 0
         for (let w = 0; w < ways; w++) fed += eats[row + w] * share[w]
-        const fit = this.comfort(m.traits, camp.site)
-        m.fed = Math.min(1.5, (fed / upkeep(m, fit)) * (m.forage ?? 1))
+        const bare = this.comfort(m.traits, camp.site)
+        const fit = bare + (1 - bare) * HOMES.SHELTER * shelter
+        m.fed = Math.min(1.5, (fed / (upkeep(m, fit) + busy)) * (m.forage ?? 1))
         m.forage = undefined
         if (m.gift > 0) {
           m.gift--
           m.fed = 1.5
         }
         m.age++
-        const cause = this.fate(m, fit, chase * exposure * watched, rand)
+        const hidden = m.age <= LIFE.ADULT ? 1 - HOMES.SAFE_YOUNG * shelter : 1
+        const cause = this.fate(m, fit, chase * exposure * watched * hidden, rand)
         if (cause) report.died.push({ camp, member: m, cause })
         if (cause === 'hunted') camp.fear += TREK.FEAR_PER_KILL
         return !cause
@@ -509,15 +519,40 @@ export class Evolution {
     this.clearEmpty()
   }
 
+  // ---- Homes ----------------------------------------------------------------------------------
+
+  private craft(camp: Camp) {
+    const kind = this.kindById.get(camp.kind)
+    return kind ? craftOfKind(kind) : null
+  }
+
+  private shelter(camp: Camp): number {
+    const kind = this.kindById.get(camp.kind)
+    return kind ? shelterOf(camp, kind) : 0
+  }
+
+  /** A season's building, and a season's weather on everything that stands. */
+  private buildHomes(): void {
+    const { state } = this
+    const harsh = state.age === 'winter' || state.age === 'rains'
+    for (const camp of state.camps) {
+      const craft = this.craft(camp)
+      camp.homes = weather(camp.homes, harsh, craft !== null)
+      const kind = this.kindById.get(camp.kind)
+      if (craft && kind) build(camp, kind, craft, state.season)
+    }
+    for (const ruin of state.ruins) ruin.homes = weather(ruin.homes, harsh, false)
+  }
+
   /** Camps end when nobody is left in them. */
   private clearEmpty(): void {
     const { state } = this
     state.camps = state.camps.filter((camp) => {
       if (camp.members.length > 0) return true
       if (camp.level > 0) this.tell('abandoned', camp.kind, camp.site)
-      const { site, kind, level, founded, sent } = camp
+      const { site, kind, level, founded, sent, homes } = camp
       const why = sent === state.season ? 'moved' : 'died'
-      state.ruins.push({ site, kind, level, founded, left: state.season, why })
+      state.ruins.push({ site, kind, level, founded, left: state.season, why, homes })
       return false
     })
   }
@@ -587,7 +622,8 @@ export class Evolution {
     if (state.treks.filter((t) => t.why !== 'room').length >= TREK.AT_ONCE) return false
     const why = this.unrest(camp, full)
     const home = SITES[site].region
-    const enough = this.outlook(members, site) * TREK.BETTER[why]
+    const stay = 1 + HOMES.STAY * this.shelter(camp)
+    const enough = this.outlook(members, site) * TREK.BETTER[why] * stay
     let best = -1
     let life = enough
     for (const { id, region } of SITES) {
@@ -784,7 +820,8 @@ export class Evolution {
     const { state } = this
     const { region } = SITES[site]
     const empty = !state.camps.some((c) => SITES[c.site].region === region)
-    state.ruins = state.ruins.filter((r) => r.site !== site)
+    const left = state.ruins.find((r) => r.site === site)
+    state.ruins = state.ruins.filter((r) => r !== left)
     const camp: Camp = {
       id: state.nextId++,
       site,
@@ -799,6 +836,7 @@ export class Evolution {
       sent: state.season,
       journey: -1,
       patrol: null,
+      homes: left?.homes ?? [],
     }
     state.camps.push(camp)
     if (empty && state.season > 0) this.tell('settled', kind, site)
@@ -904,6 +942,9 @@ export class Evolution {
     }
     state.journeys = state.journeys.filter((j) => this.kindById.has(j.kind))
     state.ruins = state.ruins.filter((r) => this.kindById.has(r.kind))
+    for (const place of [...state.camps, ...state.ruins]) {
+      place.homes = place.homes.filter((h) => this.kindById.has(h.kind))
+    }
   }
 
   /** No dead ends left: drop the oldest dead link of a line, joining its children to its parent. */

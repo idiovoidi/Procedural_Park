@@ -1,4 +1,3 @@
-import { denSpots } from '@rendering/world/kin-camp'
 import type { CreatureInstance, Genome } from '@systems/creatures'
 import type { CreatureDrive } from '@systems/creatures/types'
 import {
@@ -13,7 +12,8 @@ import {
   type Trek,
 } from '@systems/evolution'
 import { WATER_LEVEL } from '@systems/terrain/terrain-height'
-import { mouthOf } from './camps'
+import { BUILDING, BuildJob } from './builders'
+import { type Door, type HomeView, Plots } from './homes'
 import { meet, muster, type Patrol, ROUNDS } from './patrol'
 import { type Spot, Ways } from './ways'
 
@@ -32,8 +32,7 @@ export const HERD = {
   SHY_OF_PLAYER_M: 7,
   /** At home they stand about in this ring, clear of the dens and in sight of the way in. */
   HOME_M: [2.4, 7.5],
-  /** How far from the middle of a den, and of the story stone, a creature keeps its feet. */
-  DEN_M: 1.75,
+  /** How far from the middle of the story stone a creature keeps its feet. */
   STONE_M: 0.95,
   FORAGE_M: [8, 18],
   HUNT_M: [14, 30],
@@ -67,6 +66,8 @@ type Task =
   /** On the move with its group, or out on patrol. */
   | { kind: 'march' }
   | { kind: 'patrol'; patrol: Patrol; slot: number }
+  /** Bringing something to a home that is going up. */
+  | { kind: 'build'; job: BuildJob }
 
 export type Body = {
   member: Member
@@ -87,6 +88,8 @@ export type HerdHost = {
   spawn: (genome: Genome, x: number, z: number) => CreatureInstance
   remove: (creature: CreatureInstance) => void
   heightAt: (x: number, z: number) => number
+  /** A home in a camp with work to do, where the player can see it done. */
+  openHome?: (site: number) => HomeView | null
 }
 
 /**
@@ -107,14 +110,23 @@ export class Herd {
   /** Seconds until each near camp sends its next patrol. */
   private readonly due = new Map<number, number>()
   private readonly ways: Ways
+  private readonly plots: Plots
+  /** Where each near camp's creatures come out and go in. */
+  private readonly doors = new Map<number, Door[]>()
   /** How much of this season has passed, run smoothly between the clock's ticks. */
   private progress = 0
   private clock = 0
 
-  constructor(world: Evolution, host: HerdHost, ways = new Ways(host.heightAt)) {
+  constructor(
+    world: Evolution,
+    host: HerdHost,
+    ways = new Ways(host.heightAt),
+    plots = new Plots(world, host.heightAt)
+  ) {
     this.world = world
     this.host = host
     this.ways = ways
+    this.plots = plots
   }
 
   public list(): Iterable<Body> {
@@ -142,6 +154,8 @@ export class Herd {
 
   /** The body was crated: forget it without touching the creature. */
   public release(creature: CreatureInstance): void {
+    const body = this.bodyOf(creature)
+    if (body) this.assign(body, { kind: 'rest', left: 1 })
     creature.drive = null
     this.bodies.delete(creature.genome.seed)
   }
@@ -170,6 +184,9 @@ export class Herd {
     let room: number = HERD.MAX_BODIES
     this.near.clear()
     this.solid = []
+    this.doors.clear()
+    // What others left behind stands in the way too
+    for (const ruin of this.world.state.ruins) this.keepOff(this.plots.doorsOf(ruin))
     for (const { camp, away } of camps) {
       const already = camp.members.some((m) => this.bodies.has(m.seed))
       if (away > (already ? HERD.FAR_M : HERD.NEAR_M) || room <= 0) continue
@@ -191,9 +208,13 @@ export class Herd {
   private stand(camp: Camp): void {
     const site = SITES[camp.site]
     this.solid.push({ x: site.x, z: site.z, r: HERD.STONE_M })
-    for (const den of denSpots(camp.level, camp.id, mouthOf(site))) {
-      this.solid.push({ x: site.x + den.x, z: site.z + den.z, r: HERD.DEN_M })
-    }
+    const doors = this.plots.doorsOf(camp)
+    this.doors.set(camp.id, doors)
+    this.keepOff(doors)
+  }
+
+  private keepOff(doors: readonly Door[]): void {
+    for (const door of doors) if (door.solid) this.solid.push(door)
   }
 
   /** Fill the land at once, for a player who has just landed in it. */
@@ -210,10 +231,10 @@ export class Herd {
   private belong(body: Body, group: Camp | Trek): void {
     if (body.campId === group.id) return
     body.campId = group.id
-    if (isTrek(group)) body.task = { kind: 'march' }
+    if (isTrek(group)) this.assign(body, { kind: 'march' })
     else {
       const at = this.spot(SITES[group.site], ...HERD.HOME_M)
-      body.task = { kind: 'go', ...at, pace: HERD.WALK, arrive: 'rest' }
+      this.assign(body, { kind: 'go', ...at, pace: HERD.WALK, arrive: 'rest' })
     }
   }
 
@@ -251,6 +272,7 @@ export class Herd {
   }
 
   private drop(body: Body): void {
+    this.assign(body, { kind: 'rest', left: 1 })
     this.bodies.delete(body.member.seed)
     this.host.remove(body.creature)
   }
@@ -284,7 +306,7 @@ export class Herd {
       body.campId = to.id
       const site = SITES[to.site]
       const at = this.spot(site, 2, 5)
-      body.task = { kind: 'go', ...at, pace: HERD.TRAVEL, arrive: 'rest' }
+      this.assign(body, { kind: 'go', ...at, pace: HERD.TRAVEL, arrive: 'rest' })
     }
   }
 
@@ -323,7 +345,7 @@ export class Herd {
   private march(body: Body, dt: number): void {
     const trek = this.world.state.treks.find((t) => t.id === body.campId)
     if (!trek) {
-      body.task = { kind: 'rest', left: 1 }
+      this.assign(body, { kind: 'rest', left: 1 })
       return
     }
     this.follow(body, this.slotOf(trek, body.member), HERD.WALK, dt)
@@ -366,7 +388,7 @@ export class Herd {
     )
     if (!patrol) return false
     patrol.party.forEach((body, slot) => {
-      body.task = { kind: 'patrol', patrol, slot }
+      this.assign(body, { kind: 'patrol', patrol, slot })
     })
     this.patrols.set(camp.id, patrol)
     return true
@@ -377,7 +399,7 @@ export class Herd {
       (b) => this.bodies.get(b.member.seed) === b && b.task.kind === 'patrol'
     )
     patrol.party.forEach((body, slot) => {
-      body.task = { kind: 'patrol', patrol, slot }
+      this.assign(body, { kind: 'patrol', patrol, slot })
     })
     const [lead] = patrol.party
     patrol.spent += dt
@@ -471,13 +493,13 @@ export class Herd {
     body.leaving = true
     if (cause === 'hunted') {
       const hunter = this.nearestHunter(body)
-      body.task = { kind: 'flee', left: HERD.CHASE_S, from: hunter }
-      if (hunter) hunter.task = { kind: 'chase', left: HERD.CHASE_S, after: body }
+      this.assign(body, { kind: 'flee', left: HERD.CHASE_S, from: hunter })
+      if (hunter) this.assign(hunter, { kind: 'chase', left: HERD.CHASE_S, after: body })
       return
     }
     const camp = this.campOf(body)
     const at = camp ? this.den(camp) : body.creature.anchor
-    body.task = { kind: 'go', x: at.x, z: at.z, pace: HERD.WALK, arrive: 'den' }
+    this.assign(body, { kind: 'go', x: at.x, z: at.z, pace: HERD.WALK, arrive: 'den' })
   }
 
   private nearestHunter(prey: Body): Body | null {
@@ -554,11 +576,15 @@ export class Herd {
       this.keepRound(body, task.patrol, task.slot, dt)
       return
     }
+    if (task.kind === 'build') {
+      this.build(body, task.job, speed, dt)
+      return
+    }
     task.left -= dt
     if (task.kind === 'rest') {
       drive.crouch = this.night ? 1 : task.left > 3 && body.member.seed % 3 === 0 ? 0.9 : 0
       drive.state = this.night ? 'resting' : 'idle'
-      if (task.left <= 0) this.setOut(body)
+      if (task.left <= 0) this.choose(body)
     } else if (task.kind === 'eat') {
       drive.crouch = 0.35
       drive.tired = 0.55
@@ -584,30 +610,98 @@ export class Herd {
   }
 
   private reached(body: Body, next: 'eat' | 'rest' | 'den'): void {
-    if (next === 'eat') body.task = { kind: 'eat', left: between(HERD.EAT_S) }
-    else if (next === 'rest') body.task = { kind: 'rest', left: between(HERD.REST_S) }
+    if (next === 'eat') this.assign(body, { kind: 'eat', left: between(HERD.EAT_S) })
+    else if (next === 'rest') this.assign(body, { kind: 'rest', left: between(HERD.REST_S) })
     // Into its den for the last time
-    else body.task = { kind: 'rest', left: 1 }
+    else this.assign(body, { kind: 'rest', left: 1 })
+  }
+
+  /**
+   * What a rested creature does next: the first of these that has something for it. A new job is
+   * one more line here, a kind of `Task`, and whatever carries it out in `run`.
+   */
+  private readonly jobs: ReadonlyArray<(body: Body, camp: Camp) => Task | null> = [
+    () => this.sleepOn(),
+    (body, camp) => this.goBuild(body, camp),
+    (body, camp) => this.goForage(body, camp),
+  ]
+
+  private choose(body: Body): void {
+    const camp = this.campOf(body)
+    if (!camp) return
+    for (const job of this.jobs) {
+      const task = job(body, camp)
+      if (!task) continue
+      this.assign(body, task)
+      return
+    }
+  }
+
+  /** Most of them stay in at night. */
+  private sleepOn(): Task | null {
+    if (!this.night || Math.random() >= 0.7) return null
+    return { kind: 'rest', left: between(HERD.REST_S) }
+  }
+
+  /** Lend a hand with a home that is going up, if its camp has one. The young only watch. */
+  private goBuild(body: Body, camp: Camp): Task | null {
+    if (body.member.age < HERD.YOUNG.length || Math.random() >= BUILDING.LIKELY) return null
+    const home = this.host.openHome?.(camp.site)
+    if (!home) return null
+    let busy = 0
+    for (const { campId, task } of this.bodies.values()) {
+      if (campId === camp.id && task.kind === 'build') busy++
+    }
+    if (busy >= BUILDING.AT_ONCE) return null
+    const from = this.spot(SITES[camp.site], ...BUILDING.FETCH_M)
+    return { kind: 'build', job: new BuildJob(home, from) }
+  }
+
+  private build(body: Body, job: BuildJob, speed: number, dt: number): void {
+    const { drive, creature } = body
+    const { anchor } = creature
+    const done = job.run(
+      body,
+      {
+        walk: ({ x, z }) => {
+          const [dx, dz] = [x - anchor.x, z - anchor.z]
+          job.spent += dt
+          if (Math.hypot(dx, dz) < 0.6 || job.spent > HERD.WALK_S) {
+            job.spent = 0
+            return true
+          }
+          steer(drive, Math.atan2(dx, dz), dt)
+          drive.pace = HERD.WALK * speed
+          drive.state = 'wandering'
+          return false
+        },
+        face: ({ x, z }) => steer(drive, Math.atan2(x - anchor.x, z - anchor.z), dt),
+      },
+      dt
+    )
+    if (!done) return
+    body.trips++
+    this.goHome(body)
+  }
+
+  /** Give a creature something else to do. Whatever it had in hand is left where it is. */
+  private assign(body: Body, task: Task): void {
+    if (body.task.kind === 'build') body.task.job.drop()
+    body.task = task
   }
 
   /** Off to find food, wherever this one's kind finds it. */
-  private setOut(body: Body): void {
-    const camp = this.campOf(body)
-    if (!camp) return
-    if (this.night && Math.random() < 0.7) {
-      body.task = { kind: 'rest', left: between(HERD.REST_S) }
-      return
-    }
+  private goForage(body: Body, camp: Camp): Task {
     const [from, to] = isHunter(body.member) ? HERD.HUNT_M : HERD.FORAGE_M
     const at = this.spot(SITES[camp.site], from, to)
-    body.task = { kind: 'go', ...at, pace: HERD.WALK, arrive: 'eat' }
+    return { kind: 'go', ...at, pace: HERD.WALK, arrive: 'eat' }
   }
 
   private goHome(body: Body, pace: number = HERD.WALK): void {
     const camp = this.campOf(body)
     if (!camp) return
     const at = this.spot(SITES[camp.site], ...HERD.HOME_M)
-    body.task = { kind: 'go', ...at, pace, arrive: 'rest' }
+    this.assign(body, { kind: 'go', ...at, pace, arrive: 'rest' })
   }
 
   private campOf(body: Body): Camp | undefined {
@@ -616,10 +710,11 @@ export class Herd {
 
   /** The mouth of one of a camp's dens. */
   private den(camp: Camp): { x: number; z: number } {
-    const site = SITES[camp.site]
-    const dens = denSpots(camp.level, camp.id, mouthOf(site))
-    const den = dens[Math.floor(Math.random() * dens.length)]
-    return { x: site.x + den.x * 0.72, z: site.z + den.z * 0.72 }
+    const doors = this.doors.get(camp.id) ?? this.plots.doorsOf(camp)
+    const door = doors[Math.floor(Math.random() * doors.length)]
+    // Nothing built yet: from among the others
+    if (!door) return this.spot(SITES[camp.site], 2, 4)
+    return { x: door.x + Math.sin(door.turn) * door.r, z: door.z + Math.cos(door.turn) * door.r }
   }
 
   /** Somewhere dry between two distances from a place. */

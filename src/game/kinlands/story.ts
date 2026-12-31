@@ -9,6 +9,7 @@ import {
   type RegionId,
   SITES,
 } from '@systems/evolution'
+import { CRAFTS, craftOfKind } from '@systems/nests'
 
 /** What happened between two visits, most telling first, in plain words. */
 export interface News {
@@ -115,12 +116,21 @@ export function newsSince(world: Evolution, season: number): News {
       `${move.came} ${nameOf(world, mover)}s moved from ${REGIONS[from].name} to ${REGIONS[to].name}${more > 0 ? `, and ${plural(more, 'other group')} moved too` : ''}`
     )
   }
+  // One of these at most: who moved, who took up building, or where they spread
+  const builder = newKinds.find((k) => {
+    const before = world.kind(k.parent)
+    const craft = craftOfKind(k)
+    return craft && (!before || craftOfKind(before) !== craft)
+  })
+  const craft = !mover && builder && craftOfKind(builder)
+  if (craft)
+    lines.push(`The ${nameOf(world, builder)}s have learned to build ${CRAFTS[craft].home}s`)
   if (hunters.some((e) => world.kind(e.kind)?.died === -1)) lines.push('Hunters are about')
   const settled = new Set(events.filter((e) => e.type === 'settled').map((e) => e.region))
   const reached = [...settled].filter(
     (r): r is RegionId => r !== null && world.state.camps.some((c) => SITES[c.site].region === r)
   )
-  if (reached.length > 0 && !mover) {
+  if (reached.length > 0 && !mover && !craft) {
     lines.push(`Camps have spread to ${list(reached.map((r) => REGIONS[r].name))}`)
   }
   const lost = events.filter((e) => e.type === 'lost').length
@@ -128,6 +138,17 @@ export function newsSince(world: Evolution, season: number): News {
   const age = events.filter((e) => e.type === 'age').at(-1)
   if (age) lines.push(`${AGES[world.state.age].name}: ${lowerFirst(AGES[world.state.age].blurb)}`)
   return { seasons: world.season - season, lines, newKinds }
+}
+
+/** What a kind builds, and how far they have got with it. */
+export function buildsOf(world: Evolution, kind: Kind): string | null {
+  const craft = craftOfKind(kind)
+  if (!craft) return null
+  const homes = world.state.camps.flatMap((c) => c.homes).filter((h) => h.kind === kind.id)
+  const up = homes.filter((h) => h.stage >= 1).length
+  const begun = homes.length - up
+  const told = [up > 0 && `${up} standing`, begun > 0 && `${begun} going up`].filter(Boolean)
+  return `Builds ${CRAFTS[craft].home}s${told.length > 0 ? `: ${told.join(', ')}` : ''}`
 }
 
 const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)

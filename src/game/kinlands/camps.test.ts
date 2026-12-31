@@ -2,7 +2,11 @@ import { Evolution, SITES } from '@systems/evolution'
 import { describe, expect, it } from 'vitest'
 import { CampField, mouthOf } from './camps'
 
-const standing = (field: CampField) => field.group.children.length
+/** Far from every camp. */
+const AWAY = { x: 5000, z: 0 }
+/** The camps, not the homes creatures built, which stand in a group of their own. */
+const standing = (field: CampField) =>
+  field.group.children.filter((part) => part.name !== 'KinHomes').length
 
 describe('the camps that stand in the Kinlands', () => {
   it('are all there on arrival', () => {
@@ -24,9 +28,9 @@ describe('the camps that stand in the Kinlands', () => {
       world.step()
       field.sync()
       const before = standing(field)
-      field.update(0.016)
+      field.update(0.016, AWAY)
       expect(Math.abs(standing(field) - before)).toBeLessThanOrEqual(1)
-      for (let i = 0; i < 60; i++) field.update(0.016)
+      for (let i = 0; i < 60; i++) field.update(0.016, AWAY)
       expect(standing(field)).toBe(world.state.camps.length)
     }
   })

@@ -15,43 +15,35 @@ export const CRAFT_IDS = ['weave', 'burrow', 'spire', 'lodge', 'cairn', 'hut'] a
 export type CraftId = (typeof CRAFT_IDS)[number]
 
 /** What the player reads about each craft. */
-export const CRAFTS: Readonly<
-  Record<CraftId, { maker: string; home: string; great: string; how: string }>
-> = {
+export const CRAFTS: Readonly<Record<CraftId, { maker: string; home: string; how: string }>> = {
   weave: {
     maker: 'weavers',
     home: 'woven nest',
-    great: 'hanging tree',
     how: 'weaves twigs and grass, strand by strand',
   },
   burrow: {
     maker: 'diggers',
     home: 'burrow',
-    great: 'warren hill',
     how: 'digs down and heaps the earth on top',
   },
   spire: {
     maker: 'masons',
     home: 'mud spire',
-    great: 'great spire',
     how: 'raises towers a mouthful of mud at a time',
   },
   lodge: {
     maker: 'lodge builders',
     home: 'stick lodge',
-    great: 'great lodge',
     how: 'drags branches together and seals them with mud',
   },
   cairn: {
     maker: 'stone stackers',
     home: 'stone den',
-    great: 'stone circle',
     how: 'stacks stones without anything to hold them',
   },
   hut: {
     maker: 'house builders',
     home: 'hut',
-    great: 'watchtower',
     how: 'puts up posts, walls and a roof, in that order',
   },
 }
@@ -66,7 +58,7 @@ export type Builder = {
 }
 
 /** A body has to be at least this good at a craft to take it up. */
-const GOOD_ENOUGH = 0.67
+const GOOD_ENOUGH = 0.7
 /** How much talent can take away from a body's skill, or add to it. */
 const TALENT = [0.68, 1.18] as const
 
@@ -149,6 +141,15 @@ export type Style = {
   clan: number
 }
 
+/** Why build higher: wet feet in the fen, boughs to hang from in the wood. */
+const OFF_THE_GROUND: Readonly<Record<RegionId, number>> = {
+  crossing: 0,
+  frost: 0,
+  plain: 0,
+  fen: 0.4,
+  wood: 0.25,
+}
+
 /** Half from the family, half from the body, so cousins build alike and strangers don't. */
 export function styleOf({ form, traits, line, region }: Builder): Style {
   const at = (trait: Trait) => traits[T[trait]] / 255
@@ -161,7 +162,7 @@ export function styleOf({ form, traits, line, region }: Builder): Style {
     twist: mix(2, at('tail')),
     neat: mix(3, 0.6 * at('eye') + 0.4 * at('head')),
     trim: mix(4, 0.5 * at('marking') + 0.5 * at('saturation')),
-    perch: Math.min(1, (light ? 0.45 : 0) + (region === 'fen' ? 0.4 : 0) + 0.3 * family(5)),
+    perch: Math.min(1, (light ? 0.45 : 0) + OFF_THE_GROUND[region] + 0.3 * family(5)),
     clan: family(6),
   }
 }

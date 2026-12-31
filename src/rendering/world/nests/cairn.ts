@@ -13,6 +13,7 @@ import {
   skin,
   stone,
   tone,
+  wayIn,
 } from './pieces'
 
 /** A crystal grown out of the ground, or carried here from where it did. */
@@ -33,13 +34,15 @@ function shard(at: V3, turn: V3, long: number, hex: number): Piece {
 /** Dry stone, course on course: each ring a little further in until the last stone closes it. */
 export function cairn(look: NestLook, rand: Rand): Design {
   const { style, color } = look
-  const { stone: rock, gem } = STUFF[look.region]
-  const r = 1.15 + roomFor(style) * 0.42
+  const { stone: rock, gem, thatch } = STUFF[look.region]
+  const r = 0.82 + roomFor(style) * 0.9
   const closed = style.tall > 0.34
-  const height = closed ? 1.15 + style.tall * 1.1 + style.scale * 0.3 : 0.95 + style.scale * 0.45
+  const height = closed
+    ? 0.72 + style.tall * 0.9 + roomFor(style) * 1.05
+    : 0.95 + style.scale * 0.45
   const course = 0.2 + (1 - style.neat) * 0.07
   const courses = Math.round(height / course)
-  const doorR = 0.36 + roomFor(style) * 0.24
+  const doorR = 0.22 + roomFor(style) * 0.42
   const doorTop = doorR * 1.95
   const home: Piece[] = []
   const radiusAt = (y: number) => {
@@ -98,6 +101,7 @@ export function cairn(look: NestLook, rand: Rand): Design {
       home.push({
         at,
         loose: 0.05 + (c / courses) * 0.85,
+        fine: true,
         draw: (kit, roll) => stone(kit, size, at, turn, hex, roll, { backed: closed }),
         rubble: (kit, roll) => {
           const d = r * (0.95 + roll() * 0.55)
@@ -127,7 +131,14 @@ export function cairn(look: NestLook, rand: Rand): Design {
               const wide = Math.max(0.05, radiusAt(h) - 0.2)
               return [Math.sin(a) * wide, h, Math.cos(a) * wide]
             },
-            { rows: 2, sides: 18, hex: shade(rock, 0.4), surface: 'gravel', inside: !closed }
+            {
+              rows: 2,
+              sides: 18,
+              hex: shade(rock, 0.4),
+              surface: 'gravel',
+              inside: !closed,
+              cut: wayIn(doorR),
+            }
           ),
       })
     }
@@ -137,7 +148,8 @@ export function cairn(look: NestLook, rand: Rand): Design {
       {
         at: [0, 0, r],
         loose: 0.05,
-        draw: (kit) => mouth(kit, [0, 0, radiusAt(0.3) - 0.12], 0, doorR, shade(rock, 0.4)),
+        draw: (kit) =>
+          mouth(kit, [0, 0, radiusAt(0.3) - 0.14], 0, doorR, { wall: rock, bed: thatch, deep: r }),
       },
       {
         at: [0, height, 0],
@@ -161,7 +173,7 @@ export function cairn(look: NestLook, rand: Rand): Design {
   const bright = Math.round(style.trim * 6)
   for (let i = 0; i < bright; i++) {
     const side = i % 2 ? 1 : -1
-    const a = side * (0.62 + Math.floor(i / 2) * 0.42)
+    const a = side * (0.95 + Math.floor(i / 2) * 0.42)
     home.push(
       shard(
         [Math.sin(a) * r * 1.12, -0.1, Math.cos(a) * r * 1.12],
@@ -185,6 +197,7 @@ export function cairn(look: NestLook, rand: Rand): Design {
         more.push({
           at,
           loose: 0.3 + row * 0.2,
+          fine: true,
           draw: (kit, roll) =>
             stone(kit, [0.36, course * 1.15, 0.42], at, [0, a + roll() * 0.3, 0], hex, roll),
         })
@@ -204,5 +217,25 @@ export function cairn(look: NestLook, rand: Rand): Design {
       },
     })
   }
-  return { home, more, radius: r * 1.08, height: height + 0.4 }
+  const far: Piece = {
+    at: [0, 0, 0],
+    loose: 0.6,
+    draw: (kit) =>
+      skin(
+        kit,
+        (u, a) => {
+          const wide = u > 0.98 && closed ? 0.05 : radiusAt(u * height)
+          return [Math.sin(a) * wide, u * height - 0.1, Math.cos(a) * wide]
+        },
+        {
+          rows: 7,
+          sides: 16,
+          hex: rock,
+          surface: 'masonry',
+          metres: [r * 6.28, height * 1.3],
+          cut: wayIn(doorR),
+        }
+      ),
+  }
+  return { home, more, far: [far], radius: r * 1.08, height: height + 0.4 }
 }

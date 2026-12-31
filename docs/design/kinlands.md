@@ -99,15 +99,53 @@ its patrols know. A camp that sent a group out waits 24 seasons.
 - A camp that is left stays on record until someone settles there again, with who lived there, how big
   it was and since when.
 
+## Builders
+
+A little more than half the kinds build their own homes. Nobody hands out crafts: what a kind builds follows from its
+body, the region it began in and a talent that runs in its family. Hunters never build, nor does a body
+with nothing to hold a stick with. Code: `src/systems/nests/` (who builds, what, and how far along it is:
+numbers only), `src/rendering/world/nests/` (the shapes), `src/game/kinlands/homes.ts` and `builders.ts`
+(standing them up, and the building you see). Numbers: `EVOLUTION.HOMES`, `HOMES` and `BUILDING`.
+
+| Craft | Who takes to it | What they put up |
+| --- | --- | --- |
+| Weavers | small and light, with hands or a beak | woven nests: bowls, balls and flasks, hung from the boughs of real trees where some stand near |
+| Diggers | short strong legs, low bodies | burrows under a heap of earth and turf |
+| Masons | many legs | mud spires with side towers and vents |
+| Lodge builders | big and heavy with a tail | stick lodges sealed with mud |
+| Stone stackers | strong, in stony country | stone dens stacked dry, some with a tower |
+| House builders | clever, with hands | huts with posts, walls, a roof and a window |
+
+- **Every home is its own.** A seed decides each one, so no two are alike. The shape also follows the
+  kind's body (how big, tall, twisted, tidy, how much of its own colour), so you can tell whose work it
+  is, and it drifts as the kind evolves. Materials come from the region.
+- **Built from pieces.** A home is a list of twigs, stones or loads of mud in the order they go on.
+  Growing draws more of the list, wear takes the loose ones off again.
+- **Over time.** Begun, a home (a few seasons for a full camp), then extended while they eat well.
+  Weather wears it, builders mend it. A home nobody looks after falls in after about 50 seasons, so an
+  empty camp stays as a ruin for a while. Whoever settles there next moves in, and clears old wrecks away.
+- **What it is worth.** A roof keeps off a fifth of what doesn't suit them and hides the young from
+  hunters, and they are slower to leave. Building costs food. Together that comes out even: builders make
+  up 60% of all creatures with these effects and 60% without.
+- **In sight of the player** a free grown one walks out, picks something up, carries it home in its
+  mouth and puts the next piece on. Up to four at a time in a camp; the rest go on feeding and resting. It
+  is one line in the list of jobs in `herd.ts`, so other jobs can stand beside it.
+- **Out of sight** only the result counts. What the season's sum has added and nobody was seen building
+  appears a piece at a time.
+- **Drawing.** Full homes within 34 m, one light mesh for each camp beyond. A village in view adds 9 to
+  14 draws. Shapes are worked out a few milliseconds a frame.
+- **Room for more.** Each home keeps who began it (`maker`), unused so far. `craftOf` and `designNest`
+  take any body, so a pet in the player's own park could build one day.
+
 ## What the player sees
 
 - **Camps.** Every camp is built the region's way (snow domes, straw huts, stilt houses, mossy
-  lodges), flies its kind's colour and opens toward the way in. More dens mean more creatures.
+  lodges) or by its own builders, flies its kind's colour and opens toward the way in. More dens mean more creatures.
   Trodden paths join camps of one family.
 - **Arrival.** A card says how many seasons went by and the three things that matter most.
 - **Story stones.** `E` at the stone in any camp opens the board: a map that can be wound back to the
   beginning and played forward, the first ancestor beside how the kind looks now, what changed and
-  why, and the line in between.
+  why, what they build and how that is going, and the line in between.
 
 - **Sound.** One piece of music for the whole land, on wood and hand drum. Birds, frogs, crickets and
   wind change with the region you stand in.
@@ -129,20 +167,22 @@ Twelve worlds, 900 seasons each (7.5 hours of play):
 
 | | Lowest | Highest |
 | --- | --- | --- |
-| Creatures | 24 | 242 |
-| Kinds alive at once | 3 | 18 |
-| Share that hunts, on average | 2% | 24% |
-| Migrations | 64 | 127 |
-| Migrations nobody came back from | 8% | 16% |
-| Travellers who arrive | 58% | 69% |
-| New kinds founded by migrants | 0 | 13 |
+| Creatures | 27 | 265 |
+| Kinds alive at once | 2 | 21 |
+| Share that hunts, on average | 3% | 15% |
+| Share that builds, on average | 31% | 88% |
+| Homes standing, on average | 51 | 118 |
+| Migrations | 33 | 114 |
+| Migrations nobody came back from | 8% | 18% |
+| Travellers who arrive | 61% | 67% |
 
 `evolution.test.ts` keeps guard on this: nobody takes over, regions pull bodies apart, saves carry on
 exactly, and a long absence is cheap.
 
 ## Saves and friends
 
-- The world adds up to 80 kB to a save, and only once it has been opened. Older saves open as before.
+- The world adds up to 80 kB to a save, and only once it has been opened. Older saves open as before, and
+  builders in them have finished homes from the start.
 - Friends visit your park, not your Kinlands. Creatures you crated there show up in your pens like
   any other.
 

@@ -24,7 +24,11 @@ export interface KinCampLook {
   seed: number
   /** What its creatures are like, a byte for each trait in the order of `TRAITS`. */
   traits: Uint8Array
+  /** Where dens stand, when that isn't all round the ring: builders put up homes of their own. */
+  dens?: DenSpot[]
 }
+
+export type DenSpot = { x: number; z: number; turn: number }
 
 const DENS = [3, 5, 8]
 /** How wide the way in is, by level, as an angle round the ring. */
@@ -320,11 +324,7 @@ function larder(kit: Kit, look: KinCampLook, rand: Rand): void {
  * Where the dens stand, from the camp's middle, and which way each opens (toward it). The ring is
  * left open toward `open`, the way visitors come, so they look in on the camp and not at its backs.
  */
-export function denSpots(
-  level: number,
-  seed: number,
-  open: number
-): Array<{ x: number; z: number; turn: number }> {
+export function denSpots(level: number, seed: number, open: number): DenSpot[] {
   const rand = createSeededRandom(hashSeed(seed, 11))
   const count = DENS[level]
   const gap = MOUTH[level]
@@ -344,7 +344,7 @@ export function buildKinCamp(
   const kit = new Kit()
   storyStone(kit, look, rand)
   const dens = denSpots(look.level, look.seed, look.open)
-  for (const { x, z, turn } of dens) {
+  for (const { x, z, turn } of look.dens ?? dens) {
     kit.group({ at: [x, 0, z], turn: [0, turn, 0] }, () => DENS_BY_REGION[look.region](kit, rand))
   }
   if (look.level >= 1) {

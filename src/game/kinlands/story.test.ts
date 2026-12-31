@@ -1,6 +1,6 @@
 import { Evolution } from '@systems/evolution'
 import { describe, expect, it } from 'vitest'
-import { countOf, homesOf, lineOf, nameOf, newsSince, tellJourney } from './story'
+import { buildsOf, countOf, homesOf, lineOf, nameOf, newsSince, tellJourney } from './story'
 
 function worldAfter(seasons: number, seed = 7707): Evolution {
   const world = Evolution.begin(seed)
@@ -31,6 +31,16 @@ describe('the news from the Kinlands', () => {
       expect(countOf(world, kind.id)).toBeGreaterThan(0)
       expect(kind.born).toBeGreaterThan(40)
     }
+  })
+})
+
+describe('what a kind builds', () => {
+  it('is told in a few words with how it is going, and only of builders', () => {
+    const world = worldAfter(400)
+    const told = world.livingKinds().map((kind) => buildsOf(world, kind))
+    expect(told).toContain(null)
+    expect(told.some((line) => /^Builds [a-z ]+s: \d+ standing/.test(line ?? ''))).toBe(true)
+    for (const line of told) expect(line ?? '').not.toMatch(/undefined|NaN|false/)
   })
 })
 

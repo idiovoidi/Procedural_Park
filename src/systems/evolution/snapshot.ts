@@ -10,6 +10,7 @@ import { BODY_PLANS } from '@systems/creatures/genome/body-plans'
 import { computeSpeciesId } from '@systems/creatures/genome/genome'
 import type { Genome } from '@systems/creatures/genome/types'
 import { validateGenome } from '@systems/creatures/genome/validate'
+import { builtLongAgo, soundHomes } from '@systems/nests/homes'
 import {
   type Camp,
   Evolution,
@@ -187,7 +188,7 @@ function read(data: KinlandsSnapshot): Evolution | null {
       members: unpackMembers(camp.members),
     })),
     treks: treks.map((trek) => ({ ...trek, members: unpackMembers(trek.members) })),
-    ruins: structuredClone(ruins),
+    ruins: ruins.map((ruin) => ({ ...structuredClone(ruin), homes: ruin.homes ?? [] })),
     journeys: journeys.flatMap(unpackJourney),
   }
   if (!Array.isArray(state.story) || !Array.isArray(state.history)) return null
@@ -214,6 +215,9 @@ function read(data: KinlandsSnapshot): Evolution | null {
     if (!known.has(camp.kind) && camp.members.length > 0) camp.kind = camp.members[0].kind
     if (!soundCamp(camp) || camp.members.length === 0) return false
     sites.add(camp.site)
+    // Builders in a save from before homes have long had theirs
+    const kind = state.kinds.find((k) => k.id === camp.kind) as Kind
+    camp.homes = camp.homes ? soundHomes(camp.homes, known) : builtLongAgo(camp, kind)
     return true
   })
   const soundRoute = (route: unknown) =>
@@ -240,6 +244,7 @@ function read(data: KinlandsSnapshot): Evolution | null {
     return soundTrek(trek) && trek.members.length > 0
   })
   state.ruins = state.ruins.filter(soundRuin)
+  for (const ruin of state.ruins) ruin.homes = soundHomes(ruin.homes, known)
   state.journeys = state.journeys.filter(soundJourney)
   // Nobody is left on the way of a group that was left out
   const walking = new Set(state.treks.map((t) => t.id))

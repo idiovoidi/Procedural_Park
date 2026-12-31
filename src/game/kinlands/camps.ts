@@ -2,17 +2,12 @@ import { disposeThreeObject } from '@core/utils'
 import type { Structure } from '@rendering/scene/structures/structure'
 import type { GroundMap } from '@rendering/world/ground-map'
 import { buildKinCamp } from '@rendering/world/kin-camp'
-import {
-  type Camp,
-  EVOLVED_LIGHTNESS,
-  type Evolution,
-  isHunter,
-  type Kind,
-  SITES,
-  T,
-} from '@systems/evolution'
+import { type Camp, type Evolution, isHunter, SITES } from '@systems/evolution'
 import * as THREE from 'three'
-import { Ways } from './ways'
+import { HomeField, type HomeView, kindColor, mouthOf, Plots } from './homes'
+import { type Spot, Ways } from './ways'
+
+export { kindColor, mouthOf } from './homes'
 
 /** Seconds a new camp takes to rise. */
 const RISE_S = 1.6
@@ -20,21 +15,6 @@ const RISE_S = 1.6
 const TRODDEN_FOR = 90
 
 type Shown = { key: string; structure: Structure; age: number }
-
-/** The colour a kind paints its camp in: its own coat, bright enough to see from afar. */
-export function kindColor(kind: Kind): number {
-  const [low, high] = EVOLVED_LIGHTNESS
-  const light = low + (high - low) * (kind.look[T.lightness] / 255)
-  const color = new THREE.Color().setHSL(
-    kind.look[T.hue] / 256,
-    0.35 + 0.4 * (kind.look[T.saturation] / 255),
-    0.38 + light * 0.28
-  )
-  return color.getHex()
-}
-
-/** Camps open toward the middle of the land, where the paths and the visitors come from. */
-export const mouthOf = (site: { x: number; z: number }) => Math.atan2(-site.x, -site.z)
 
 /**
  * The camps standing in the Kinlands. Each is one mesh, rebuilt only when the camp grows, shrinks
@@ -48,6 +28,8 @@ export class CampField {
   private readonly ground: GroundMap | null
   private readonly bare: Uint8Array | null
   private readonly ways: Ways
+  private readonly homes: HomeField
+  private readonly plots: Plots
   private worn = ''
   /** The simulation has moved on since what stands was last checked. */
   private stale = false
@@ -57,9 +39,13 @@ export class CampField {
     world: Evolution,
     heightAt: (x: number, z: number) => number,
     ground: GroundMap | null,
-    ways = new Ways(heightAt)
+    ways = new Ways(heightAt),
+    plots = new Plots(world, heightAt)
   ) {
     this.ways = ways
+    this.plots = plots
+    this.homes = new HomeField(world, plots)
+    this.group.add(this.homes.group)
     this.group.name = 'KinCamps'
     this.world = world
     this.heightAt = heightAt
@@ -77,6 +63,7 @@ export class CampField {
    */
   public sync(instant = false): void {
     this.stale = true
+    this.homes.settle()
     // Half-worn ground is for camps as they were: begin again
     if (this.wearing) this.worn = ''
     this.wearing = null
@@ -97,7 +84,7 @@ export class CampField {
       return true
     }
     for (const camp of camps) {
-      const key = `${camp.level}:${camp.kind}`
+      const key = `${camp.level}:${camp.kind}:${this.plots.densOf(camp)?.length ?? 'own'}:${camp.homes.length > 0}`
       const old = this.shown.get(camp.id)
       if (old?.key === key) continue
       if (old) this.remove(old.structure)
@@ -121,6 +108,7 @@ export class CampField {
         hunters: camp.members.filter(isHunter).length * 2 > camp.members.length,
         seed: camp.id,
         traits: kind?.look ?? camp.members[0].traits,
+        dens: this.plots.densOf(camp) ?? [],
       },
       { x: site.x, y: this.heightAt(site.x, site.z), z: site.z }
     )
@@ -171,8 +159,14 @@ export class CampField {
     ground.commit()
   }
 
+  /** Where a builder in a camp could lend a hand, if there is work in sight of the player. */
+  public openHome(site: number): HomeView | null {
+    return this.homes.openHome(site)
+  }
+
   /** Returns whether a camp was put up or taken down. */
-  public update(dt: number): boolean {
+  public update(dt: number, player: Spot, arriving = false): boolean {
+    this.homes.update(dt, player, arriving)
     let raised = false
     if (this.stale) {
       raised = this.raiseNext(false)
@@ -215,6 +209,7 @@ export class CampField {
   public dispose(): void {
     for (const { structure } of this.shown.values()) this.remove(structure)
     this.shown.clear()
+    this.homes.dispose()
     this.group.removeFromParent()
   }
 }

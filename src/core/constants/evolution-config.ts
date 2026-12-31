@@ -106,6 +106,37 @@ export const EVOLUTION = {
     WATCHED: 0.8,
   },
 
+  /** Homes that builders put up. Work is counted in seasons of one grown creature. */
+  HOMES: {
+    /** The most homes at each size of camp. Big creatures build fewer and larger ones. */
+    COUNT: { SMALL: [3, 5, 8], BIG: [2, 3, 5] },
+    /** Work in one home, and in everything they add to it later. */
+    WORK: 22,
+    /** How slow each craft is. */
+    EFFORT: { weave: 0.75, burrow: 0.8, spire: 1, lodge: 1, cairn: 1.35, hut: 1.2 },
+    /** Too hungry to work below this share of its needs; and this well fed, they build on. */
+    FED_TO_WORK: 0.55,
+    FED_TO_ADD: 0.85,
+    /** What a season takes off a home, how much harder hard years are, and one left empty. */
+    WEAR: 0.008,
+    HARSH: 1.6,
+    UNTENDED: 2.4,
+    /** Worn more than this, a home gets mended; work to mend one all through. */
+    MEND_FROM: 0.12,
+    MEND: 9,
+    /** Homes others left are pulled down for new ones once they are this worn. */
+    CLEAR_FROM: 0.35,
+    /** Good enough to sleep in from this stage. */
+    ROOFED: 0.75,
+    /** With a roof over everyone: how much of bad weather it keeps off, and of hunters the young. */
+    SHELTER: 0.22,
+    SAFE_YOUNG: 0.4,
+    /** How much better elsewhere must look before they leave good homes behind. */
+    STAY: 0.12,
+    /** What building costs a camp in food. */
+    COST: 0.05,
+  },
+
   KIND: {
     /** A camp's average must be this far past a body's threshold before a new kind is born. */
     MARGIN: 0.06,

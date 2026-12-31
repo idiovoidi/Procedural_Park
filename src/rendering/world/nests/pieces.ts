@@ -15,8 +15,8 @@ export interface NestLook {
   /** The builders' own colour, sRGB. */
   color: number
   seed: number
-  /** The big one a whole village builds together. */
-  great?: boolean
+  /** Hung in a living tree: how high the branch is above the ground there. */
+  branch?: number
 }
 
 export type Rand = () => number
@@ -27,13 +27,18 @@ export type Rand = () => number
  * wearing out is losing some of it.
  */
 export interface Piece {
-  draw: (kit: Kit, rand: Rand) => void
+  /** `far` asks for the same with fewer corners, if it has any to spare. */
+  draw: (kit: Kit, rand: Rand, far?: boolean) => void
   /** Where it goes, so a builder knows where to stand. */
   at: V3
   /** 0 hardly ever falls, 1 goes first. */
   loose: number
   /** Rests on the one before it, so it can't outlast it: these come down strictly from the top. */
   stacked?: boolean
+  /** Hidden for good once the home is finished. */
+  under?: boolean
+  /** Too small to miss from far off. */
+  fine?: boolean
   /** What is left of it on the ground once it has come down. */
   rubble?: (kit: Kit, rand: Rand) => void
 }
@@ -42,6 +47,8 @@ export interface Piece {
 export interface Design {
   home: Piece[]
   more: Piece[]
+  /** Stands in for the `fine` pieces from far off. */
+  far?: Piece[]
   /** Everything within this far of the middle is solid. */
   radius: number
   height: number
@@ -55,7 +62,7 @@ export const clanRand = (look: NestLook) =>
   pieceRand(Math.floor(look.style.clan * 0xffffffff), 0, 0x636c)
 
 /** Room for the builder: about in step with its size, and more for giants. */
-export const roomFor = ({ scale }: Style) => scale + Math.max(0, scale - 0.66) * 1.3
+export const roomFor = ({ scale }: Style) => scale + Math.max(0, scale - 0.5) * 2
 
 const _color = new THREE.Color()
 
@@ -75,6 +82,7 @@ export function shade(hex: number, by: number): number {
 const UP = new THREE.Vector3(0, 1, 0)
 const _a = new THREE.Vector3()
 const _b = new THREE.Vector3()
+const _c = new THREE.Vector3()
 const _q = new THREE.Quaternion()
 
 /** A straight stick from one point to another, cut pale at its far end. */
@@ -128,6 +136,20 @@ export function strand(
   )
 }
 
+/** A ball of 42 corners, shared between its faces, that every stone starts from. */
+const PEBBLE = (() => {
+  const ball = new THREE.IcosahedronGeometry(0.5, 1).attributes.position
+  const corners: V3[] = []
+  const faces: number[] = []
+  for (let i = 0; i < ball.count; i++) {
+    const at: V3 = [ball.getX(i), ball.getY(i), ball.getZ(i)]
+    let k = corners.findIndex((c) => Math.hypot(c[0] - at[0], c[1] - at[1], c[2] - at[2]) < 1e-4)
+    if (k < 0) k = corners.push(at) - 1
+    faces.push(k)
+  }
+  return { corners, faces }
+})()
+
 /** A rough stone. */
 export function stone(
   kit: Kit,
@@ -142,39 +164,37 @@ export function stone(
   } = {}
 ): void {
   const { surface = 'rock', backed = false } = options
-  const lump = new THREE.IcosahedronGeometry(0.5, 1)
-  if (backed) shed(lump)
-  const { position } = lump.attributes
+  const { corners, faces } = PEBBLE
   const [px, py] = [rand() * 50, rand() * 50]
-  for (let i = 0; i < position.count; i++) {
-    const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)]
+  const spots = new Float32Array(corners.length * 3)
+  corners.forEach(([x, y, z], i) => {
     // Toward a box, so stones sit on one another, with a dent here and there
     const box = 0.5 / Math.max(Math.abs(x), Math.abs(y), Math.abs(z))
-    const push = 1 + (box - 1) * 0.55 + noise2D(x * 3 + px, z * 3 + y * 2 + py) * 0.12
-    position.setXYZ(i, x * push * size[0], y * push * size[1], z * push * size[2])
+    const push = 1 + (box - 1) * 0.55 + noise2D(x * 3 + px, z * 3 + y * 2 + py) * 0.16
+    spots.set([x * push * size[0], y * push * size[1], z * push * size[2]], i * 3)
+  })
+  const index: number[] = []
+  for (let i = 0; i < faces.length; i += 3) {
+    const [a, b, c] = [faces[i], faces[i + 1], faces[i + 2]]
+    if (backed && corners[a][2] + corners[b][2] + corners[c][2] < -0.35) continue
+    index.push(a, b, c)
   }
+  const lump = new THREE.BufferGeometry()
+  lump.setAttribute('position', new THREE.Float32BufferAttribute(spots, 3))
+  lump.setIndex(index)
   lump.computeVertexNormals()
   kit.shape(lump, { at, turn }, hex, surface)
 }
 
-/** Drop the faces that look toward -z. */
-function shed(geometry: THREE.BufferGeometry): void {
-  const { array, count } = geometry.attributes.position
-  const kept: number[] = []
-  for (let i = 0; i < count; i += 3) {
-    if (array[i * 3 + 2] + array[i * 3 + 5] + array[i * 3 + 8] < -0.35) continue
-    kept.push(i, i + 1, i + 2)
-  }
-  geometry.setIndex(kept)
-}
+export type Shape = (u: number, a: number) => V3
 
 /**
  * A skin over a round body: `shape(u, a)` is the point a share `u` up it at angle `a` (0 toward
- * +z). A gap in front can be left for a door, `[half its width as an angle, bottom u, top u]`.
+ * +z). `cut` leaves a way in open at the front.
  */
 export function skin(
   kit: Kit,
-  shape: (u: number, a: number) => V3,
+  shape: Shape,
   options: {
     from?: number
     to?: number
@@ -187,69 +207,133 @@ export function skin(
     metres?: [number, number]
     /** Grain running round it instead of up it. */
     wound?: boolean
+    cut?: Cut | null
   }
 ): void {
-  const {
-    from = 0,
-    to = 1,
-    rows,
-    sides,
-    hex,
-    surface,
-    inside = false,
-    metres = [6, 1],
-    wound = false,
-  } = options
-  const spots: number[] = []
-  const uvs: number[] = []
-  const index: number[] = []
-  for (let r = 0; r <= rows; r++) {
-    const u = from + ((to - from) * r) / rows
-    for (let s = 0; s <= sides; s++) {
-      spots.push(...shape(u, ((s % sides) / sides) * TAU))
-      const [round, up] = [(s / sides) * metres[0], (r / rows) * metres[1]]
-      uvs.push(wound ? up : round, wound ? round : up)
+  const { from = 0, to = 1, rows, sides, hex, surface, inside = false } = options
+  const { metres = [6, 1], wound = false, cut } = options
+  const steps = Array.from({ length: rows + 1 }, (_, r) => from + ((to - from) * r) / rows)
+  const height = (u: number) => shape(u, 0)[1]
+  if (cut) {
+    // More rows across the opening, so its edge is round
+    for (const share of [0, 0.35, 0.65, 0.88, 1]) {
+      const y = cut.middle + cut.high * share
+      for (const level of cut.round ? [y, cut.middle * 2 - y] : [y]) {
+        const r = steps.findIndex(
+          (u, k) => k > 0 && height(steps[k - 1]) < level && height(u) >= level
+        )
+        if (r < 0) continue
+        let [low, high] = [steps[r - 1], steps[r]]
+        for (let k = 0; k < 14; k++) {
+          const middle = (low + high) / 2
+          if (height(middle) < level) low = middle
+          else high = middle
+        }
+        if (high - steps[r - 1] > 1e-3 && steps[r] - high > 1e-3) steps.splice(r, 0, high)
+      }
     }
   }
-  const row = sides + 1
-  for (let r = 0; r < rows; r++) {
+  const spots: number[] = []
+  const normals: number[] = []
+  const uvs: number[] = []
+  const index: number[] = []
+  const face = inside ? -1 : 1
+  for (let r = 0; r < steps.length - 1; r++) {
+    const start = spots.length / 3
+    for (const u of [steps[r], steps[r + 1]]) {
+      let half = 0
+      if (cut) {
+        const [, y, z] = shape(u, 0)
+        const wide = widthAt(cut, y)
+        half = wide > 0 ? Math.asin(Math.min(0.92, wide / Math.max(0.01, z))) : 0
+      }
+      for (let s = 0; s <= sides; s++) {
+        const turn = half === 0 && s === sides ? 0 : s / sides
+        const a = half + turn * (TAU - half * 2)
+        const at = shape(u, a)
+        // The way it faces, from how it runs on either side
+        const v = Math.min(1 - 1e-3, Math.max(1e-3, u))
+        _a.fromArray(shape(v, a + 0.02)).sub(_b.fromArray(shape(v, a - 0.02)))
+        _b.fromArray(shape(v + 1e-3, a)).sub(_c.fromArray(shape(v - 1e-3, a)))
+        _a.cross(_b)
+        if (_a.lengthSq() < 1e-16) _a.set(0, 1, 0)
+        _a.normalize().multiplyScalar(face)
+        spots.push(...at)
+        normals.push(_a.x, _a.y, _a.z)
+        const [round, up] = [(s / sides) * metres[0], ((u - from) / (to - from)) * metres[1]]
+        uvs.push(wound ? up : round, wound ? round : up)
+      }
+    }
     for (let s = 0; s < sides; s++) {
-      const [a, b, c, d] = [r * row + s, r * row + s + 1, (r + 1) * row + s + 1, (r + 1) * row + s]
+      const [a, b] = [start + s, start + s + 1]
+      const [d, c] = [a + sides + 1, b + sides + 1]
       if (inside) index.push(a, c, b, a, d, c)
       else index.push(a, b, c, a, c, d)
     }
   }
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(spots, 3))
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3))
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
   geometry.setIndex(index)
-  geometry.computeVertexNormals()
-  // Join the first and last column, or a crease shows down the front
-  const { normal } = geometry.attributes
-  for (let r = 0; r <= rows; r++) {
-    const [p, q] = [r * row, r * row + sides]
-    _a.fromBufferAttribute(normal, p).add(_b.fromBufferAttribute(normal, q)).normalize()
-    normal.setXYZ(p, _a.x, _a.y, _a.z)
-    normal.setXYZ(q, _a.x, _a.y, _a.z)
-  }
   kit.shape(geometry, { at: [0, 0, 0] }, hex, surface)
 }
 
-const DARK = 0x15100c
+/** An opening in the front of a skin: round-topped, and square to the ground unless `round`. */
+export type Cut = { half: number; middle: number; high: number; round?: boolean }
+
+/** The opening for a way in of this size, its sill at `y`. */
+export const wayIn = (r: number, y = 0, round = false): Cut => ({
+  half: r * 1.06,
+  middle: y + r * 0.75,
+  high: r * 1.17,
+  round,
+})
+
+/** Half the width of an opening at a height. */
+function widthAt({ half, middle, high, round }: Cut, y: number): number {
+  const off = (y - middle) / high
+  if (off <= 0 && !round) return half
+  return off * off < 1 ? half * Math.sqrt(1 - off * off) : 0
+}
 
 /**
- * A dark way in facing `turn`, its sill at `at`: the hole and a short passage. What frames it is
- * the builder's own business.
+ * A way in facing `turn`, its sill at `at`: a passage running back into the dark, with somewhere
+ * soft to lie at the end of it. What frames it is the builder's own business.
  */
-export function mouth(kit: Kit, at: V3, turn: number, r: number, wall: number, tilt = 0): void {
+export function mouth(
+  kit: Kit,
+  at: V3,
+  turn: number,
+  r: number,
+  look: { wall: number; bed: number; deep: number; tilt?: number }
+): void {
+  const { wall, bed, deep, tilt = 0 } = look
   kit.group({ at, turn: [tilt, turn, 0] }, () => {
-    const hole = new THREE.CircleGeometry(r, 14)
-    hole.scale(1, 1.12, 1)
-    kit.shape(hole, { at: [0, r * 0.75, 0] }, DARK, 'paint')
-    const passage = new THREE.CylinderGeometry(r * 1.02, r * 1.02, 0.7, 12, 1, true)
-    passage.rotateX(Math.PI / 2)
-    passage.scale(1, 1.12, 1)
-    kit.shape(passage, { at: [0, r * 0.75, -0.36] }, wall, 'plaster')
+    const passage: Shape = (u, a) => [
+      Math.sin(a) * r * 1.03,
+      r * 0.75 + Math.cos(a) * r * 1.13,
+      0.06 - u * deep,
+    ]
+    // Darker the further in it goes
+    for (const [i, dim] of [0.85, 0.55, 0.32].entries()) {
+      const [from, to] = [i / 3, (i + 1) / 3]
+      skin(kit, passage, {
+        from,
+        to,
+        rows: 1,
+        sides: 14,
+        hex: shade(wall, dim),
+        surface: 'plaster',
+        inside: true,
+      })
+    }
+    const back = new THREE.CircleGeometry(r * 1.03, 14)
+    back.scale(1, 1.1, 1)
+    kit.shape(back, { at: [0, r * 0.75, 0.07 - deep] }, shade(wall, 0.16), 'plaster')
+    const nest = new THREE.SphereGeometry(r * 0.82, 10, 5, 0, TAU, 0, Math.PI / 2)
+    nest.scale(1, 0.42, 0.62)
+    kit.shape(nest, { at: [0, 0, 0.12 + r * 0.45 - deep] }, shade(bed, 0.72), 'shingles', [3, 1])
   })
 }
 

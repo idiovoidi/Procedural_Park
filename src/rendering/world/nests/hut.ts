@@ -24,9 +24,9 @@ export function hut(look: NestLook, rand: Rand): Design {
   const { wood, cut, earth, thatch, gem, twig } = STUFF[look.region]
   const clan = clanRand(look)
   const roof = (['cone', 'dome', 'swoop'] as const)[Math.floor(clan() * 3)]
-  const r = 1.02 + roomFor(style) * 0.52
+  const r = 0.72 + roomFor(style) * 0.98
   const floor = style.perch > 0.42 ? 0.35 + style.perch * 0.6 : 0
-  const wall = 0.82 + roomFor(style) * 0.6 + style.tall * 0.2
+  const wall = 0.62 + roomFor(style) * 0.95 + style.tall * 0.25
   const sides = 5 + Math.floor(clan() * 4)
   const rise = (roof === 'swoop' ? 1.15 : 0.75) + style.tall * 1.05
   const home: Piece[] = []
@@ -109,6 +109,7 @@ export function hut(look: NestLook, rand: Rand): Design {
       home.push({
         at: middle,
         loose: 0.3 + t * 0.4,
+        fine: k % 2 === 1,
         draw: (kit) =>
           kit.group({ at: [0, 0, 0], turn: [0, slip / r, 0] }, () => {
             stick(
@@ -158,14 +159,13 @@ export function hut(look: NestLook, rand: Rand): Design {
       },
     })
   }
-  // The room behind the door is dark
+  // The front: two short walls that leave a way in
   home.push({
     at: [0, base, 0],
     loose: 0,
     draw: (kit) => {
       const bay = doorWidth(r, sides)
-      const wide = bay
-      const gap = Math.min(bay, 0.5 + roomFor(style) * 0.75)
+      const gap = Math.min(bay, 0.34 + roomFor(style) * 0.95)
       for (const side of [-1, 1]) {
         const slab = (bay - gap) / 2
         if (slab < 0.06) continue
@@ -178,13 +178,13 @@ export function hut(look: NestLook, rand: Rand): Design {
           'bark'
         )
       }
+      // Swept earth inside, and a bed against the far wall
+      kit.post(r * 0.93, 0.05, [0, base, 0], shade(earth, 0.8), 'gravel', sides * 2)
+      const bed = new THREE.SphereGeometry(r * 0.42, 12, 5, 0, TAU, 0, Math.PI / 2)
+      bed.scale(1.25, 0.4, 0.8)
+      kit.shape(bed, { at: [0, base + 0.04, -r * 0.42] }, thatch, 'shingles', [3, 1])
       kit.box(
-        [wide * 0.96, wall * 0.94, 0.03],
-        { at: [0, base + wall * 0.47, r * Math.cos(Math.PI / sides) - 0.3] },
-        0x15100c
-      )
-      kit.box(
-        [wide * 1.12, 0.08, 0.1],
+        [bay * 1.12, 0.08, 0.1],
         { at: [0, base + wall * 0.95, r * Math.cos(Math.PI / sides) + 0.04] },
         wood,
         'bark'
