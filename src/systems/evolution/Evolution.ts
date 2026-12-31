@@ -25,6 +25,7 @@ import {
   readTraits,
   T,
   type Traits,
+  tidyForm,
   toByte,
 } from './traits'
 
@@ -630,7 +631,7 @@ export class Evolution {
       root: -1,
       seed: founder.seed,
       region: SITES[site].region,
-      form: formOf(founder),
+      form: tidyForm(formOf(founder)),
       first,
     })
     kind.root = kind.id

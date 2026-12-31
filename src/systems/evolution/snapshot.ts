@@ -1,7 +1,8 @@
 /**
  * Saving the Kinlands. Creatures are packed as bytes, so a few hundred of them take about ten
- * kilobytes. Reading back trusts nothing: a world that doesn't add up is refused whole, and the
- * player gets a new one instead of a broken one.
+ * kilobytes. Reading back trusts nothing. A kind or a camp that doesn't add up is mended or left out,
+ * and the rest of the world lives on. Only what is no world at all is refused, and the player gets a
+ * new one instead of a broken one.
  */
 
 import { EVOLUTION } from '@core/constants/evolution-config'
@@ -12,7 +13,7 @@ import { validateGenome } from '@systems/creatures/genome/validate'
 import { type Camp, Evolution, type EvolutionState, type Kind, type Member } from './Evolution'
 import { SITES } from './layout'
 import { AGES } from './regions'
-import { type Form, TRAITS } from './traits'
+import { type Form, TRAITS, tidyForm } from './traits'
 
 export const KINLANDS_SAVE_VERSION = 1
 
@@ -106,29 +107,61 @@ function read(data: KinlandsSnapshot): Evolution | null {
     })),
     camps: camps.map((camp) => ({ ...camp, members: unpackMembers(camp.members) })),
   }
-  const known = new Set(state.kinds.map((k) => k.id))
+  if (!Array.isArray(state.story) || !Array.isArray(state.history)) return null
   const soundKind = (k: Kind) =>
     [k.id, k.parent, k.root, k.seed, k.born, k.died, k.peak].every(whole) &&
-    known.has(k.root) &&
     k.first.length === TRAITS.length &&
     k.look.length === TRAITS.length &&
-    soundForm(k.form)
-  const sites = new Set(state.camps.map((c) => c.site))
+    mend(k)
+  const saved = state.kinds
+  state.kinds = saved.filter((k, i) => soundKind(k) && saved.findIndex((o) => o.id === k.id) === i)
+  const known = new Set(state.kinds.map((k) => k.id))
+  const astray = state.kinds.some((k) => !known.has(k.root))
+  if (state.kinds.length < saved.length || astray) relink(state.kinds, saved)
+  const sites = new Set<number>()
   const soundCamp = (c: Camp) =>
     [c.id, c.founded, c.since, c.streak].every(whole) &&
     SITES[c.site] !== undefined &&
     EVOLUTION.CAMP.ROOM[c.level] !== undefined &&
     known.has(c.kind) &&
-    c.members.every((m) => known.has(m.kind))
-  if (known.size !== state.kinds.length || sites.size !== state.camps.length) return null
-  if (!state.kinds.every(soundKind) || !state.camps.every(soundCamp)) return null
-  if (!Array.isArray(state.story) || !Array.isArray(state.history)) return null
+    !sites.has(c.site)
+  state.camps = state.camps.filter((camp) => {
+    camp.members = camp.members.filter((m) => known.has(m.kind))
+    if (!known.has(camp.kind) && camp.members.length > 0) camp.kind = camp.members[0].kind
+    if (!soundCamp(camp) || camp.members.length === 0) return false
+    sites.add(camp.site)
+    return true
+  })
+  // Nothing left of a world that had someone in it: that is not a world any more
+  if (state.camps.length === 0 && camps.length > 0) return null
   return new Evolution(state)
+}
+
+/** Put a kind's body right if it can be. False if nothing can be grown from it. */
+function mend(kind: Kind): boolean {
+  if (!BODY_PLANS[kind.form?.bodyPlan]) return false
+  if (!soundForm(kind.form)) kind.form = tidyForm(kind.form)
+  return soundForm(kind.form)
+}
+
+/** Tie the kinds that are left to their nearest ancestor that is left too. */
+function relink(kinds: Kind[], saved: readonly Kind[]): void {
+  const left = new Map(kinds.map((k) => [k.id, k]))
+  const before = new Map(saved.map((k) => [k.id, k]))
+  for (const kind of kinds) {
+    for (let i = 0; i < saved.length && !left.has(kind.parent) && kind.parent >= 0; i++) {
+      kind.parent = before.get(kind.parent)?.parent ?? -1
+    }
+  }
+  for (const kind of kinds) {
+    let root = kind
+    for (let i = 0; i < kinds.length; i++) root = left.get(root.parent) ?? root
+    kind.root = root.id
+  }
 }
 
 /** Whether a body can be grown from it: the same rules every generated creature keeps. */
 function soundForm(form: Form): boolean {
-  if (!BODY_PLANS[form.bodyPlan]) return false
-  const genome = { ...form, rarity: 1 } as unknown as Genome
+  const genome = { ...form, rarity: 0 } as unknown as Genome
   return validateGenome(genome).length === 0 && Number.isFinite(computeSpeciesId(genome))
 }

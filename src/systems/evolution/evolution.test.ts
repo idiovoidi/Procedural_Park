@@ -1,11 +1,15 @@
 import { EVOLUTION } from '@core/constants/evolution-config'
 import { GAME_CONFIG } from '@core/constants/game-config'
+import { generateGenome } from '@systems/creatures/genome/genome'
+import { createSeededRandom } from '@systems/creatures/genome/random'
+import type { Genome } from '@systems/creatures/genome/types'
 import { validateGenome } from '@systems/creatures/genome/validate'
 import { describe, expect, it } from 'vitest'
 import {
   averageTraits,
   changesBetween,
   Evolution,
+  formOf,
   inherit,
   isHunter,
   loadWorld,
@@ -157,6 +161,47 @@ describe('natural selection', () => {
     }
   }, 20_000)
 
+  it('never makes a kind that breaks the rules for bodies, whatever its beginnings', () => {
+    const problems = new Set<string>()
+    for (let seed = 0; seed < 400; seed++) {
+      let form = formOf(generateGenome(seed * 97 + 5))
+      const rand = createSeededRandom(seed)
+      // Swings from one extreme to the other: every part comes and goes, legs too
+      for (let i = 0; i < 12; i++) {
+        const mean = Float64Array.from({ length: TRAITS.length }, () =>
+          rand() < 0.5 ? 0.02 : 0.98
+        )
+        if (i % 4 === 0) {
+          mean[T.limb] = 0.02
+          mean[T.length] = 0.98
+        }
+        form = nextForm(form, mean, seed + i)
+        const genome = { ...form, rarity: 0 } as unknown as Genome
+        for (const p of validateGenome(genome)) if (i > 0) problems.add(p)
+      }
+    }
+    expect([...problems]).toEqual([])
+  })
+
+  it('has only sound kinds in every world, and each world opens again', () => {
+    // 187, 714 and 1055 used to grow a kind that couldn't be
+    for (const seed of [187, 714, 1055, 21, 22, 23, 24, 25]) {
+      const world = Evolution.begin(seed)
+      const seen = new Set<number>()
+      for (let i = 0; i < 500; i++) {
+        world.step()
+        for (const kind of world.state.kinds) {
+          if (seen.has(kind.id)) continue
+          seen.add(kind.id)
+          expect(validateGenome(world.portrait(kind))).toEqual([])
+        }
+      }
+      const save = saveWorld(world)
+      const back = loadWorld(JSON.parse(JSON.stringify(save))) as Evolution
+      expect(saveWorld(back)).toEqual(save)
+    }
+  }, 30_000)
+
   it('only makes bodies the game can grow, none too rare to be out by day', () => {
     const world = Evolution.begin(3)
     const species = new Set<number>()
@@ -247,6 +292,38 @@ describe('saving', () => {
     expect(saveWorld(back)).toEqual(saveWorld(world))
   })
 
+  it('mends a kind that breaks the rules and keeps the whole world', () => {
+    const world = grow(4, 300)
+    const save = JSON.parse(JSON.stringify(saveWorld(world)))
+    const bad = save.kinds.find((k: { id: number }) => k.id === world.state.camps[0].kind)
+    Object.assign(bad.form, { bodyPlan: 'serpent', archetype: 'aerial', torsoShape: 'box' })
+    const back = loadWorld(save) as Evolution
+    expect(back.population()).toBe(world.population())
+    expect(back.state.kinds.length).toBe(world.state.kinds.length)
+    for (const kind of back.state.kinds) expect(validateGenome(back.portrait(kind))).toEqual([])
+    for (let i = 0; i < 50; i++) back.step()
+  })
+
+  it('leaves out a kind that is past mending and keeps the rest', () => {
+    const world = grow(4, 300)
+    const parents = new Set(world.state.kinds.map((k) => k.parent))
+    for (const lost of world.state.kinds.filter((k) => k.died < 0 || parents.has(k.id))) {
+      const save = JSON.parse(JSON.stringify(saveWorld(world)))
+      save.kinds.find((k: { id: number }) => k.id === lost.id).form.bodyPlan = 'table'
+      const back = loadWorld(save) as Evolution
+      expect(back).not.toBeNull()
+      const ids = new Set(back.state.kinds.map((k) => k.id))
+      expect(ids.size).toBe(world.state.kinds.length - 1)
+      for (const kind of back.state.kinds) {
+        expect(ids.has(kind.root)).toBe(true)
+        expect(kind.parent === -1 || ids.has(kind.parent)).toBe(true)
+      }
+      const others = world.state.camps.flatMap((c) => c.members).filter((m) => m.kind !== lost.id)
+      expect(back.population()).toBe(others.length)
+      for (let i = 0; i < 30; i++) back.step()
+    }
+  })
+
   it('refuses what is not a world instead of breaking', () => {
     const good = () => JSON.parse(JSON.stringify(saveWorld(grow(4, 60))))
     expect(loadWorld(good())).not.toBeNull()
@@ -264,7 +341,7 @@ describe('saving', () => {
     ]
     for (const data of broken) expect(loadWorld(data)).toBeNull()
     const legs = good()
-    legs.kinds[0].form.bodyPlan = 'table'
+    for (const kind of legs.kinds) kind.form.bodyPlan = 'table'
     expect(loadWorld(legs)).toBeNull()
   })
 })
