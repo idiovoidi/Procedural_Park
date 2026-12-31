@@ -98,6 +98,11 @@ export class Shopkeeper {
     return this.head
   }
 
+  /** What they are doing now. */
+  getMove(): MoveName {
+    return this.pose.getMove()
+  }
+
   setNight(night: boolean): void {
     this.night = night
   }

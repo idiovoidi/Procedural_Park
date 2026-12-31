@@ -9,13 +9,14 @@ import type { V3 } from '../creature/vec'
 import { growClothes } from './clothes'
 import { dressHead } from './hair'
 import { growHands } from './hands'
-import { growHead, headFlesh } from './head'
+import { growHead, headFlesh, lipSize, lipTone, MOUTH_Y } from './head'
 import type { PersonLook } from './look'
 import { createPersonMaterial } from './material'
 import {
   BONE,
   type BoneName,
   DESIGN_HEIGHT,
+  HEAD,
   type Joint,
   joints,
   type Measures,
@@ -78,7 +79,11 @@ export function buildPerson(look: PersonLook, detail: PersonDetail = 'near'): Pe
     if (parent >= 0) bones[parent].add(bones[i])
     return new THREE.Matrix4().makeTranslation(-at[0], -at[1], -at[2])
   })
-  const material = createPersonMaterial(new THREE.Color(look.outfit.check ?? 0xffffff))
+  const material = createPersonMaterial({
+    check: new THREE.Color(look.outfit.check ?? 0xffffff),
+    lips: new THREE.Color(...lipTone(look)),
+    mouth: new THREE.Vector3(HEAD[1] + MOUTH_Y, HEAD[2] + 0.064, lipSize(look)),
+  })
   const grown: Partial<Record<PersonDetail, THREE.BufferGeometry>> = {}
   const geometryFor = (which: PersonDetail) => {
     grown[which] ??= growGeometry(look, m, which === 'near' ? 1 : FAR_DETAIL)

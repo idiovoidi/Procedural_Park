@@ -3,6 +3,7 @@
  * blinking, talking, nodding and where their eyes rest.
  */
 
+import { smoothstep } from '../creature/vec'
 import type { PersonModel } from './model'
 import { MOVES, type MoveName, STEP_M } from './moves'
 import { DESIGN_HEIGHT, HEAD } from './skeleton'
@@ -11,8 +12,8 @@ import { applyStance, easeStance, type FaceInput, newStance } from './stance'
 const TAU = Math.PI * 2
 /** How quickly eyes and head get to where they are going, per second. */
 const LOOK_RATE = 5
-/** How quickly one movement gives way to the next. */
-const BLEND_RATE = 6
+/** Seconds for one movement to give way to the next. */
+const CHANGE_S = 0.45
 
 export class PersonPose {
   readonly person: PersonModel
@@ -21,7 +22,9 @@ export class PersonPose {
   private move: MoveName = 'stand'
   private readonly now = newStance()
   private readonly next = newStance()
-  private started = false
+  /** Where they were when the movement last changed, and how far they are from it, 0..1. */
+  private readonly from = newStance()
+  private changed = 1
   private time: number
   private stride = 0
   private blinkIn: number
@@ -44,7 +47,10 @@ export class PersonPose {
   }
 
   setMove(move: MoveName): void {
+    if (move === this.move) return
     this.move = move
+    easeStance(this.from, this.now, 1)
+    this.changed = 0
   }
 
   /** Look at a point in the person's own space (metres, +z ahead of them), or ahead with null. */
@@ -85,9 +91,9 @@ export class PersonPose {
       measures: this.person.measures,
       table: this.table / size,
     })
-    const share = this.started ? 1 - Math.exp(-BLEND_RATE * dt) : 1
-    this.started = true
-    easeStance(now, next, share)
+    this.changed = Math.min(1, this.changed + dt / CHANGE_S)
+    easeStance(now, this.from, 1)
+    easeStance(now, next, smoothstep(0, 1, this.changed))
 
     const look = 1 - Math.exp(-LOOK_RATE * dt)
     face.lookYaw += (this.goalYaw - face.lookYaw) * look

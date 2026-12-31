@@ -147,9 +147,9 @@ export const STEP_M = 1.28
 const walk: Move = (out, { stride, measures: m }) => {
   const s = Math.sin(stride)
   const c = Math.cos(stride)
-  set(out.hips, 0.014 * s, -0.034 + 0.016 * Math.cos(stride * 2), 0)
-  set(out.hipsTurn, 0.03, -0.1 * c, 0.03 * s)
-  set(out.spine, 0.03, 0.09 * c, -0.03 * s)
+  set(out.hips, 0.014 * s, -0.024 + 0.014 * Math.cos(stride * 2), 0)
+  set(out.hipsTurn, 0.05, -0.1 * c, 0.03 * s)
+  set(out.spine, 0.045, 0.09 * c, -0.03 * s)
   set(out.chest, 0, 0.1 * c, 0)
   set(out.head, 0.012 * Math.cos(stride * 2), 0, 0)
   for (const side of [1, -1] as const) {

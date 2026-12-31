@@ -48,7 +48,7 @@ export type Joint = { name: BoneName; parent: number; at: V3 }
 
 /** Middle of the head, level with the eyes. */
 export const HEAD: V3 = [0, 1.606, 0.014]
-export const EYE: V3 = [0.0315, HEAD[1] - 0.001, HEAD[2] + 0.0745]
+export const EYE: V3 = [0.0315, HEAD[1] - 0.001, HEAD[2] + 0.071]
 export const EYE_RADIUS = 0.0122
 
 export type Measures = {
@@ -66,7 +66,7 @@ export type Measures = {
 
 /** Joints of the right side for a frame of 0 (narrow shoulders) to 1 (broad). */
 export function measure(frame: number, build: number): Measures {
-  const shoulder: V3 = [0.146 + 0.03 * frame + 0.008 * build, 1.392, -0.016]
+  const shoulder: V3 = [0.127 + 0.047 * frame + 0.008 * build, 1.392, -0.016]
   const elbow: V3 = [shoulder[0] + 0.15 + 0.02 * build, 1.172, -0.022]
   const wrist: V3 = [elbow[0] + 0.105, 0.948, 0.03]
   const handPoint = normalize([0.36, -0.93, 0.12])

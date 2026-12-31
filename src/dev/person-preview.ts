@@ -81,18 +81,22 @@ function setMove(): void {
 }
 
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'ArrowRight') page++
-  else if (e.key === 'ArrowLeft') page = Math.max(0, page - 1)
+  if (e.key === 'ArrowRight') go(page + 1)
+  else if (e.key === 'ArrowLeft') go(page - 1)
   else if (e.key.toLowerCase() === 'm') {
     move = (move + 1) % moves.length
     setMove()
-    return
-  } else return
-  build()
+  }
 })
 
-build()
-Object.assign(window, { lab: { people: () => people, camera, controls, scene, renderer, build } })
+function go(to: number): void {
+  if (to === page && people.length > 0) return
+  page = Math.max(0, to)
+  build()
+}
+
+go(0)
+Object.assign(window, { lab: { people: () => people, camera, scene, renderer, go } })
 let last = performance.now()
 renderer.setAnimationLoop((now) => {
   const dt = Math.min(0.1, (now - last) / 1000)

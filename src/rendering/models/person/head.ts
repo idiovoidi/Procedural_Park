@@ -14,7 +14,17 @@ export const onHead = (x: number, y: number, z: number): V3 => [
   HEAD[2] + z,
 ]
 
-const MOUTH_Y = -0.0605
+/** Height of the line between the lips, from the middle of the head. */
+export const MOUTH_Y = -0.0605
+
+/** How full the lips are, 1 in the middle of the range. */
+export const lipSize = (look: PersonLook) => mix(0.8, 1.3, look.face.lips) * (1 - 0.25 * look.age)
+
+/** The colour of the lips, by skin. */
+export function lipTone(look: PersonLook): V3 {
+  const [r, g, b] = skinTone(look.skin)
+  return mix3([r * 0.86, g * 0.5, b * 0.48], [0.34, 0.09, 0.08], 0.22)
+}
 
 /** The flesh of the head and neck. Kept so hair, beards and glasses can sit on it. */
 export function headFlesh(look: PersonLook, detail: number): Layer {
@@ -52,7 +62,7 @@ export function headFlesh(look: PersonLook, detail: number): Layer {
   const square = face.jaw
   layer.add({
     ...jaw,
-    a: h((0.047 + 0.006 * square) * wide, -0.05 - 0.007 * square, 0.004),
+    a: h((0.0435 + 0.006 * square) * wide, -0.05 - 0.007 * square, 0.004),
     b: h(0.012 + 0.006 * square, -0.097, 0.056),
     ra: [0.013, 0.018],
     rb: [0.014, 0.012 + 0.003 * square],
@@ -68,7 +78,7 @@ export function headFlesh(look: PersonLook, detail: number): Layer {
   layer.add({
     ...head,
     a: h(0.0555 * wide, -0.012, 0.012),
-    b: h((0.05 + 0.005 * square) * wide, -0.05, 0.01),
+    b: h((0.0475 + 0.005 * square) * wide, -0.05, 0.01),
     ra: [0.0125, 0.024],
     rb: [0.0115, 0.02],
     up: [0, 0, 1],
@@ -78,7 +88,7 @@ export function headFlesh(look: PersonLook, detail: number): Layer {
   layer.add({
     ...head,
     a: h(0.044 * wide, -0.024, 0.056),
-    b: h(0.066 * wide, -0.014, 0.022),
+    b: h(0.061 * wide, -0.013, 0.024),
     ra: [0.013, 0.011],
     rb: [0.008, 0.009],
     k: 0.024,
@@ -103,11 +113,19 @@ export function headFlesh(look: PersonLook, detail: number): Layer {
   // Sockets
   layer.add({
     ...head,
-    a: h(0.033, -0.001, 0.093),
+    a: h(0.033, -0.001, 0.0905),
     ra: [0.0165, 0.0098],
     caps: [0.0098, 0.0098],
     k: 0.013,
     carve: true,
+  })
+  // The outer corner of the eye, running back to the temple
+  layer.add({
+    ...head,
+    a: h(0.0505, -0.001, 0.0625),
+    b: h(0.062, 0.002, 0.04),
+    ra: [0.0085, 0.013],
+    k: 0.016,
   })
   // The mound of the mouth, and lips
   layer.add({
@@ -117,7 +135,7 @@ export function headFlesh(look: PersonLook, detail: number): Layer {
     caps: [0.026, 0.026],
     k: 0.02,
   })
-  const lips = mix(0.8, 1.3, face.lips) * (1 - 0.25 * age)
+  const lips = lipSize(look)
   layer.add({
     ...head,
     a: h(0.005, MOUTH_Y + 0.0043, 0.0842),
@@ -240,9 +258,7 @@ function headPull(layer: Layer) {
 export function growHead(out: Surface, look: PersonLook, layer: Layer): void {
   const tone = skinTone(look.skin)
   const blood: V3 = [tone[0] * 0.95, tone[1] * 0.55, tone[2] * 0.5]
-  const lipTone = mix3(blood, [0.36, 0.1, 0.09], 0.25)
   const hair = linear(look.hair.color)
-  const lips = mix(0.75, 1.3, look.face.lips) * (1 - 0.25 * look.age)
   const shadowed = look.beard === 'stubble' ? 0.42 : look.beard === 'none' ? 0 : 0.6
   layer.grow(
     out,
@@ -266,31 +282,19 @@ export function growHead(out: Surface, look: PersonLook, layer: Layer): void {
         0.22 * spot(0.031, -0.017, 0.08, 0.009) * (0.5 + look.age)
       )
       color = mix3(color, shade(blood, 0.5), fold * 0.42)
-      // Lips: full in the middle, thinning to the corners
-      const corner = 1 - smoothstep(0.012, 0.0245, x)
-      const above = y - (MOUTH_Y + 0.0026 * (x / 0.02) ** 1.6)
-      const reach = (above > 0 ? 0.0066 - 0.0012 * Math.exp(-((x / 0.004) ** 2)) : 0.0092) * lips
-      const lip =
-        smoothstep(0.066, 0.072, z) *
-        (1 - smoothstep(reach * 0.72, reach * 1.05, Math.abs(above) / Math.max(0.15, corner))) *
-        smoothstep(0, 0.2, corner)
-      color = mix3(color, lipTone, 0.72 * lip)
       if (shadowed > 0) {
         const cheek = -0.03 - 0.02 * smoothstep(0.05, 0.02, x)
         const beard =
           smoothstep(cheek, cheek - 0.018, y) *
           smoothstep(-0.02, 0.012, z) *
-          smoothstep(-0.128, -0.108, y) *
-          (1 - lip)
+          smoothstep(-0.128, -0.108, y)
         color = mix3(color, mix3(color, hair, 0.55), shadowed * beard)
       }
-      const inner = Math.max(0, 1 - Math.abs(above) / 0.0016) * smoothstep(0.066, 0.074, z)
-      color = mix3(color, [0.05, 0.014, 0.012], inner * smoothstep(0.03, 0.022, x) * 0.85)
       return {
         color,
         pattern: STUFF.skin,
-        gloss: 0.12 + 0.35 * lip + 0.12 * Math.max(0, n[1]) * spot(0, 0.05, 0.08, 0.05),
-        grain: 1 - 0.6 * lip,
+        gloss: 0.12 + 0.12 * Math.max(0, n[1]) * spot(0, 0.05, 0.08, 0.05),
+        grain: 1,
       }
     },
     undefined,

@@ -89,31 +89,31 @@ function growHair(out: Surface, look: PersonLook, detail: number, hatted: boolea
       if (style === 'curly') {
         // Close curls all over
         for (let j = 0; j < 7; j++) {
-          const side = 0.18 + s * 1.25
+          const side = -0.02 + s * 1.42
           const back = -0.75 + j * 0.42 + (i % 2) * 0.2
           const c = onScalp(side, back, 0.011, wide)
           layer.add({ ...onHeadBone, a: c, ra: [0.015, 0.014], caps: [0.015, 0.015], k: 0.005 })
         }
       } else if (long) {
         // Combed back from the brow
-        const side = s * 1.35
+        const side = s * 1.12
         lock(
           layer,
           [-0.85, -0.45, 0.1, 0.7, 1.3].map((b, n) =>
             onScalp(side * (1 - 0.06 * n), b, lift * 0.8 + 0.002, wide)
           ),
-          0.014
+          0.014 * (1 - 0.45 * s)
         )
       } else {
         // Swept up off the brow and over
-        const side = s * 1.25
+        const side = s * 1.02
         const top = style === 'side' ? 0.011 * Math.cos(side) : 0.004
         lock(
           layer,
           [-0.86, -0.55, -0.1, 0.45, 1.05].map((b, n) =>
             onScalp(side, b, lift + top * [0.7, 1.35, 1, 0.5, 0][n], wide)
           ),
-          0.0135
+          0.0135 * (1 - 0.45 * s)
         )
       }
     }
@@ -123,7 +123,7 @@ function growHair(out: Surface, look: PersonLook, detail: number, hatted: boolea
       const turn = 0.62 + i * 0.42
       const x = Math.sin(turn)
       const z = Math.cos(turn)
-      const r = 0.086 * wide + lift
+      const r = 0.08 * wide + lift
       lock(
         layer,
         [
@@ -132,7 +132,7 @@ function growHair(out: Surface, look: PersonLook, detail: number, hatted: boolea
           h(x * (r + 0.007), -0.075, -0.024 + z * 0.09),
           h(x * (r - 0.012), -0.108, -0.022 + z * 0.078),
         ],
-        0.021,
+        0.0165,
         0.009
       )
     }
@@ -164,7 +164,7 @@ function growHair(out: Surface, look: PersonLook, detail: number, hatted: boolea
   layer.add({
     ...onHeadBone,
     a: h(0, -0.03, 0.098),
-    ra: [0.066 * wide, 0.083],
+    ra: [0.066 * wide, 0.078],
     caps: [0.062, 0.062],
     k: 0.008,
     carve: true,
