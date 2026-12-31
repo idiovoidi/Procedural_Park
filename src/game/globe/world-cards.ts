@@ -16,6 +16,7 @@ const DRAWS: Record<string, string> = {
   frostveil: 'Pale winter coats that breeding passes on',
   'glimmer-caves': 'Always dark, lit by crystals',
   cloudreach: 'The only world where fliers lead, in blossom colours',
+  coraldeep: 'A sea to swim in, with creatures no other world has',
   cinderlands: 'Ember coats, and more legendary founders than anywhere',
 }
 

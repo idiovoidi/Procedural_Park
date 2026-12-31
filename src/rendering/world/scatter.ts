@@ -34,15 +34,18 @@ export class Scatter {
   private readonly buckets = new Map<string, { kind: PropKind; variant: number; spots: Spot[] }>()
   private readonly meshes: THREE.InstancedMesh[] = []
   public readonly group = new THREE.Group()
+  private readonly square: number
 
-  constructor(name: string) {
+  /** `square` is the side of the squares things are drawn by, in metres. */
+  constructor(name: string, square = CHUNK) {
+    this.square = square
     this.group.name = name
   }
 
   /** `pick` (0..1) chooses which variant of the kind stands here. */
   public place(kind: PropKind, pick: number, p: Placement): void {
     const variant = Math.min(propDef(kind).variants - 1, Math.floor(pick * propDef(kind).variants))
-    const key = `${kind}:${variant}:${Math.floor(p.x / CHUNK)}:${Math.floor(p.z / CHUNK)}`
+    const key = `${kind}:${variant}:${Math.floor(p.x / this.square)}:${Math.floor(p.z / this.square)}`
     let bucket = this.buckets.get(key)
     if (!bucket) {
       bucket = { kind, variant, spots: [] }
@@ -73,6 +76,10 @@ export class Scatter {
       mesh.castShadow = def.shadow
       mesh.receiveShadow = true
       mesh.computeBoundingSphere()
+      if (def.far) {
+        mesh.userData.near = mesh.geometry
+        mesh.userData.far = propGeometry(kind, variant, true)
+      }
       this.meshes.push(mesh)
       this.group.add(mesh)
     }
@@ -80,13 +87,19 @@ export class Scatter {
     return this.group
   }
 
-  /** Hide squares out of sight range. `share` shortens every range, for slow machines. */
+  /** Hide squares out of sight range, and draw distant ones simply. `share` shortens every range, for slow machines. */
   public cull(eye: THREE.Vector3, share = 1): void {
     for (const mesh of this.meshes) {
       const ball = mesh.boundingSphere
       if (!ball) continue
-      const reach = propDef(mesh.name as PropKind).reach
-      mesh.visible = ball.center.distanceTo(eye) - ball.radius < reach * share
+      const { reach, far, shadow } = propDef(mesh.name as PropKind)
+      const off = ball.center.distanceTo(eye) - ball.radius
+      mesh.visible = off < reach * share
+      if (!far) continue
+      // The shadow of a plain far-off shape isn't worth drawing it twice
+      const near = off < far * share
+      mesh.geometry = near ? mesh.userData.near : mesh.userData.far
+      mesh.castShadow = near && shadow
     }
   }
 

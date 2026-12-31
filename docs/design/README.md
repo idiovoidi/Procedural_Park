@@ -19,6 +19,7 @@ Conventions used on every page:
 |---|---|
 | [overview.md](overview.md) | The pitch, pillars, core loop, how a session goes, and how the systems connect |
 | [world.md](world.md) | How the land, plants, water, light and buildings look and are drawn |
+| [underwater.md](underwater.md) | Coraldeep: swimming, the sea and its creatures, and glass tanks at home |
 | [people.md](people.md) | The shopkeeper, and the figure and movements people are made from |
 | [creatures.md](creatures.md) | The genome: archetypes, body plans, size, temperament, rarity, species, needs |
 | [breeding.md](breeding.md) | Pairing rules, inheritance, mutation, the rarity ratchet, inbreeding, the assistant |

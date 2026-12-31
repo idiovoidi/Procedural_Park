@@ -12,9 +12,9 @@ const GROUPS: ReadonlyArray<readonly [title: string, keys: Keys]> = [
     [
       ['W A S D', 'Walk'],
       ['Shift', 'Run'],
-      ['Space', 'Jump'],
+      ['Space', 'Jump, or swim up'],
       ['Mouse', 'Look around (click the view first, Esc to let go)'],
-      ['C', 'Get on or off the park train'],
+      ['C', 'Get on or off the park train, or swim down'],
       ['Tab', 'Park map'],
       ['N', 'Time of day'],
     ],

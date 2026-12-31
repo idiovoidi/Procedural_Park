@@ -366,3 +366,30 @@ describe('skittish trust', () => {
     expect(sys.getTrust(c) - before).toBeGreaterThan(per)
   })
 })
+
+describe('under water', () => {
+  interface Diver extends WildCreature {
+    x: number
+    y: number
+    z: number
+  }
+  const at = (y: number): Diver => ({ genome: genome(), x: 0, y, z: 0 })
+  const sea = () => new CaptureSystem<Diver>((c) => ({ x: c.x, y: c.y, z: c.z }))
+
+  it('counts depth for bait and crates, when the player gives theirs', () => {
+    const s = sea()
+    const [near, deep] = [at(-5), at(-5 - LURE.RADIUS_M - 1)]
+    s.placeLure(0, 0, 'berry', -5)
+    expect(s.update(1, [near, deep])).toEqual([near])
+    expect(s.nearest([deep, near], { x: 0, y: -4, z: 0 }, 3)).toBe(near)
+    expect(s.check(deep, { x: 0, y: 0, z: 0 })).toMatchObject({ ok: false, reason: 'tooFar' })
+  })
+
+  it('goes by the map alone on land, however high a creature hovers', () => {
+    const s = sea()
+    const high = at(40)
+    s.placeLure(0, 0, 'berry')
+    expect(s.update(1, [high])).toEqual([high])
+    expect(s.nearest([high], { x: 1, z: 0 }, 3)).toBe(high)
+  })
+})

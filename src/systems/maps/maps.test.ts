@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { GAME_CONFIG } from '../../core/constants'
 import { requiresNight } from '../capture'
+import { SEA_PLAN_IDS } from '../creatures/genome'
 import { MapManager } from './MapManager'
 import {
   EXPEDITION_MAPS,
@@ -239,6 +240,24 @@ describe('what an expedition is worth', () => {
     }
   })
 
+  it('fills the sea with every kind of sea creature and fish, and keeps them out of other maps', () => {
+    const plans = (id: string) =>
+      generateWildPopulation(getMapDef(id) as never).map((g) => g.bodyPlan as string)
+    const sea = new Set<string>(SEA_PLAN_IDS)
+    const lives = plans('coraldeep')
+    for (const plan of sea) {
+      expect(lives.filter((p) => p === plan).length, plan).toBeGreaterThanOrEqual(3)
+    }
+    expect(lives.filter((p) => !sea.has(p)).length).toBeGreaterThan(8)
+    for (const { id } of EXPEDITION_MAPS) {
+      if (id !== 'coraldeep')
+        expect(
+          plans(id).some((p) => sea.has(p)),
+          id
+        ).toBe(false)
+    }
+  })
+
   it('serves each map the archetype that contracts will ask for', () => {
     const top = (id: string) => {
       const counts: Record<string, number> = {}
@@ -252,6 +271,7 @@ describe('what an expedition is worth', () => {
     expect(['crystalline', 'ethereal']).toContain(top('glimmer-caves'))
     expect(top('frostveil')).toBe('crystalline')
     expect(top('cloudreach')).toBe('aerial')
+    expect(top('coraldeep')).toBe('aquatic')
     // The card at the globe says no other world is led by fliers
     for (const { id } of EXPEDITION_MAPS)
       if (id !== 'cloudreach') expect(top(id)).not.toBe('aerial')

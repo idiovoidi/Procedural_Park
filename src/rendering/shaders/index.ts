@@ -11,7 +11,6 @@ export {
 // ShaderDebugUI is not exported here: UIManager loads it on first open, to keep it out of the
 // first download. Import it from './ShaderDebugUI' directly.
 export { ShaderManager } from './ShaderManager'
-export { ShaderPerformanceMonitor } from './ShaderPerformanceMonitor'
 
 // Export types
 export type {

@@ -334,6 +334,7 @@ export class SystemsCoordinator {
       park,
       maps,
       ui: uiManager,
+      heightAt: (x, z) => sceneManager.terrainSystem.getFloorHeightAt(x, z),
     })
 
     // Residents: owned creatures shown inside their closed pens

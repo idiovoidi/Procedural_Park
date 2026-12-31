@@ -49,6 +49,27 @@ export type WingRig = {
   beat: number
 }
 
+/**
+ * A line of bones that swings to and fro by itself: a ray's wing, a flipper, a tentacle. Each
+ * bone runs `lag` behind the one before, so the swing travels down the line.
+ */
+export type OarRig = {
+  bones: readonly number[]
+  /** Radians around x, y and z at the height of the swing, and a quarter beat later. */
+  swing: V3
+  turn: V3
+  /** Always there, as a curl or a droop. */
+  hold: V3
+  /** Beats against the others: 1 is a slow, steady stroke. */
+  rate: number
+  phase: number
+  lag: number
+  /** How much further the last bone swings than the first. */
+  grow: number
+  /** Share of the swing left when it hangs still in the water. */
+  idle: number
+}
+
 export type Rig = {
   root: number
   chest: number
@@ -71,8 +92,10 @@ export type Rig = {
   wave: { bones: number[]; amount: number; lengths: number; upright: boolean } | null
   /** Crystals that drift around the body. */
   orbit: Array<{ bone: number; phase: number }>
-  /** A bell that pulses. */
+  /** A bell that pulses, and how hard. */
   bell: number
+  pulse: number
+  oars: OarRig[]
 }
 
 /** The head's own frame: x sideways, y up, z forward, in units of the head's radius. */
@@ -118,12 +141,16 @@ export class Blueprint {
     wave: null,
     orbit: [],
     bell: -1,
+    pulse: 1,
+    oars: [],
   }
   readonly anatomy: Anatomy
   readonly coat: Coat
   readonly roll: (family: PartFamily) => Random
   /** Grid spacing for the skin, away from the head and feet. */
   step = 0.055
+  /** Room to leave round the flesh, if two grid steps aren't enough. */
+  pad: number | undefined = undefined
   /** How shiny the bare skin is. */
   gloss = 0
   /** How much fur, scale or feather texture the skin carries. */
@@ -133,6 +160,10 @@ export class Blueprint {
   /** Shells that grow from the skin, and the line they follow if not the usual one. */
   readonly shells: ShellPatch[] = []
   spine: V3[] | null = null
+  /** A last word on the colour of the skin at a spot: bellies, bands, glowing dots. */
+  tint: ((p: V3, n: V3, paint: Paint) => Paint) | null = null
+  /** Below 1 the creature is see-through. */
+  opacity = 1
   /** What is sculpted into the skin, once that is settled. */
   relief: Relief | null = null
 

@@ -21,6 +21,7 @@ land).
 | Saltmarsh | pale low sun, gold grass, reeds and pools |
 | Frostveil | deep snow, laden pines, ice you can walk on, falling snow, northern lights at night |
 | Cloudreach | stepped islands of blossom in a sea of cloud, more islands hanging overhead |
+| Coraldeep | under the sea: a reef, a kelp forest, open blue and a glowing trench ([underwater.md](underwater.md)) |
 | Glimmer Caves | a cavern overhead with glowing seams, crystals and mushrooms, day and night |
 | Cinderlands | black sand with glowing cracks, lakes of lava, basalt, a smoking volcano |
 

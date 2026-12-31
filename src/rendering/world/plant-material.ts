@@ -52,6 +52,10 @@ export function plantMaterial(): THREE.MeshStandardMaterial {
         lights_fragment_end: `#if NUM_DIR_LIGHTS > 0
           float behind = max(0.0, dot(normalize(-vViewPosition), directionalLights[0].direction));
           reflectedLight.directDiffuse += diffuseColor.rgb * directionalLights[0].color * vLeaf
+            #ifdef FOG_EXP2
+              // Weed glows against the light from above
+              * 3.2
+            #endif
             * (0.035 + 0.11 * behind * behind);
         #endif`,
       },

@@ -228,7 +228,7 @@ else {
 `
 
 const FRAGMENT_ROUGHNESS = /* glsl */ `
-roughnessFactor = mix(roughnessFactor, 0.12, vCoat.y);
+roughnessFactor = mix(roughnessFactor, 0.12, min(vCoat.y, 1.0));
 `
 
 const FRAGMENT_NORMAL = /* glsl */ `
@@ -251,6 +251,8 @@ const FRAGMENT_RIM = /* glsl */ `
 {
   float facing = abs(dot(normalize(vViewPosition), normal));
   totalEmissiveRadiance += uRim.rgb * uRim.a * pow(1.0 - facing, 2.5);
+  // Living light: gloss past 1 is how brightly a spot shines by itself
+  totalEmissiveRadiance += diffuseColor.rgb * max(vCoat.y - 1.0, 0.0);
 }
 `
 
@@ -332,7 +334,7 @@ export function createSkinMaterial(options: SkinOptions): THREE.MeshStandardMate
     Object.assign(shader.uniforms, uniforms)
     injectCoat(shader)
   }
-  material.customProgramCacheKey = () => 'creature-coat-4'
+  material.customProgramCacheKey = () => 'creature-coat-5'
   material.userData.coat = uniforms
   return material
 }

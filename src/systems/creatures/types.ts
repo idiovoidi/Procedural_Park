@@ -1,4 +1,3 @@
-import type { InteractionPoint } from '@rendering/scene/environment-interactions'
 import type * as THREE from 'three'
 import type { BodyPlanId, Genes, Genome, LimbSet, Locomotion, PatternType } from './genome/types'
 
@@ -55,6 +54,26 @@ export type Anatomy = {
   temperament: 'shy' | 'curious' | 'aggressive' | 'playful' | 'territorial'
 }
 
+/** A creature in the sea, as whatever swims it sees it. */
+export interface SwimBody {
+  /** Where it is; moved in place. */
+  at: THREE.Vector3
+  state: BehaviorState
+  /** Where its mood wants it to be, if anywhere, and how fast to go there. */
+  target?: THREE.Vector3
+  targetSpeed: number
+  /** How far its body reaches under and over that point, in metres. */
+  below: number
+  above: number
+  yaw: number
+  pitch: number
+  roll: number
+  speed: number
+}
+
+/** Swims a creature for one frame (see `SeaLife` in `@systems/sea`). */
+export type Swims = (body: SwimBody, dt: number, time: number, camera?: THREE.Camera) => void
+
 export type BehaviorState =
   | 'idle'
   | 'curious'
@@ -83,8 +102,6 @@ export type CreatureInstance = {
   socialGroup?: CreatureInstance[]
   territoryCenter?: THREE.Vector3
   territoryRadius?: number
-  currentInteraction?: InteractionPoint | null
-  interactionStartTime?: number | null
   update: (
     dtSeconds: number,
     tSeconds: number,

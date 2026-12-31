@@ -1,4 +1,4 @@
-import { getScenery } from '@rendering/scene/scenery-loader'
+import { getScenery, type Scenery } from '@rendering/scene/scenery-loader'
 import * as THREE from 'three'
 import { buildMountains, type HazeUniforms } from './backdrop'
 import { GrassField } from './grass-field'
@@ -57,6 +57,8 @@ export class WorldView {
   private readonly pmrem: THREE.PMREMGenerator
   private environment: THREE.WebGLRenderTarget | null = null
   private theme: WorldTheme
+  /** The water round the view, on a map that is mostly sea. */
+  private sea: InstanceType<Scenery['SeaView']> | null = null
   private night = 0
   private nightTarget = 0
   private skyStep = -1
@@ -86,6 +88,8 @@ export class WorldView {
   /** Change to a map's own sky, air and backdrop at once. */
   public setTheme(theme: WorldTheme): void {
     this.theme = theme
+    this.sea?.leave()
+    this.sea = null
     for (const mesh of Object.values(this.backdrops)) mesh.visible = false
     let backdrop = this.backdrops[theme.backdrop]
     if (!backdrop) {
@@ -97,6 +101,14 @@ export class WorldView {
     backdrop.visible = true
     backdrop.position.y = -(theme.peaks.sink ?? 0)
     this.sky.mesh.visible = theme.backdrop !== 'cavern'
+    const SeaView = theme.sea && getScenery()?.SeaView
+    if (SeaView && theme.sea) {
+      this.sea = new SeaView(theme.sea, {
+        scene: this.scene,
+        sky: this.sky.uniforms,
+        above: [this.sky.mesh, backdrop],
+      })
+    }
     const { earth, peaks } = theme
     const stuff = [...earth.soil, ...earth.stone, earth.beach]
     worldUniforms.uEarth.value.forEach((color, i) => {
@@ -138,6 +150,7 @@ export class WorldView {
   /** Keep the grass, the lamps' real lights and the shadowed square with the camera. */
   public follow(camera: THREE.Camera): void {
     this.sky.mesh.position.copy(camera.position)
+    this.sea?.follow(camera.position)
     this.grass.follow(camera.position)
     this.lamps.follow(camera.position, this.renderer.domElement.height)
 

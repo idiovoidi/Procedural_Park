@@ -21,6 +21,7 @@ import {
   type LimbSet,
   PART_FAMILIES,
   type PartFamily,
+  type SeaPlanId,
 } from './types'
 
 export const GENOME_VERSION = 1
@@ -37,8 +38,20 @@ const RARE_THRESHOLD = 0.85
  * this stream, which keeps visual details stable when generation rules change.
  */
 export function generateGenome(seed: number): Genome {
+  return rollGenome(seed)
+}
+
+/** A sea creature of one body plan. No seed picks those plans on its own (sea-plans.ts). */
+export function generateSeaGenome(seed: number, plan: SeaPlanId): Genome {
+  return rollGenome(seed, plan)
+}
+
+function rollGenome(seed: number, only?: SeaPlanId): Genome {
   const base = seed >>> 0
-  const rand = createSeededRandom(hashSeed(base, 0x6e0))
+  // Two sea creatures of different kinds and the same seed share nothing else
+  const rand = createSeededRandom(
+    only ? hashSeed(base, 0x6e0, hashString(only)) : hashSeed(base, 0x6e0)
+  )
 
   const partSeeds = {} as Record<PartFamily, number>
   PART_FAMILIES.forEach((family, index) => {
@@ -46,9 +59,9 @@ export function generateGenome(seed: number): Genome {
   })
 
   const rarity = rand()
-  const archetype = pickWeighted(rand, uniform(...ARCHETYPES))
-  const theme = ARCHETYPE_THEMES[archetype]
-  const plan = BODY_PLANS[pickWeighted(rand, plansForArchetype(archetype))]
+  const archetype = only ? 'aquatic' : pickWeighted(rand, uniform(...ARCHETYPES))
+  const plan = BODY_PLANS[only ?? pickWeighted(rand, plansForArchetype(archetype))]
+  const theme = { ...ARCHETYPE_THEMES[archetype], ...plan.theme }
 
   const size = pickWeighted(rand, theme.sizes)
   const temperament = pickWeighted(rand, theme.temperaments)

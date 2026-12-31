@@ -26,7 +26,6 @@ Manages the Three.js scene, environment interactions, and park structures.
 ### Key Components
 
 - **SceneManager.ts**: Main scene management class
-- **environment-interactions.ts**: Creature-environment interactions
 - **park-structures.ts**: Buildings, landmarks, and structures
 
 ### Usage

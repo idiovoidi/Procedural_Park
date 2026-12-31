@@ -10,8 +10,8 @@
  *   RB collect · D-pad up market · down breeding den · left Ranch Book · right camera mode ·
  *   Start settings · Back map
  *
- * Build mode and choosing a world have buttons of their own (BUILD_BUTTON_ACTIONS,
- * GLOBE_BUTTON_ACTIONS).
+ * In the sea A held swims up and the right stick held in swims down. Build mode and choosing a
+ * world have buttons of their own (BUILD_BUTTON_ACTIONS, GLOBE_BUTTON_ACTIONS).
  */
 
 import type { InputAction } from './types'
@@ -31,6 +31,8 @@ export interface PadOutput {
   lookX: number
   lookY: number
   sprint: boolean
+  /** Swimming: up while A is held, down while the right stick is pressed in. */
+  rise: number
   /** Actions whose button went down since the last snapshot. */
   pressed: InputAction[]
 }
@@ -80,6 +82,8 @@ export const GLOBE_BUTTON_ACTIONS: Readonly<Record<number, InputAction>> = {
 }
 
 const SPRINT_BUTTON = 10 // left stick click
+const UP_BUTTON = 0 // A
+const DOWN_BUTTON = 11 // right stick click
 
 /** Radial dead zone: inside it nothing, outside it rescaled so movement starts from zero. */
 export function applyDeadzone(x: number, y: number, deadzone = DEADZONE): [number, number] {
@@ -114,6 +118,7 @@ export function mapPad(
     lookX,
     lookY: -lookYDown || 0,
     sprint: Boolean(state.buttons[SPRINT_BUTTON]),
+    rise: Number(!!state.buttons[UP_BUTTON]) - Number(!!state.buttons[DOWN_BUTTON]),
     pressed,
   }
 }

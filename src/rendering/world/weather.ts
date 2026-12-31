@@ -1,3 +1,4 @@
+import { WATER_LEVEL } from '@systems/terrain/terrain-height'
 import * as THREE from 'three'
 import type { Weather } from './themes'
 import { worldUniforms } from './world-uniforms'
@@ -43,6 +44,16 @@ const LOOKS: Record<Weather, WeatherLook> = {
     sway: 0.8,
     size: 0.075,
     color: 0xffc4d6,
+    glow: false,
+  },
+  // Specks of life adrift in the sea
+  motes: {
+    count: 1100,
+    box: 24,
+    drift: [0.09, -0.05, 0.06],
+    sway: 0.3,
+    size: 0.022,
+    color: 0xffffff,
     glow: false,
   },
 }
@@ -108,6 +119,10 @@ export class WeatherField {
           gl_Position = projectionMatrix * view;
           float dist = length(view.xyz);
           vFade = smoothstep(0.5, 0.36, dist / uBox) * smoothstep(0.4, 1.4, dist);
+          #ifdef MOTES
+            float deep = ${WATER_LEVEL.toFixed(3)} - at.y;
+            vFade *= step(0.0, deep) * step(cameraPosition.y, ${WATER_LEVEL.toFixed(3)}) * (0.25 + 0.5 * exp(-deep * 0.05));
+          #endif
           vTurn = swing * 1.3;
           gl_PointSize = clamp(uSize * (0.6 + 0.8 * seed.y) * uScreen * projectionMatrix[1][1] * 0.5 / dist, 1.0, 26.0);
         }`,
@@ -127,6 +142,8 @@ export class WeatherField {
           float round = smoothstep(0.5, 0.18, length(p));
           #ifdef EMBERS
             vec3 c = uColor * (0.9 + 0.8 * sin(vTurn * 2.0) * 0.5 + uNight);
+          #elif defined(MOTES)
+            vec3 c = uSky * 1.7 + 0.05;
           #else
             vec3 c = uColor * mix(vec3(0.95), uSky * 1.3 + 0.12, uNight);
           #endif

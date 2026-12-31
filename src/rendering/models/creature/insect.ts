@@ -172,7 +172,7 @@ function growShell(print: Blueprint, body: InsectBody): void {
   }
 }
 
-function archLeg(
+export function archLeg(
   print: Blueprint,
   parent: number,
   joints: [V3, V3, V3, V3],

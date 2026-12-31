@@ -1,6 +1,7 @@
-import { whenScenery } from '@rendering/scene/scenery-loader'
+import { getScenery, whenScenery } from '@rendering/scene/scenery-loader'
 import { findPenFor } from '@systems/capture'
 import { generateWildPopulation, HUB_ID } from '@systems/maps'
+import { MAP_SIZE } from '@systems/terrain/terrain-height'
 import { miniMapBiomes } from '@ui/components/mini-map'
 import type { GameSystems } from '../SystemsCoordinator'
 
@@ -65,6 +66,7 @@ export class ExpeditionManager {
       if (experiment) experiment.group.visible = true
       creatures.restoreHubWild()
       capture.applyCaptured()
+      camera.setSwimmer(null)
       camera.teleport(HUB_SPAWN.x, HUB_SPAWN.z)
       railway.drawMiniMap()
       this.deliverCrates()
@@ -78,16 +80,26 @@ export class ExpeditionManager {
     residents.setVisible(false)
     if (experiment) experiment.group.visible = false
     scene.loadTerrain(def.seed, def.id)
-    creatures.spawnFounders(generateWildPopulation(def), ARRIVAL)
+    const { terrainSystem } = scene
+    const heightAt = terrainSystem.getHeightSampler()
+    const scenery = def.sea ? getScenery() : null
+    camera.setSwimmer(scenery ? new scenery.Swimmer(heightAt) : null)
+    creatures.spawnFounders(
+      generateWildPopulation(def),
+      ARRIVAL,
+      scenery ? new scenery.SeaLife(heightAt, MAP_SIZE) : undefined
+    )
     capture.applyCaptured() // founders already crated stay gone
     camera.teleport(ARRIVAL.x, ARRIVAL.z)
     camera.face(0)
     ui.drawMiniMapBackground([], miniMapBiomes(this.mapColor))
     const hidden = creatures.countHidden()
     ui.showToast(
-      hidden > 0
-        ? `🧭 ${def.name}: ${hidden} elusive founders only roam at night (N tells the time)`
-        : `🧭 ${def.name}: find a founder to bring home`,
+      def.sea
+        ? `🧭 ${def.name}: walk into the water and swim where you look`
+        : hidden > 0
+          ? `🧭 ${def.name}: ${hidden} elusive founders only roam at night (N tells the time)`
+          : `🧭 ${def.name}: find a founder to bring home`,
       4000
     )
   }

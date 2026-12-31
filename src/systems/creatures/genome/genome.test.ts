@@ -3,7 +3,9 @@ import { BODY_PLANS } from './body-plans'
 import { crossover, gainTrait, mutate } from './breed'
 import { generateGenome } from './genome'
 import { createSeededRandom, hashSeed, pickWeighted } from './random'
+import { SEA_PLAN_IDS } from './sea-plans'
 import { generateSpeciesName } from './species-name'
+import type { SeaPlanId } from './types'
 import { validateGenome } from './validate'
 
 const SEEDS = Array.from({ length: 2000 }, (_, i) => i)
@@ -63,7 +65,9 @@ describe('generateGenome', () => {
 
   it('uses every body plan across a large sample', () => {
     const used = new Set(SEEDS.map((seed) => generateGenome(seed).bodyPlan))
-    expect([...used].sort()).toEqual(Object.keys(BODY_PLANS).sort())
+    // Sea plans are left out: they only live in the underwater world (sea-genome.test.ts)
+    const land = Object.keys(BODY_PLANS).filter((id) => !SEA_PLAN_IDS.includes(id as SeaPlanId))
+    expect([...used].sort()).toEqual(land.sort())
   })
 
   it('spends a bigger feature budget on rarer creatures', () => {

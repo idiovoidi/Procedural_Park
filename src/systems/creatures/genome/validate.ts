@@ -9,7 +9,7 @@ export function validateGenome(genome: Genome): string[] {
   const problems: string[] = []
   const plan = BODY_PLANS[genome.bodyPlan]
 
-  if (!plan.archetypes[genome.archetype]) {
+  if (plan.archetypes[genome.archetype] === undefined) {
     problems.push(`plan ${plan.id} does not allow archetype ${genome.archetype}`)
   }
   if (!plan.torso.some(([shape]) => shape === genome.torsoShape)) {

@@ -11,7 +11,7 @@ import { GAME_CONFIG } from '@core/constants'
 import { ARCHETYPE_WHEEL, deriveCombatStats, typeMultiplier } from '@systems/arena'
 import { requiresNight } from '@systems/capture'
 import { reactionFor } from '@systems/care'
-import { type Genome, generateSpeciesName } from '@systems/creatures/genome'
+import { type Genome, generateSpeciesName, isSeaSwimmer } from '@systems/creatures/genome'
 import { getCreatureEconomyProfile } from '@systems/economy'
 import { FOOD_ITEMS } from '@systems/food'
 import { creatureValue } from '@systems/market'
@@ -223,7 +223,9 @@ function homeSection(genome: Genome): StatSection {
   const needs = [
     `${habitat.areaM2} m²`,
     ENCLOSURE[habitat.enclosure],
-    ...(habitat.water === 'none' ? [] : [`${habitat.water} water`]),
+    ...(habitat.water === 'none'
+      ? []
+      : [`${isSeaSwimmer(genome) ? 'half its pen in ' : ''}${habitat.water} water`]),
   ]
   return {
     title: 'Food and home',
@@ -440,6 +442,18 @@ const PLAN: Record<Genome['bodyPlan'], string> = {
   swimmer: 'Fish',
   floater: 'Drifter',
   cluster: 'Hovering cluster',
+  ray: 'Ray',
+  jelly: 'Jellyfish',
+  octopus: 'Octopus',
+  squid: 'Squid',
+  nautilus: 'Nautilus',
+  crab: 'Crab',
+  turtle: 'Turtle',
+  plesiosaur: 'Long-necked swimmer',
+  seahorse: 'Seahorse',
+  eel: 'Eel',
+  angler: 'Anglerfish',
+  radiodont: 'Ancient hunter',
 }
 
 const COAT: Record<Genome['pattern'], string> = {

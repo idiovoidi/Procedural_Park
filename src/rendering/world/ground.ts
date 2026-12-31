@@ -66,6 +66,10 @@ const COLOR = /* glsl */ `
 {
   vec2 p = vWorld.xz;
   vec2 at = p / uMapSize + 0.5;
+  #ifdef FOG_EXP2
+    // The sea has cliffs: grain them from the side, not in streaks from above
+    if (vWorldUp.y < 0.7) p = vec2(abs(vWorldUp.x) > abs(vWorldUp.z) ? vWorld.z : vWorld.x, vWorld.y);
+  #endif
   vec4 tint = texture2D(uGroundTint, at);
   vec4 mask = texture2D(uGroundMask, at);
   vec4 broad = texture2D(uNoise, p * 0.019);
@@ -119,10 +123,18 @@ const COLOR = /* glsl */ `
   float over = vWorld.y - (${WATER_LEVEL.toFixed(3)}) + (fine.r - 0.5) * 0.16 + (mid.g - 0.5) * 0.12;
   float beach = 1.0 - smoothstep(0.16, 0.42, over);
   vec3 sand = uEarth[4] * (0.78 + 0.4 * fine.g + 0.12 * grain.a);
-  c = mix(c, sand, beach * (1.0 - rocky * 0.7));
-  gWet = uWet * (1.0 - smoothstep(0.0, 0.14, over));
-  c *= mix(1.0, 0.5, gWet);
-  c = mix(c, vec3(0.03, 0.055, 0.045), (1.0 - smoothstep(-1.6, -0.1, over)) * 0.7);
+  float bare = 0.7;
+  #ifdef FOG_EXP2
+    bare = 1.0;
+  #endif
+  c = mix(c, sand, beach * (1.0 - rocky * bare));
+  gWet = 0.0;
+  #ifndef FOG_EXP2
+    // The sea has its own fog, and light of its own on the bed
+    gWet = uWet * (1.0 - smoothstep(0.0, 0.14, over));
+    c *= mix(1.0, 0.5, gWet);
+    c = mix(c, vec3(0.03, 0.055, 0.045), (1.0 - smoothstep(-1.6, -0.1, over)) * 0.7);
+  #endif
 
   // Flagstones, thinning out one by one where paving ends
   if (mask.g > 0.02) {
@@ -147,6 +159,10 @@ const COLOR = /* glsl */ `
   gLamp = mask.b;
   diffuseColor.rgb = c;
   gHeight *= 1.0 - far;
+  #ifdef FOG_EXP2
+    // Seen along a cliff, bumps finer than the screen would only glitter
+    gHeight *= 1.0 - smoothstep(0.02, 0.1, length(fwidth(p)));
+  #endif
 }
 `
 
@@ -164,8 +180,13 @@ export function createGroundMaterial(): THREE.MeshStandardMaterial {
         roughnessmap_fragment: 'roughnessFactor = mix(roughnessFactor, 0.35, gWet);',
         normal_fragment_maps:
           'normal = worldBump(normal, -vViewPosition, gHeight, 0.55, faceDirection);',
-        emissivemap_fragment:
-          'totalEmissiveRadiance += diffuseColor.rgb * uLampColor * gLamp * uNight * 1.5 + vec3(1.0, 0.2, 0.025) * gLava * (0.8 + 0.6 * uNight);',
+        // In the sea the lamps are alive, and shine all day
+        emissivemap_fragment: `
+          #ifdef FOG_EXP2
+            totalEmissiveRadiance += diffuseColor.rgb * vec3(0.1, 0.75, 0.95) * gLamp;
+          #else
+            totalEmissiveRadiance += diffuseColor.rgb * uLampColor * gLamp * uNight * 1.5 + vec3(1.0, 0.2, 0.025) * gLava * (0.8 + 0.6 * uNight);
+          #endif`,
       },
     }
   )

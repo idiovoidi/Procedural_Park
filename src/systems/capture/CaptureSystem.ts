@@ -29,11 +29,11 @@ export interface WildCreature {
 export interface Point2 {
   x: number
   z: number
+  /** Height, where it matters: under water. Two places are compared on the map if either has none. */
+  y?: number
 }
 
-export interface Lure {
-  x: number
-  z: number
+export interface Lure extends Point2 {
   foodId: string
   /** Seconds of bait left. */
   remaining: number
@@ -60,6 +60,9 @@ export type CaptureCheck =
 export function requiresNight(genome: Genome): boolean {
   return genome.rarity >= CAPTURE.NIGHT_ONLY_MIN_RARITY
 }
+
+const between = (a: Point2, b: Point2): number =>
+  Math.hypot(a.x - b.x, a.z - b.z, a.y === undefined || b.y === undefined ? 0 : a.y - b.y)
 
 const clampTrust = (n: number): number => Math.min(MAX_TRUST, Math.max(0, n))
 
@@ -128,9 +131,9 @@ export class CaptureSystem<T extends WildCreature> {
   }
 
   /** Put down bait. A new lure replaces any earlier one. */
-  public placeLure(x: number, z: number, foodId: string): Lure | null {
+  public placeLure(x: number, z: number, foodId: string, y?: number): Lure | null {
     if (!Number.isFinite(x) || !Number.isFinite(z) || !foodTrustBonus(foodId)) return null
-    this.lure = { x, z, foodId, remaining: LURE.DURATION_S }
+    this.lure = { x, z, y, foodId, remaining: LURE.DURATION_S }
     return this.lure
   }
 
@@ -145,8 +148,7 @@ export class CaptureSystem<T extends WildCreature> {
     const step = Math.min(dt, lure.remaining)
     const attracted: T[] = []
     for (const creature of creatures) {
-      const pos = this.getPosition(creature)
-      if (Math.hypot(pos.x - lure.x, pos.z - lure.z) > LURE.RADIUS_M) continue
+      if (between(this.getPosition(creature), lure) > LURE.RADIUS_M) continue
       attracted.push(creature)
 
       const gain =
@@ -166,8 +168,7 @@ export class CaptureSystem<T extends WildCreature> {
 
   /** Could this creature be crated right now by a player standing at `from`? No side effects. */
   public check(creature: T, from: Point2): CaptureCheck {
-    const pos = this.getPosition(creature)
-    const distance = Math.hypot(pos.x - from.x, pos.z - from.z)
+    const distance = between(this.getPosition(creature), from)
     const trust = this.getTrust(creature)
     const required = this.getRequiredTrust(creature)
 
@@ -188,8 +189,7 @@ export class CaptureSystem<T extends WildCreature> {
     let best: T | null = null
     let bestDistance = maxDistance
     for (const creature of creatures) {
-      const pos = this.getPosition(creature)
-      const d = Math.hypot(pos.x - from.x, pos.z - from.z)
+      const d = between(this.getPosition(creature), from)
       if (d <= bestDistance) {
         best = creature
         bestDistance = d

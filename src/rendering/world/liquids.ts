@@ -1,9 +1,10 @@
 import { WATER_LEVEL } from '@systems/terrain/terrain-height'
 import * as THREE from 'three'
+import { buildSeaSurface } from './sea/sea-surface'
 import { BUMP_GLSL, patchMaterial, type ShaderPatch } from './world-uniforms'
 
-/** What fills the hollows of other worlds: still ice, slow lava, a sea of cloud. */
-export type Liquid = 'ice' | 'lava' | 'cloud'
+/** What fills the hollows of other worlds: still ice, slow lava, a sea of cloud, or the sea. */
+export type Liquid = 'ice' | 'lava' | 'cloud' | 'sea'
 
 const HEAD = /* glsl */ `
 uniform sampler2D uNoise;
@@ -178,7 +179,10 @@ const CLOUD_RISE = /* glsl */ `
   #endif
 `
 
-export function buildLiquid(kind: Liquid, size: number, color: number): THREE.Mesh {
+export function buildLiquid(kind: Exclude<Liquid, 'sea'>, size: number, color: number): THREE.Mesh
+export function buildLiquid(kind: Liquid, size: number, color: number): THREE.Object3D
+export function buildLiquid(kind: Liquid, size: number, color: number): THREE.Object3D {
+  if (kind === 'sea') return buildSeaSurface(size, color)
   const cloud = kind === 'cloud'
   const patch: ShaderPatch = {
     vertexHead: `attribute float shell;

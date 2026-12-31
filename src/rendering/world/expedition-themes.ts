@@ -1,3 +1,4 @@
+import { seabedHeight } from './sea/seabed'
 import type { SkyLook, WorldTheme } from './themes'
 import { DAY, GROUND, HUB, NIGHT } from './themes'
 import type { BiomeGrowth } from './wilds'
@@ -394,6 +395,85 @@ const CINDERLANDS: WorldTheme = {
           : 'meadow',
 }
 
+/** A sandbar in a warm sea, and everything under it: reef, kelp, open blue and a deep trench. */
+const CORALDEEP: WorldTheme = {
+  ...HUB,
+  id: 'coraldeep',
+  day: {
+    ...DAY,
+    zenith: 0x2f7fcb,
+    horizon: 0xbfe3ee,
+    sun: 0xfff1d0,
+    sunIntensity: 3.4,
+    sunFrom: [0.42, 0.8, 0.36],
+    skyLight: 0xc4e4f2,
+    groundLight: 0x8a8f70,
+    fillIntensity: 0.75,
+    clouds: 0.4,
+    fog: [60, 420],
+  },
+  night: {
+    ...NIGHT,
+    zenith: 0x0c1c40,
+    horizon: 0x27486e,
+    sun: 0xb4d2ff,
+    sunIntensity: 1.7,
+    sunFrom: [-0.3, 0.86, 0.3],
+    fillIntensity: 0.85,
+    clouds: 0.3,
+  },
+  ground: {
+    meadow: { tint: 0x6f8a3c, grass: 0.95, rock: 0 },
+    wetland: { tint: 0xd9cc9c, grass: 0, rock: 0 },
+    rocky: { tint: 0xc98f7a, grass: 0, rock: 0.55 },
+    forest: { tint: 0x5c7434, grass: 0.3, rock: 0.35 },
+    floating_islands: { tint: 0x3f7fa8, grass: 0, rock: 0.12 },
+    crystal_cave: { tint: 0x1d2c55, grass: 0, rock: 0.95 },
+  },
+  land: { relief: 1, lift: 0, shape: seabedHeight },
+  earth: {
+    soil: [0xa99470, 0xd9c79c],
+    stone: [0x5c5a52, 0x9a9282],
+    beach: 0xe6d6ab,
+    cap: 0x9a6f6a,
+    capAmount: 0.9,
+    mineral: 0.8,
+    glitter: 0.1,
+    ripples: 1,
+    lava: 0,
+  },
+  peaks: {
+    woods: 0x4b7a49,
+    meadow: 0x7f9a5a,
+    rock: 0xa79c8e,
+    snow: 0xb9b0a0,
+    snowLine: 400,
+    sink: 104,
+    fire: 0,
+  },
+  water: 0x1f8f9f,
+  liquid: 'sea',
+  sea: { water: 0x2f9fc0, waterNight: 0x123a5e },
+  weather: 'motes',
+  plants: { trees: 0, ferns: 0, flowers: 0, reeds: 0, crystals: 0 },
+  islands: { count: 0, trees: false },
+  // By depth: each part of the sea has its own (see `seabed.ts`)
+  biome: (_natural, height, noise) =>
+    height > -2.6
+      ? 'wetland'
+      : height > -10
+        ? noise > 0.4
+          ? 'rocky'
+          : 'wetland'
+        : height > -13.6
+          ? 'meadow'
+          : height > -20
+            ? 'forest'
+            : height > -37
+              ? 'floating_islands'
+              : 'crystal_cave',
+}
+
 export const EXPEDITION_THEMES: Record<string, WorldTheme> = {
   greenwood: GREENWOOD,
   frostveil: FROSTVEIL,
@@ -401,4 +481,5 @@ export const EXPEDITION_THEMES: Record<string, WorldTheme> = {
   cloudreach: CLOUDREACH,
   'glimmer-caves': GLIMMER_CAVES,
   cinderlands: CINDERLANDS,
+  coraldeep: CORALDEEP,
 }

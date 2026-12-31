@@ -18,6 +18,7 @@ const SPOTS: Record<string, Omit<GlobeSpot, 'id' | 'name'>> = {
   frostveil: { lat: 38, lon: 152, color: 0xd3ecff },
   'glimmer-caves': { lat: -20, lon: 200, color: 0xa97bff },
   cloudreach: { lat: 24, lon: 250, color: 0xffa9cf },
+  coraldeep: { lat: -44, lon: 24, color: 0x2fb4ff },
   cinderlands: { lat: -14, lon: 306, color: 0xff6a2c },
 }
 

@@ -31,7 +31,7 @@ interface Land {
   wilds: Scatter | null
   heightAt: (x: number, z: number) => number
   /** The colours a map of this place is drawn in, by biome, and its lakes'. Null for the hub. */
-  mapColors: { ground: Record<string, RGB>; liquid: RGB } | null
+  mapColors: { ground: Record<string, RGB>; liquid: RGB | null } | null
   /** What feet meet: the land, or the ice or crust lying over it. */
   floorAt: (x: number, z: number) => number
   weather: InstanceType<Scenery['WeatherField']> | null
@@ -71,7 +71,8 @@ export class TerrainSystem {
   }
 
   private build(seed: number, hub: boolean, theme: WorldTheme): Land {
-    const heightAt = createHeightSampler(seed, { flatPark: hub, ...theme.land })
+    const heightAt =
+      theme.land.shape?.(seed) ?? createHeightSampler(seed, { flatPark: hub, ...theme.land })
     const biomes = generateBiomeMap(
       this.sampleHeights(heightAt),
       BIOME_CELLS,
@@ -85,6 +86,7 @@ export class TerrainSystem {
       seed: seed + 2000,
       mapSize: this.mapSize,
       theme,
+      ground,
       hub,
       heightAt,
       biomeAt: (x, z) => this.lookup(biomes, x, z),
@@ -105,7 +107,8 @@ export class TerrainSystem {
             ground: Object.fromEntries(
               Object.entries(theme.ground).map(([biome, look]) => [biome, rgb(look.tint)])
             ),
-            liquid: rgb(theme.water),
+            // A sea's map shows its floor
+            liquid: theme.sea ? null : rgb(theme.water),
           },
       weather: null,
       biomes,
@@ -240,7 +243,8 @@ export class TerrainSystem {
   public getMapColorAt(x: number, z: number): RGB | null {
     const land = this.current
     if (!land?.mapColors) return null
-    if (land.heightAt(x, z) < WATER_LEVEL) return land.mapColors.liquid
+    const { liquid } = land.mapColors
+    if (liquid && land.heightAt(x, z) < WATER_LEVEL) return liquid
     return land.mapColors.ground[this.lookup(land.biomes, x, z)]
   }
 

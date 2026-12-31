@@ -64,7 +64,7 @@ with.
 | Tall fence | 6 | | encloses; all tall makes the pen "tall" |
 | Gate | 10 | | a way in through the fence |
 | Roof | 8 per cell | 2 fibre | all cells roofed makes an aviary |
-| Pond | 15 per level | | dig a cell to shallow, again to deep |
+| Pond | 15 per level | | dig a cell to shallow, again to deep; deep water turns into a glass tank when a [sea creature](underwater.md#at-home) lives in the pen |
 | Ground | 4 per cell | crystal cave: 2 shards | wetland, forest, rocky, crystal cave, floating islands, meadow |
 | Trough | 20 | | holds 20 servings |
 | Feeder hopper | 45 | | holds 80 servings, refills troughs |

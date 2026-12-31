@@ -12,7 +12,16 @@ import { skinPaint } from './coat'
 import { ball, eyeball, eyelid, tube } from './surface'
 import { addScaled, cross, mix, normalize, scale, type V3 } from './vec'
 
-export type HeadStyle = 'mammal' | 'bird' | 'reptile' | 'spirit' | 'insect' | 'fish' | 'none'
+export type HeadStyle =
+  | 'mammal'
+  | 'bird'
+  | 'reptile'
+  | 'spirit'
+  | 'insect'
+  | 'fish'
+  | 'none'
+  | 'soft'
+  | 'blunt'
 
 export type HeadPlan = {
   centre: V3
@@ -22,6 +31,8 @@ export type HeadPlan = {
   parent: number
   style: HeadStyle
   flow: number
+  /** Where the eyes sit, if not where its temper puts them: round from the front, and up. */
+  look?: { spread: number; height: number }
 }
 
 /** Fliers with skin wings are furred and toothed, like bats; every other aerial creature is a bird. */
@@ -246,6 +257,42 @@ export function growHead(print: Blueprint, plan: HeadPlan): HeadFrame {
     case 'fish':
       reach = 1.2
       break
+    // A turtle's: a rounded skull closing in a short hooked beak
+    case 'blunt': {
+      print.add({
+        ...base,
+        tag: 'head',
+        a: at(0, 0.05, -0.05),
+        ra: r(0.62, 0.6),
+        caps: [0.8 * R, 0.72 * R],
+        k: 0.25 * R,
+      })
+      print.add({
+        ...base,
+        tag: 'muzzle',
+        a: at(0, 0.02, 0.3),
+        b: at(0, -0.12, 0.72),
+        ra: r(0.46, 0.4),
+        rb: r(0.2, 0.2),
+        k: 0.2 * R,
+      })
+      print.add({
+        ...base,
+        bone: jawBone,
+        tag: 'jaw',
+        a: at(0, -0.3, 0.05),
+        b: at(0, -0.36, 0.58),
+        ra: r(0.42, 0.18),
+        rb: r(0.18, 0.09),
+        k: 0.08 * R,
+      })
+      reach = 0.95
+      finishNostrils(print, head, 0.07, 0.06, 0.8, bone)
+      break
+    }
+    // Nothing but eyes, on a body with no face: an octopus, a crab
+    case 'soft':
+      break
     case 'none': {
       // A face with no skull of its own: soft lips on the front of a bell or a core
       print.add({
@@ -271,7 +318,7 @@ export function growHead(print: Blueprint, plan: HeadPlan): HeadFrame {
   }
   head.reach = reach
 
-  growEyes(print, head, style, fierce, rand)
+  growEyes(print, head, style, fierce, rand, plan.look)
 
   // Closer grid lines over the whole head, muzzle included
   const nose = at(0, -0.1, reach)
@@ -471,7 +518,8 @@ function growEyes(
   head: HeadFrame,
   style: HeadStyle,
   fierce: number,
-  rand: Random
+  rand: Random,
+  look?: HeadPlan['look']
 ): void {
   const { anatomy, coat } = print
   const count = anatomy.eyeCount
@@ -487,14 +535,17 @@ function growEyes(
     insect: 1.35,
     fish: 0.9,
     none: 1.1,
+    soft: 1.3,
+    blunt: 1.05,
   }[style]
   const size = mix(0.17, 0.25, gene) * big * (1 - 0.2 * fierce) * (count > 2 ? 0.88 : 1) * R
   // Prey look sideways, hunters ahead
-  const spread = mix(1.02, 0.72, fierce) + (style === 'bird' ? 0.18 : insect ? 0.15 : 0)
-  const height = style === 'reptile' ? 0.42 : style === 'insect' ? 0.12 : 0.24
+  const spread =
+    look?.spread ?? mix(1.02, 0.72, fierce) + (style === 'bird' ? 0.18 : insect ? 0.15 : 0)
+  const height = look?.height ?? (style === 'reptile' ? 0.42 : style === 'insect' ? 0.12 : 0.24)
   const pupilShape = rand()
   const slit = style === 'reptile' || (style === 'mammal' && fierce > 0.6 && pupilShape < 0.6)
-  const bar = style === 'mammal' && fierce === 0 && pupilShape < 0.45
+  const bar = style === 'soft' || (style === 'mammal' && fierce === 0 && pupilShape < 0.45)
   const iris = 0.86
   const pupil: readonly [number, number] = slit
     ? [0.2, 0.74]

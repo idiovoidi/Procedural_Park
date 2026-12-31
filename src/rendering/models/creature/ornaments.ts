@@ -520,6 +520,8 @@ function ridge(print: Blueprint, skin: Skin, count: number): Spot[] {
     // Straight up from the spine: across the body's line, in the middle plane
     let up: V3 = [0, along[2], -along[1]]
     if (up[1] < 0 || (Math.abs(up[1]) < 0.2 && up[2] > 0)) up = scale(up, -1)
+    // A seahorse stands up, so its back faces behind it
+    if (print.anatomy.bodyPlan === 'seahorse' && up[2] > 0) up = scale(up, -1)
     const spot = skin.cast([0, from[1], from[2]], up)
     if (spot) spots.push(spot)
   }

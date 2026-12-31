@@ -75,6 +75,12 @@ describe('mapPad', () => {
     expect(mapPad(pad(), pad()).sprint).toBe(false)
   })
 
+  it('swims up while A is held, and down while the right stick is', () => {
+    expect(mapPad(pad({ buttons: press(0) }), pad({ buttons: press(0) })).rise).toBe(1)
+    expect(mapPad(pad({ buttons: press(11) }), pad()).rise).toBe(-1)
+    expect(mapPad(pad(), pad()).rise).toBe(0)
+  })
+
   it('gives build mode its own buttons', () => {
     for (const [index, action] of Object.entries(BUILD_BUTTON_ACTIONS)) {
       const down = pad({ buttons: press(Number(index)) })

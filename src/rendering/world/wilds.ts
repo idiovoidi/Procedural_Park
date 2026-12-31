@@ -3,9 +3,11 @@ import { createRng, noise2D } from '@systems/terrain/noise-utils'
 import { gateway, HUB_LAKE, WATER_LEVEL } from '@systems/terrain/terrain-height'
 import type { BiomeType } from '@systems/terrain/types'
 import * as THREE from 'three'
+import type { GroundMap } from './ground-map'
 import { type PropKind, propGeometry, propMaterial } from './plant-library'
 import { buildFloatingIsland, buildStoneArch } from './rocks'
 import { Scatter } from './scatter'
+import { buildSeaLandmarks, growSeabed } from './sea/reef'
 import { surfaceMaterial } from './surface-material'
 import type { WorldTheme } from './themes'
 
@@ -13,6 +15,8 @@ export interface WildsContext {
   seed: number
   mapSize: number
   theme: WorldTheme
+  /** Where living lamps cast their light. */
+  ground?: GroundMap
   /** The hub keeps its park clear for the garden, which knows where the railway runs. */
   hub: boolean
   heightAt(x: number, z: number): number
@@ -201,6 +205,7 @@ export function vary(rand: () => number, amount: number, out: THREE.Color): THRE
 /** Grow everything beyond the park: woods, rocks, undergrowth, shoreline plants, landmarks. */
 export function growWilds(ctx: WildsContext): Scatter {
   const { theme } = ctx
+  if (theme.sea) return growSeabed(ctx)
   const growthAt = (x: number, z: number): BiomeGrowth => {
     const biome = ctx.biomeAt(x, z)
     return theme.growth?.[biome] ?? GROWTH[biome]
@@ -373,6 +378,7 @@ export function growWilds(ctx: WildsContext): Scatter {
 /** The set pieces seen from afar: worn arches, islands in the air, one huge old tree. */
 export function buildLandmarks(ctx: WildsContext): THREE.Group {
   const { theme } = ctx
+  if (theme.sea) return buildSeaLandmarks(ctx)
   const rand = createRng(ctx.seed + 5)
   const group = new THREE.Group()
   group.name = 'Landmarks'

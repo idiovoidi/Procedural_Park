@@ -10,7 +10,23 @@ export type PatternType =
   | 'tiger'
   | 'leopard'
 
+/** Creatures of the underwater world (sea-plans.ts). */
+export type SeaPlanId =
+  | 'ray'
+  | 'jelly'
+  | 'octopus'
+  | 'squid'
+  | 'nautilus'
+  | 'crab'
+  | 'turtle'
+  | 'plesiosaur'
+  | 'seahorse'
+  | 'eel'
+  | 'angler'
+  | 'radiodont'
+
 export type BodyPlanId =
+  | SeaPlanId
   | 'quadruped'
   | 'biped'
   | 'hexapod'

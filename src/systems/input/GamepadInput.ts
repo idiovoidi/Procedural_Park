@@ -48,6 +48,7 @@ export class GamepadInput {
         this.input.setVirtualMove(0, 0)
         this.input.setVirtualLookRate(0, 0)
         this.input.setVirtualSprint(false)
+        this.input.setVirtualRise(0)
         this.onConnectionChange(false)
       }
       return
@@ -63,6 +64,7 @@ export class GamepadInput {
     this.input.setVirtualMove(out.moveX, out.moveY)
     this.input.setVirtualLookRate(out.lookX, out.lookY)
     this.input.setVirtualSprint(out.sprint)
+    this.input.setVirtualRise(out.rise)
     for (const action of out.pressed) this.input.pressAction(action)
   }
 }

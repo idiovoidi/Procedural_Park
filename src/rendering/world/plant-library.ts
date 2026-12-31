@@ -2,6 +2,22 @@ import { createRng } from '@systems/terrain/noise-utils'
 import * as THREE from 'three'
 import { plantMaterial } from './plant-material'
 import { buildBasalt, buildCrystals, buildRock, buildVent, type RockShape } from './rocks'
+import {
+  buildAnemone,
+  buildBrainCoral,
+  buildKelp,
+  buildLanternCoral,
+  buildPalm,
+  buildSeaFan,
+  buildSeagrass,
+  buildSeaPen,
+  buildSeaStars,
+  buildSmoker,
+  buildStaghorn,
+  buildTableCoral,
+  buildTubeSponge,
+  buildTubeWorms,
+} from './sea/corals'
 import { surfaceMaterial } from './surface-material'
 import { buildBush, buildTree, type TreeKind } from './trees'
 import {
@@ -32,15 +48,31 @@ export type PropKind =
   | 'ice'
   | 'basalt'
   | 'vent'
+  | 'brain-coral'
+  | 'staghorn'
+  | 'table-coral'
+  | 'tube-sponge'
+  | 'sea-fan'
+  | 'anemone'
+  | 'seagrass'
+  | 'kelp'
+  | 'sea-pen'
+  | 'lantern-coral'
+  | 'tube-worms'
+  | 'smoker'
+  | 'sea-star'
+  | 'palm'
 
 export interface PropDef {
   variants: number
-  build: (rand: () => number, variant: number) => THREE.BufferGeometry
+  build: (rand: () => number, variant: number, far?: boolean) => THREE.BufferGeometry
   /** Casts a sun shadow. */
   shadow: boolean
   /** How far off it is still worth drawing, in metres. */
   reach: number
   material: 'plant' | 'surface'
+  /** Drawn with fewer corners from this far off, in metres: `build` is asked for that kind too. */
+  far?: number
 }
 
 const FAR = 400
@@ -64,6 +96,15 @@ const rock = (shape: RockShape, dark: boolean): PropDef => ({
   reach: 170,
   material: 'surface',
 })
+
+/** Things on the sea floor, where the water hides whatever is further off than this. */
+const reef = (
+  variants: number,
+  build: PropDef['build'],
+  reach = 64,
+  material: PropDef['material'] = 'surface',
+  far?: number
+): PropDef => ({ variants, build, shadow: reach > 60 && reach !== 82, reach, material, far })
 
 const SNOW = new THREE.Color(1.2, 1.28, 1.38)
 const CRYSTAL_HUES = [0.5, 0.77, 0.88, 0.58]
@@ -123,6 +164,20 @@ const DEFS: Record<PropKind, PropDef> = {
     material: 'surface',
   },
   vent: { variants: 2, build: buildVent, shadow: true, reach: 220, material: 'surface' },
+  'brain-coral': reef(3, buildBrainCoral, 64, 'surface', 8),
+  staghorn: reef(3, buildStaghorn, 64, 'surface', 8),
+  'table-coral': reef(3, buildTableCoral, 64, 'surface', 8),
+  'tube-sponge': reef(3, buildTubeSponge, 64, 'surface', 8),
+  'sea-fan': reef(3, buildSeaFan, 60, 'plant', 8),
+  anemone: reef(2, buildAnemone, 38, 'plant'),
+  seagrass: reef(2, buildSeagrass, 58, 'plant'),
+  kelp: reef(3, buildKelp, 82, 'plant', 20),
+  'sea-pen': reef(3, buildSeaPen, 60, 'surface', 8),
+  'lantern-coral': reef(2, buildLanternCoral, 60, 'surface', 8),
+  'tube-worms': reef(2, buildTubeWorms),
+  smoker: reef(2, buildSmoker, 90),
+  palm: reef(2, buildPalm, 200, 'plant'),
+  'sea-star': reef(2, buildSeaStars, 30),
 }
 
 const built = new Map<string, THREE.BufferGeometry>()
@@ -132,13 +187,13 @@ export function propDef(kind: PropKind): PropDef {
 }
 
 /** A prop's mesh. Each is grown once, the first time a map needs it, and kept. */
-export function propGeometry(kind: PropKind, variant: number): THREE.BufferGeometry {
-  const key = `${kind}:${variant}`
+export function propGeometry(kind: PropKind, variant: number, far = false): THREE.BufferGeometry {
+  const key = `${kind}:${variant}:${far}`
   let geometry = built.get(key)
   if (!geometry) {
     let seed = 17 + variant * 131
     for (const letter of kind) seed = seed * 31 + letter.charCodeAt(0)
-    geometry = DEFS[kind].build(createRng(seed), variant)
+    geometry = DEFS[kind].build(createRng(seed), variant, far)
     built.set(key, geometry)
   }
   return geometry

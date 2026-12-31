@@ -200,8 +200,25 @@ export function poseCreature(model: CreatureModel, input: PoseInput): void {
   if (rig.bell >= 0) {
     // A slow pulse: squeeze in, ease out
     const p = Math.sin(time * 1.5)
-    const squeeze = 0.045 * Math.max(-0.4, p)
+    const squeeze = 0.045 * rig.pulse * Math.max(-0.4, p)
     bones[rig.bell].scale.set(1 - squeeze, 1 + squeeze * 1.1, 1 - squeeze)
+  }
+  for (const oar of rig.oars) {
+    const { swing, hold, lag, grow } = oar
+    const last = Math.max(1, oar.bones.length - 1)
+    const beat = stride * 0.4 * oar.rate + oar.phase
+    const reach = mix(oar.idle, 1, pace)
+    for (let k = 0; k < oar.bones.length; k++) {
+      const a = reach * mix(1, grow, k / last)
+      const s = Math.sin(beat - k * lag) * a
+      const c = Math.cos(beat - k * lag) * a
+      turn(
+        oar.bones[k],
+        hold[0] + swing[0] * s + oar.turn[0] * c,
+        hold[1] + swing[1] * s + oar.turn[1] * c,
+        hold[2] + swing[2] * s + oar.turn[2] * c
+      )
+    }
   }
   for (const shard of rig.orbit) {
     const a = shard.phase + time * 0.35

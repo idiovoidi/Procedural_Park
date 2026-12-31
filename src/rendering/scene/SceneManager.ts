@@ -17,7 +17,6 @@ import {
   trackFootprints,
 } from '@systems/track'
 import * as THREE from 'three'
-import { EnvironmentInteractions } from './environment-interactions'
 import type { HoloGlobe } from './globe/HoloGlobe'
 import type { ParkGarden } from './park-garden'
 import { ParkStructures } from './park-structures'
@@ -55,7 +54,6 @@ export class SceneManager {
   /** Share of their usual range plants are drawn to. */
   private plantRange = 1
   private plain = false
-  public environmentInteractions: EnvironmentInteractions
   public parkStructures: ParkStructures
   /** Light, sky, air and grass round the camera. */
   private world: WorldView
@@ -88,15 +86,12 @@ export class SceneManager {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
     container.appendChild(this.renderer.domElement)
 
-    // Initialize terrain and interaction systems
     this.terrainSystem = new TerrainSystem(this.scene)
-    this.environmentInteractions = new EnvironmentInteractions(this.scene)
 
     this.world = new WorldView(this.scene, this.renderer, themeFor(HUB_ID))
 
     // Generate sophisticated terrain first
     this.terrainSystem.generateTerrain(42)
-    this.environmentInteractions.generateInteractionPoints(this.terrainSystem, 123)
 
     // Lay the railway over the terrain
     // (by the hub's own heights: later the player may be away, where the land is not this one)

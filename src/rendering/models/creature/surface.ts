@@ -28,7 +28,7 @@ export type Paint = {
   color: V3
   /** How strongly the body pattern shows here. */
   pattern?: number
-  /** 0 dull skin, 1 wet or polished. */
+  /** 0 dull skin, 1 wet or polished; past 1 it also shines with its own light. */
   gloss?: number
   /** How much fur, scale or feather texture shows. */
   grain?: number
