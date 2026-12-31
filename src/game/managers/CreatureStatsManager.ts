@@ -78,7 +78,11 @@ export class CreatureStatsManager {
 
   /** Draw the page again. Closes it, and returns false, once the creature is gone. */
   private refresh(): boolean {
-    const view = this.subject && creatureStatsView(this.systems, this.subject, this.fromBook)
+    const { subject } = this
+    const over =
+      subject?.kind === 'friend' &&
+      !this.hooks.visiting().some((v) => v.creature === subject.creature)
+    const view = subject && !over ? creatureStatsView(this.systems, subject, this.fromBook) : null
     if (view) this.page.render(view)
     else this.page.close()
     return Boolean(view)

@@ -39,7 +39,7 @@ const YOUNG_NAMED = 4
 
 type Known = Pick<GameSystems, 'roster' | 'park' | 'breeding' | 'codex' | 'capture' | 'creatures'>
 
-/** The page for a creature, or null once it is gone (sold, crated, or the visit has ended). */
+/** The page for a creature, or null once it is gone (sold or crated). */
 export function creatureStatsView(
   systems: Known,
   subject: CreatureSubject,
@@ -141,6 +141,7 @@ function ownedView(
   const units = pen && c.fullness > 0 ? perMinute(outputPerCycle({ ...c, pen: context })) : 0
 
   const home = homeSection(genome)
+  const arena = arenaSection(genome)
   const sheltered = genome.temperament === 'shy' && (pen?.props.shelter ?? 0) > 0
   const note = sheltered
     ? 'shy: has a shelter to hide in'
@@ -191,7 +192,7 @@ function ownedView(
     ],
     sections: [
       home,
-      arenaSection(genome),
+      c.ageStage === 'adult' ? arena : { ...arena, hint: 'Too young to fight yet.' },
       bodySection(genome),
       genesSection(genome),
       familySection(systems, c),

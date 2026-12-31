@@ -161,7 +161,7 @@ export class CreaturePortrait {
     const middle = (low + box.max.y) / 2
     const tan = Math.tan((VIEW.FOV_DEG * RAD) / 2)
     const distance =
-      VIEW.MARGIN * Math.max((box.max.y - low) / 2 / tan, reach / (tan * aspect)) + reach * 0.5
+      VIEW.MARGIN * Math.max((box.max.y - low) / 2 / tan, reach / (tan * aspect)) + reach * 0.2
     const tilt = VIEW.TILT_DEG * RAD
     this.camera.aspect = aspect
     this.camera.position.set(0, middle + Math.sin(tilt) * distance, Math.cos(tilt) * distance)
