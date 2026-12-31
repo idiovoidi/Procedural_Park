@@ -107,7 +107,7 @@ export class Game {
         bag: () => this.food.toggleInventory(),
         feed: () => this.food.feedNearestCreature(),
         lure: () => this.systems.capture.placeLure(),
-        crate: () => this.systems.capture.tryCapture(),
+        crate: () => this.systems.capture.toggleCrate(),
         collect: () => this.toolBelt.collect(),
         stock: () => this.toolBelt.stock(),
         shop: () => this.food.toggleStore(),
@@ -291,7 +291,9 @@ export class Game {
       onTogglePlayerStats: () => this.togglePlayerStats(),
       onJump: () => this.systems.camera.jump(),
       onToggleFoodInventory: () => this.food.toggleInventory(),
-      onFeedCreature: () => this.food.feedNearestCreature(),
+      onFeedCreature: () => {
+        if (!this.systems.capture.kitTakes('feed')) this.food.feedNearestCreature()
+      },
       onCreatureStats: () => void this.withStats((page) => page.toggle()),
       onToggleFoodStore: () => this.food.toggleStore(),
       onToggleMarket: () => this.market.toggle(),
@@ -299,7 +301,9 @@ export class Game {
       onToggleBreeding: () => this.breedingUI.toggle(),
       onCrateCreature: () => this.systems.capture.tryCapture(),
       onPlaceLure: () => this.systems.capture.placeLure(),
-      onCollect: () => this.toolBelt.collect(),
+      onCollect: () => {
+        if (!this.systems.capture.kitTakes('collect')) this.toolBelt.collect()
+      },
     }
 
     // B on a controller: the globe or the shop's counter when at one, elsewhere the creature in view
@@ -523,6 +527,7 @@ export class Game {
     const preload = () => {
       this.systems.ui.preloadPanels()
       this.systems.multiplayer.preload()
+      void this.systems.capture.preload()
       void this.withStats(() => {})
     }
     const delay = GAME_CONFIG.LATE_LOAD_DELAY_MS

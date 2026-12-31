@@ -1,0 +1,311 @@
+/* While a crate is in hand. Loaded with the encounter code, not with the first screen. */
+
+body.crate-out #park-prompt,
+body.crate-out #crosshair,
+body.crate-out #tool-belt {
+  display: none;
+}
+
+#crate-ring {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 840;
+  width: 64px;
+  transform: translate(-50%, -32px);
+  pointer-events: none;
+}
+#crate-ring svg {
+  display: block;
+  width: 64px;
+  height: 64px;
+  transform: rotate(-90deg);
+}
+#crate-ring circle {
+  fill: none;
+  stroke: rgba(16, 29, 22, 0.55);
+  stroke-width: 6;
+}
+#crate-ring .cr-fill {
+  stroke: var(--lichen);
+  stroke-width: 4;
+  stroke-linecap: butt;
+}
+#crate-ring[data-tone="none"] circle:not(.cr-fill) {
+  stroke: rgba(243, 238, 219, 0.75);
+  stroke-width: 2;
+}
+#crate-ring[data-tone="good"] .cr-fill {
+  stroke: var(--good);
+}
+#crate-ring[data-tone="warn"] .cr-fill {
+  stroke: var(--marker);
+}
+#crate-ring[data-tone="bad"] .cr-fill {
+  stroke: var(--bad);
+}
+.cr-words {
+  position: absolute;
+  top: 32px;
+  left: 74px;
+  display: flex;
+  gap: 7px;
+  align-items: baseline;
+  width: max-content;
+  padding: 2px 11px;
+  transform: translateY(-50%);
+  border-radius: 20px;
+  background: var(--hud);
+  color: var(--lichen);
+  font-size: 14px;
+  font-weight: 600;
+}
+.cr-words:empty {
+  display: none;
+}
+.cr-words b {
+  color: var(--bone);
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+#crate-board {
+  position: fixed;
+  left: 50%;
+  bottom: calc(92px + env(safe-area-inset-bottom));
+  z-index: 840;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+  max-width: calc((100vw / var(--ui-scale, 1)) - 24px);
+  padding: 8px 18px 9px;
+  transform: translateX(-50%);
+  border-radius: var(--radius);
+  background: var(--hud);
+  box-shadow:
+    inset 0 0 0 3px var(--pine),
+    inset 0 0 0 4px var(--line-strong),
+    var(--shadow);
+  text-align: center;
+  pointer-events: none;
+}
+.cr-title {
+  font-size: 17px;
+  font-weight: 700;
+}
+.cr-title small {
+  margin-left: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.cr-state {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.cr-state span:last-child {
+  white-space: nowrap;
+}
+.cr-state .meter {
+  width: 110px;
+  height: 9px;
+}
+.cr-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  justify-content: center;
+  color: var(--lichen);
+  font-size: 14px;
+}
+body.touch-mode .cr-keys {
+  display: none;
+}
+html:is(.fit-small, .fit-short) #crate-board {
+  bottom: calc(74px + env(safe-area-inset-bottom));
+  gap: 2px;
+  padding: 6px 14px;
+}
+html.fit-phone body.crate-out #mini-map {
+  display: none;
+}
+html.fit-phone #crate-board {
+  width: max-content;
+}
+html.fit-short #crate-board .cr-keys {
+  display: none;
+}
+body:has(.modal-overlay:not(.hidden)) :is(#crate-board, #crate-ring, #kit-bar, #fight-tags) {
+  visibility: hidden;
+}
+
+/* ---- The kit: what is in hand and who is with you ---- */
+
+#kit-bar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  z-index: 850;
+  display: flex;
+  gap: 2px;
+  max-width: calc((100vw / var(--ui-scale, 1)) - 20px);
+  padding: 5px;
+  transform: translateX(-50%);
+  border-radius: var(--radius);
+  background: var(--hud);
+  box-shadow: var(--shadow);
+}
+#kit-bar .tb-slot {
+  --wait: 0%;
+  min-width: 68px;
+  height: 58px;
+  padding: 0 6px;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+#kit-bar .tb-slot .icon {
+  width: 24px;
+  height: 24px;
+}
+/* It fills up again while you wait. */
+#kit-bar .tb-slot::before {
+  position: absolute;
+  inset: 0;
+  height: var(--wait);
+  background: rgba(0, 0, 0, 0.45);
+  content: "";
+  pointer-events: none;
+}
+#kit-bar .tb-key {
+  position: absolute;
+  top: 2px;
+  right: 5px;
+  color: var(--lichen);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+#kit-bar .active .tb-key {
+  color: inherit;
+}
+#kit-bar .tb-gap {
+  width: 1px;
+  margin: 8px 5px;
+  background: var(--line);
+}
+#kit-bar .tb-slot:has(.kb-cost) {
+  min-width: 82px;
+}
+.kb-cost {
+  position: absolute;
+  top: 3px;
+  left: 5px;
+  font-size: 11.5px;
+}
+#kit-bar [data-kit="partner"] {
+  min-width: 92px;
+}
+#kit-bar [data-kit="partner"] .tb-label {
+  max-width: 104px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#kit-bar [data-kit="partner"] .meter {
+  width: 74px;
+  height: 6px;
+  margin: 0;
+}
+#kit-bar .out:not(.active) {
+  box-shadow: inset 0 0 0 2px var(--marker);
+}
+#kit-bar .tb-slot:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+body.touch-mode #kit-bar .tb-key {
+  display: none;
+}
+html.fit-small #kit-bar .tb-slot:is(*, :has(.kb-cost)) {
+  min-width: 0;
+  width: 50px;
+  height: 50px;
+  font-size: 12px;
+}
+html.fit-small #kit-bar [data-kit="partner"] {
+  width: 76px;
+}
+html.fit-small .kb-cost,
+html.fit-small #kit-bar .tb-key,
+html.fit-phone #kit-bar .tb-gap {
+  display: none;
+}
+html.fit-phone #kit-bar .tb-slot {
+  width: 45px;
+  font-size: 11px;
+}
+html.fit-short #kit-bar .tb-slot {
+  height: 46px;
+}
+
+/* ---- Over the fighters ---- */
+
+#fight-tags {
+  position: fixed;
+  inset: 0;
+  z-index: 700;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ft-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 78px;
+  height: 9px;
+  margin: -10px 0 0 -39px;
+  border: 2px solid var(--pine);
+  box-shadow: 0 0 0 1px rgba(243, 238, 219, 0.7);
+}
+.ft-bar.mine {
+  box-shadow: 0 0 0 2px var(--marker);
+}
+.ft-pop {
+  position: absolute;
+  margin: -34px 0 0 -14px;
+  color: var(--bone);
+  font-size: 22px;
+  font-weight: 800;
+  text-shadow:
+    0 0 3px #101d16,
+    0 2px 3px #101d16;
+  animation: ft-pop 0.9s ease-out forwards;
+}
+.ft-pop.big {
+  color: var(--marker);
+  font-size: 32px;
+}
+.ft-pop.mine {
+  color: #ff9d84;
+}
+@keyframes ft-pop {
+  0% {
+    transform: translateY(8px) scale(0.6);
+    opacity: 0;
+  }
+  15% {
+    transform: translateY(-6px) scale(1.2);
+    opacity: 1;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-46px) scale(1);
+    opacity: 0;
+  }
+}

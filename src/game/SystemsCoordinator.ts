@@ -349,6 +349,11 @@ export class SystemsCoordinator {
       maps,
       kinlands,
       ui: uiManager,
+      input: inputManager,
+      audio: audioManager,
+      layout: sceneManager.layout,
+      heightAt: (x, z) => sceneManager.terrainSystem.getFloorHeightAt(x, z),
+      setAway: (id) => residents.setAway(id),
     })
 
     // Residents: owned creatures shown inside their closed pens

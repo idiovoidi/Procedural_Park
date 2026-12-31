@@ -11,7 +11,7 @@
 
 import { GAME_CONFIG } from '@core/constants'
 import { createSeededRandom, type Genome } from '@systems/creatures/genome'
-import { type CombatStats, deriveCombatStats, typeMultiplier } from './stats'
+import { type CombatStats, deriveCombatStats, strikeDamage } from './stats'
 
 const A = GAME_CONFIG.ECONOMY.ARENA
 
@@ -131,10 +131,9 @@ function strike(
   splash = false
 ): void {
   // Always draw the same two numbers per strike so the random stream never depends on outcomes.
-  const dodgeRoll = rand()
-  const critRoll = rand()
-
-  if (dodgeRoll < target.stats.dodge) {
+  const blow = { dodge: rand(), crit: rand(), first: !actor.struck, share }
+  const hit = strikeDamage(actor.stats, target.stats, blow)
+  if (!hit) {
     events.push({
       round,
       actor: actor.id,
@@ -145,12 +144,7 @@ function strike(
     })
     return
   }
-  const crit = critRoll < actor.stats.crit
-  let damage = actor.stats.damage * share
-  damage *= typeMultiplier(actor.stats.archetype, target.stats.archetype)
-  if (!actor.struck) damage *= 1 + actor.stats.firstStrike
-  if (crit) damage *= A.CRIT_MULTIPLIER
-  damage = Math.max(1, Math.round(damage * target.stats.damageTaken))
+  const { damage, crit } = hit
 
   target.hp -= damage
   events.push({

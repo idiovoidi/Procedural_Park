@@ -38,6 +38,9 @@ aggressive. Bait is the shy creature's way in.
 
 ## Crating (`Y`)
 
+This is the gentle way. For throwing a crate at one that doesn't trust you yet, see
+[capture-and-combat.md](capture-and-combat.md).
+
 Within 10 m of a trusting creature, `Y` crates it for **25 coins**. It joins the roster and goes
 to a pen that fits it (enough space, no incompatible pen-mate), if there is one.
 
