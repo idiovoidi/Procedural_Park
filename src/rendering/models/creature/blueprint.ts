@@ -11,7 +11,7 @@ import type { PartFamily } from '@systems/creatures/genome/types'
 import type { Anatomy } from '@systems/creatures/types'
 import type { Coat } from './coat'
 import { type FieldGrid, Flesh, type FleshShape, type Focus, readField } from './field'
-import type { ShellPatch } from './relief'
+import type { Relief, ShellPatch } from './relief'
 import type { Paint, Pull, Surface } from './surface'
 import { addScaled, clamp, normalize, smoothstep, type V3 } from './vec'
 
@@ -133,6 +133,8 @@ export class Blueprint {
   /** Shells that grow from the skin, and the line they follow if not the usual one. */
   readonly shells: ShellPatch[] = []
   spine: V3[] | null = null
+  /** What is sculpted into the skin, once that is settled. */
+  relief: Relief | null = null
 
   constructor(anatomy: Anatomy, coat: Coat, roll: (family: PartFamily) => Random) {
     this.anatomy = anatomy
@@ -193,6 +195,9 @@ export class Skin {
   private readonly solid: Flesh[]
   private readonly near: number[] = []
   private readonly picked: number[] = []
+  /** The flesh around the last spots read: the next one is nearly always close by. */
+  private readonly around: number[] = []
+  private aroundZ = Number.NaN
 
   constructor(print: Blueprint, grid: FieldGrid) {
     this.print = print
@@ -213,7 +218,10 @@ export class Skin {
       const w = readField(this.grid, p[0], p[1], p[2])
       if (w >= 0) {
         const hit = addScaled(from, d, t + (step * v) / (v - w))
-        return { p: hit, n: this.normal(hit) }
+        const n = this.normal(hit)
+        // Parts sit on top of whatever is sculpted there, not sunk under it
+        const lift = this.print.relief?.heightAt(hit, n, this.read(hit)) ?? 0
+        return { p: lift === 0 ? hit : addScaled(hit, n, lift), n }
       }
       v = w
       t = next
@@ -250,9 +258,21 @@ export class Skin {
     let upperLip = Infinity
     let lowerLip = Infinity
     let count = 0
+    const { around } = this
+    if (!(Math.abs(z - this.aroundZ) < 0.03)) {
+      this.aroundZ = z
+      around.length = 0
+      for (let i = 0; i < solid.length; i++) {
+        const f = solid[i]
+        const room = f.reach + 0.08
+        if (z > f.min[2] - room && z < f.max[2] + room) around.push(i)
+      }
+    }
     // Skin is always close to the flesh under it; look at everything only if nothing was
     for (let pass = 0; pass < 2 && count === 0; pass++) {
-      for (let i = 0; i < solid.length; i++) {
+      const from = pass === 0 ? around.length : solid.length
+      for (let k = 0; k < from; k++) {
+        const i = pass === 0 ? around[k] : k
         const f = solid[i]
         if (pass === 0 && !f.near(ax, y, z)) continue
         const d = f.distance(ax, y, z)

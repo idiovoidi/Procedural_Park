@@ -8,6 +8,7 @@
 
 import type { PatternType } from '@systems/creatures/genome/types'
 import * as THREE from 'three'
+import type { Lay } from './relief'
 import type { V3 } from './vec'
 
 export type SkinKind = 'smooth' | 'fur' | 'scales' | 'feathers'
@@ -48,6 +49,9 @@ uniform vec3 uMouth;
 uniform vec4 uRim;
 uniform vec3 uMiddle;
 uniform int uCells;
+uniform mat3 uLay;
+uniform float uTip;
+uniform float uShag;
 varying vec4 vCoat;
 varying vec2 vLip;
 varying vec3 vRest;
@@ -89,7 +93,8 @@ vec3 cCells(vec3 p) {
   }
   return vec3(d1, d2, id);
 }
-// The same scatter as relief.ts sculpts into the skin, so painted edges lie on the sculpted ones
+// The scales, feathers and tufts that relief.ts sculpts into the skin, found the same way, so
+// painted edges lie on the sculpted ones
 vec3 cPlates(vec3 p) {
   ivec3 base = ivec3(floor(p - 0.5));
   float d1 = 9.0;
@@ -103,7 +108,8 @@ vec3 cPlates(vec3 p) {
     h ^= h >> 16;
     vec3 r = vec3(h & 1023u, (h >> 10) & 1023u, (h >> 20) & 1023u) / 1023.0;
     vec3 to = p - vec3(c) - 0.22 - 0.56 * r;
-    float d = length(to);
+    float across = dot(to.xy, to.xy);
+    float d = length(vec2(sqrt(across), to.z + uTip * across));
     if (d < d1) { d2 = d1; d1 = d; id = r.x; cToCell = to; } else if (d < d2) d2 = d;
   }
   return vec3(d1, d2, id);
@@ -157,35 +163,41 @@ float cGrain(out float shade) {
     shade = n * 0.16 * fade;
     return n * 0.2 * fade;
   }
+  // Everything else lies back along the body: q.z runs from the root of a hair to its tip
+  vec3 q = uLay * (p + uMiddle);
   if (uSkin == 1) {
-    // Fur: noise drawn out along the lie of the coat
-    vec3 q = vec3(p.x * 46.0, p.y * 30.0 + p.z * 10.0, p.z * 13.0 - p.y * 9.0);
-    float fade = 1.0 - smoothstep(0.3, 1.1, length(fwidth(q)));
-    float n = cNoise(q) * 0.65 + cNoise(q * 2.1) * 0.35 - 0.5;
-    float clump = cNoise(p * 7.0) - 0.5;
-    shade = n * 0.42 * fade + clump * 0.14;
-    return n * 0.35 * fade;
+    // Fur: strands along the coat, gathered in tufts that lighten toward their tips
+    vec3 s = q * vec3(2.4, 2.4, 2.1);
+    float fade = 1.0 - smoothstep(0.3, 1.1, length(fwidth(s)));
+    float n = cNoise(s) * 0.6 + cNoise(s * vec3(2.3, 2.3, 1.7)) * 0.4 - 0.5;
+    float far = 1.0 - smoothstep(0.35, 1.2, length(fwidth(q)));
+    // Strands of different lengths fray the ends of each tuft
+    vec3 c = cPlates(q + vec3(0.0, 0.0, n * 1.1 * fade));
+    float lie = clamp(0.5 + cToCell.z * 0.8, 0.0, 1.0);
+    float whole = smoothstep(0.0, 0.3, c.y - c.x);
+    shade = n * 0.5 * fade + (lie - 0.5) * 0.3 * uShag * far + (cNoise(p * 7.0) - 0.5) * 0.12;
+    return n * 0.4 * fade + lie * whole * 0.16 * uShag * far;
   }
   float soft = (cNoise(p * 5.0) - 0.5) * 0.12;
-  if (uSkin == 3) {
-    // Feathers: long cells lying back along the body, each shadowed where the next covers it
-    vec3 q = vec3(p.x * 40.0, p.y * 38.0 + p.z * 8.0, p.z * 19.0 - p.y * 8.0);
-    float fade = 1.0 - smoothstep(0.4, 1.2, length(fwidth(q)));
-    vec3 c = cCells(q);
-    float lie = clamp(0.5 - cToCell.z * 0.9, 0.0, 1.0);
-    float edge = smoothstep(0.0, 0.16, c.y - c.x);
-    shade = ((lie - 0.5) * 0.3 + (edge - 0.8) * 0.07 + (c.z - 0.5) * 0.16) * fade + soft;
-    return lie * 0.12 * fade;
-  }
-  // Scales: plates with a thin dark edge, each one's rear edge raised a little
-  p += uMiddle;
-  vec3 q = vec3(p.x * 20.0, p.y * 20.0 + p.z * 4.0, p.z * 16.0 - p.y * 3.0);
   float fade = 1.0 - smoothstep(0.35, 1.1, length(fwidth(q)));
   vec3 c = cPlates(q);
-  float edge = smoothstep(0.0, 0.13, c.y - c.x);
-  float lie = clamp(0.5 - cToCell.z * 0.8 - cToCell.y * 0.3, 0.0, 1.0);
+  float gap = c.y - c.x;
+  if (uSkin == 3) {
+    // Feathers: a pale shaft with barbs running off it, shadowed where the next one covers it
+    float lie = clamp(0.5 + cToCell.z * 0.85, 0.0, 1.0);
+    float side = abs(cToCell.x) + abs(cToCell.y) * 0.4;
+    float shaft = 1.0 - smoothstep(0.02, 0.06, side);
+    float barbs = sin((cToCell.z - side * 1.3) * 60.0) * (1.0 - smoothstep(0.4, 1.4, length(fwidth(q)) * 9.0));
+    float edge = smoothstep(0.0, 0.1, gap);
+    shade = ((lie - 0.55) * 0.42 + (edge - 0.9) * 0.3 + shaft * 0.1 * lie + barbs * 0.05
+      + (c.z - 0.5) * 0.12) * fade + soft;
+    return (lie * 0.16 + 0.1) * smoothstep(0.0, 0.2, gap) * fade;
+  }
+  // Scales: plates with a thin dark edge, each one's rear edge raised a little
+  float edge = smoothstep(0.0, 0.13, gap);
+  float lie = clamp(0.5 + cToCell.z * 0.8, 0.0, 1.0);
   shade = ((edge - 0.8) * 0.4 + (cNoise(p * 60.0) - 0.5) * 0.12) * fade + soft;
-  return (edge * 0.16 + lie * 0.1) * fade;
+  return edge * (0.16 + lie * 0.1) * fade;
 }
 `
 
@@ -273,7 +285,10 @@ export type SkinOptions = {
   mouth: V3
   /** Where the body's middle was when it was designed, and its scatter of scales (relief.ts). */
   middle: V3
+  lay: Lay
   cells: number
+  /** How shaggy the coat is, 0 to 1. */
+  shag: number
   /** Colour and strength of the glow around its edges. */
   rim: { color: V3; strength: number }
   glow: { color: V3; strength: number }
@@ -302,6 +317,9 @@ export function createSkinMaterial(options: SkinOptions): THREE.MeshStandardMate
     uSize: { value: options.size },
     uMiddle: { value: new THREE.Vector3(...options.middle) },
     uCells: { value: options.cells },
+    uLay: { value: new THREE.Matrix3().fromArray(options.lay.rows.flat()).transpose() },
+    uTip: { value: options.lay.tip },
+    uShag: { value: options.shag },
     uMouth: { value: new THREE.Color(...options.mouth) },
     uRim: { value: new THREE.Vector4(...options.rim.color, options.rim.strength) },
   }
@@ -309,7 +327,7 @@ export function createSkinMaterial(options: SkinOptions): THREE.MeshStandardMate
     Object.assign(shader.uniforms, uniforms)
     injectCoat(shader)
   }
-  material.customProgramCacheKey = () => 'creature-coat-3'
+  material.customProgramCacheKey = () => 'creature-coat-4'
   material.userData.coat = uniforms
   return material
 }

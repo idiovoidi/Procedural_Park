@@ -4,6 +4,7 @@ import {
   saveDisplaySettings,
   type TouchSetting,
 } from '@core/settings'
+import { setCreatureDetailRange } from '@rendering/models/creature/detail-setting'
 import { setShellFurEnabled } from '@rendering/models/creature/fur-setting'
 import {
   levelForSetting,
@@ -100,6 +101,7 @@ export class DisplaySettingsManager {
     const preset = QUALITY_PRESETS[level]
     scene.setQuality(preset)
     residents.setActiveRange(preset.residentRange)
+    setCreatureDetailRange(preset.creatureDetail)
   }
 
   private applyInterface(): void {

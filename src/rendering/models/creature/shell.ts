@@ -9,7 +9,7 @@ import type { Blueprint } from './blueprint'
 import { mixColour } from './head'
 import { Relief, type ReliefPlan, type ShellPatch, type SkinRelief } from './relief'
 import type { ShellLook } from './sculpt'
-import { add, clamp, normalize, scale, smoothstep, sub, type V3 } from './vec'
+import { add, clamp, scale, smoothstep, type V3 } from './vec'
 
 const PLAIN: Omit<ShellPatch, 'from' | 'to' | 'cover'> = {
   thick: 0.02,
@@ -24,6 +24,7 @@ const PLAIN: Omit<ShellPatch, 'from' | 'to' | 'cover'> = {
   ribs: 0,
   seam: false,
   rim: 0,
+  fade: 0,
 }
 
 /** The line through the body from the rump to the base of the neck. */
@@ -65,6 +66,7 @@ function armour(print: Blueprint, long: number): ShellPatch[] {
           groove: 0.014,
           rings: 4,
           rim: 0.02,
+          fade: 0.35,
         },
       ]
     case 'compact':
@@ -78,6 +80,7 @@ function armour(print: Blueprint, long: number): ShellPatch[] {
           band: reach / 9,
           lap: 0.022,
           rim: 0.004,
+          fade: 0.5,
         },
       ]
     default:
@@ -89,11 +92,12 @@ function armour(print: Blueprint, long: number): ShellPatch[] {
           cover: oval(1.15, 0.4, 0.4),
           thick: 0.01,
           band: reach / 12,
-          across: 7,
+          across: print.anatomy.bodyPlan === 'swimmer' ? 5 : 7,
           lap: 0.012,
           keel: 0.024,
           groove: 0.01,
-          rings: 2,
+          rings: 1,
+          fade: 0.6,
         },
       ]
   }
@@ -101,34 +105,41 @@ function armour(print: Blueprint, long: number): ShellPatch[] {
 
 function skinOf(print: Blueprint): SkinRelief {
   const { anatomy } = print
-  if (print.faceted) return 'none'
-  if (anatomy.bodyPlan === 'hexapod') return 'none'
-  if (anatomy.hasScales || anatomy.bodyPlan === 'serpent') return 'scales'
+  if (print.faceted || anatomy.bodyPlan === 'hexapod') return 'none'
+  const snake = anatomy.bodyPlan === 'serpent'
+  if (anatomy.hasScales) return snake ? 'snake' : 'scales'
   switch (anatomy.archetype) {
     case 'terrestrial':
-      return 'fur'
+      return snake ? 'snake' : 'fur'
     case 'aerial':
       return anatomy.wingCount > 0 && anatomy.wingType === 'membrane' ? 'fur' : 'feathers'
     case 'aquatic':
-      return 'hide'
+      if (anatomy.bodyPlan === 'floater') return 'bell'
+      if (snake) return 'snake'
+      return anatomy.bodyType === 'bulky' ? 'whale' : 'hide'
     case 'crystalline':
-      return 'cut'
+      return snake ? 'snake' : 'cut'
     default:
-      return 'none'
+      return anatomy.bodyPlan === 'floater' ? 'bell' : 'flow'
   }
 }
 
-/** The relief for a designed body, or null for one with nothing to sculpt. */
-export function planRelief(print: Blueprint): Relief | null {
+/** The relief for a designed body. */
+export function planRelief(print: Blueprint): Relief {
   const { anatomy } = print
   const skin = skinOf(print)
   const spine = print.spine ?? spineOf(print)
-  const measure = new Relief({ skin, shells: [], spine, seed: 0 })
-  const shells =
-    print.shells.length > 0 ? print.shells : anatomy.hasScales ? armour(print, measure.length) : []
-  if (skin === 'none' && shells.length === 0) return null
-  const plan: ReliefPlan = { skin, shells, spine, seed: anatomy.patternSeed | 0 }
-  return new Relief(plan)
+  const rest: Omit<ReliefPlan, 'shells'> = {
+    skin,
+    shag: anatomy.furTufts ? 1 : 0.45,
+    fine: anatomy.bodyPlan === 'winged_biped' ? 1.45 : 1,
+    spine,
+    seed: anatomy.patternSeed | 0,
+  }
+  if (print.shells.length > 0) return new Relief({ ...rest, shells: print.shells })
+  const bare = new Relief({ ...rest, shells: [] })
+  if (!anatomy.hasScales) return bare
+  return new Relief({ ...rest, shells: armour(print, bare.length) })
 }
 
 export function shellLook(print: Blueprint): ShellLook {
@@ -144,5 +155,4 @@ export function shellLook(print: Blueprint): ShellLook {
   }
 }
 
-export { PLAIN as PLAIN_SHELL, oval }
-export const lineTo = (a: V3, b: V3, by: number): V3 => add(b, scale(normalize(sub(b, a)), by))
+export { oval, PLAIN as PLAIN_SHELL }

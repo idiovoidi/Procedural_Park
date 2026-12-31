@@ -229,6 +229,8 @@ export type TubeOptions = {
   faceted?: boolean
   /** Extra turn of the cross-section by the tip, in radians. */
   twist?: number
+  /** How far something sculpted into it stands out at a point. */
+  relief?: (p: V3, t: number) => number
 }
 
 /** A tapering tube swept along a curve: tails, horns, claws, wing arms, tendrils, serpents. */
@@ -249,8 +251,16 @@ export function tube(out: Surface, options: TubeOptions): void {
     const ring: V3[] = []
     for (let s = 0; s < sides; s++) {
       const angle = (s / sides) * Math.PI * 2
+      const p = addScaled(
+        addScaled(centres[r], side, Math.sin(angle) * w),
+        turned,
+        Math.cos(angle) * h
+      )
+      const out = options.relief?.(p, r / rings) ?? 0
       ring.push(
-        addScaled(addScaled(centres[r], side, Math.sin(angle) * w), turned, Math.cos(angle) * h)
+        out === 0
+          ? p
+          : addScaled(addScaled(p, side, Math.sin(angle) * out), turned, Math.cos(angle) * out)
       )
     }
     grid.push(ring)

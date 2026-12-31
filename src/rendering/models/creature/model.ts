@@ -15,10 +15,13 @@ import { type FieldMesh, growField, meshField } from './field'
 import { createSkinMaterial, type SkinKind } from './material'
 import { growOrnaments } from './ornaments'
 import { growPlan } from './plans'
+import type { Relief, SkinRelief } from './relief'
 import { type BodyPlace, sculpt } from './sculpt'
 import { planRelief, shellLook } from './shell'
 import { Surface } from './surface'
 import { cross, normalize, smoothstep, type V3 } from './vec'
+
+type Run = { start: number; count: number }
 
 export type CreatureModel = {
   mesh: THREE.SkinnedMesh
@@ -32,30 +35,31 @@ export type CreatureModel = {
   floor: number
   /** The body's own skin comes first in the mesh: this many triangles. */
   skinTriangles: number
+  /**
+   * What to draw: everything, or a plainer body for far away, whose skin leaves out the corners
+   * that were added to show the relief. Both are runs of the same index, so switching is free.
+   */
+  detail: { near: Run; far: Run }
   /** How long fur grows at each vertex of that skin, 0..1 (furry creatures only). */
   furShare: Float32Array
   /** From hip to ground, which sets how long its stride is; 0 for creatures without legs. */
   legDrop: number
 }
 
-function skinKind(anatomy: Anatomy): SkinKind {
-  if (anatomy.bodyPlan === 'hexapod') return 'smooth'
-  if (anatomy.hasScales) return 'scales'
-  switch (anatomy.archetype) {
-    case 'terrestrial':
-      return anatomy.bodyPlan === 'serpent' ? 'scales' : 'fur'
-    case 'aerial':
-      return anatomy.wingCount > 0 && anatomy.wingType === 'membrane' ? 'fur' : 'feathers'
-    default:
-      return 'smooth'
-  }
+/** The shader's fine texture for each kind of sculpted skin. */
+const SKIN_KIND: Partial<Record<SkinRelief, SkinKind>> = {
+  scales: 'scales',
+  snake: 'scales',
+  fur: 'fur',
+  feathers: 'feathers',
 }
 
 function buildMaterial(
   anatomy: Anatomy,
   coat: Coat,
   size: number,
-  middle: V3
+  middle: V3,
+  relief: Relief
 ): THREE.MeshStandardMaterial {
   const { archetype, genes } = anatomy
   const spirit = archetype === 'ethereal'
@@ -65,14 +69,16 @@ function buildMaterial(
     pattern: anatomy.pattern,
     patternColor: coat.pattern,
     patternSeed: anatomy.patternSeed,
-    skin: skinKind(anatomy),
+    skin: SKIN_KIND[relief.skin] ?? 'smooth',
     roughness: wet ? 0.38 : crystal ? 0.32 : spirit ? 0.6 : 0.82,
     metalness: crystal ? 0.25 : 0,
     opacity: spirit ? 0.86 : 1,
     size,
     mouth: coat.mouth,
     middle,
+    lay: relief.lay,
     cells: anatomy.patternSeed | 0,
+    shag: anatomy.furTufts ? 1 : 0.45,
     rim: {
       color: spirit ? coat.accent : coat.belly,
       strength: spirit ? 0.75 : crystal ? 0.22 : wet ? 0.12 : 0.07,
@@ -106,6 +112,8 @@ export function buildCreatureModel(
   const body = meshField(grid)
   const skin = new Skin(print, grid)
   if (print.faceted) breakIntoFacets(body)
+  const relief = planRelief(print)
+  const feathered = relief.skin === 'feathers'
   const furShare: number[] = []
   const where: BodyPlace = { far: [], face: [], fold: [] }
   for (let i = 0; i < body.positions.length; i += 3) {
@@ -120,7 +128,8 @@ export function buildCreatureModel(
         far: read.far,
         fold,
         face: read.face,
-        grain: print.grain * (1 - 0.35 * read.face),
+        // The feathers of the face are too small to draw one by one
+        grain: print.grain * (1 - (feathered ? 0.75 : 0.35) * read.face),
         flow: read.flow,
         lip: read.lip,
       },
@@ -130,21 +139,41 @@ export function buildCreatureModel(
     where.far.push(read.far)
     where.face.push(read.face)
     where.fold.push(fold)
-    if (anatomy.furTufts) {
-      furShare.push((1 - 0.72 * read.face) * (1 - smoothstep(0.35, 0.9, read.far)))
-    }
   }
   for (const i of body.indices) surface.solid.push(i)
-  const relief = planRelief(print)
-  if (relief) {
+  let plain: readonly number[] = []
+  print.relief = relief
+  if (relief.carves) {
     const fine = sculpt(surface, grid, relief, where, shellLook(print))
+    plain = body.indices
     surface.solid.length = 0
     for (const i of fine) surface.solid.push(i)
+  }
+  if (anatomy.furTufts) {
+    for (let id = 0; id < where.far.length; id++) {
+      furShare.push((1 - 0.72 * where.face[id]) * (1 - smoothstep(0.35, 0.9, where.far[id])))
+    }
   }
   const skinTriangles = surface.solid.length / 3
   for (const finish of print.finishes) finish(surface, skin)
 
-  return assemble(print, surface, buildMaterial(anatomy, coat, size, middleOf(print)), size, skinTriangles, Float32Array.from(furShare))
+  return assemble(
+    print,
+    surface,
+    buildMaterial(anatomy, coat, size, middleOf(print), relief),
+    size,
+    skinTriangles,
+    plain,
+    Float32Array.from(furShare)
+  )
+}
+
+/** Draw a creature with all its sculpted detail, or the plainer body for far away. */
+export function showDetail(model: CreatureModel, on: boolean): void {
+  const run = on ? model.detail.near : model.detail.far
+  const group = model.mesh.geometry.groups[0]
+  group.start = run.start
+  group.count = run.count
 }
 
 /** Give every triangle its own corners and one flat normal, in place. */
@@ -173,6 +202,8 @@ function assemble(
   material: THREE.MeshStandardMaterial,
   size: number,
   skinTriangles: number,
+  /** The skin before it was sculpted finer; empty if it never was. */
+  plain: readonly number[],
   furShare: Float32Array
 ): CreatureModel {
   const count = surface.count
@@ -197,7 +228,9 @@ function assemble(
   attribute('lip', surface.lip)
   attribute('skinIndex', surface.skinIndex)
   attribute('skinWeight', surface.skinWeight)
-  const indices = surface.solid.concat(surface.thin)
+  // Fine skin, solid parts, plain skin: near draws the first two, far the last two
+  const { solid, thin } = surface
+  const indices = [...solid, ...plain, ...thin]
   geometry.setIndex(
     new THREE.BufferAttribute(
       count > 65535 ? Uint32Array.from(indices) : Uint16Array.from(indices),
@@ -205,9 +238,13 @@ function assemble(
     )
   )
   const materials: THREE.Material[] = [material]
-  geometry.addGroup(0, surface.solid.length, 0)
-  if (surface.thin.length > 0) {
-    geometry.addGroup(surface.solid.length, surface.thin.length, 1)
+  const near: Run = { start: 0, count: solid.length }
+  const fine = skinTriangles * 3
+  const far: Run =
+    plain.length > 0 ? { start: fine, count: solid.length - fine + plain.length } : near
+  geometry.addGroup(near.start, near.count, 0)
+  if (thin.length > 0) {
+    geometry.addGroup(solid.length + plain.length, thin.length, 1)
     const both = material.clone()
     both.side = THREE.DoubleSide
     both.onBeforeCompile = material.onBeforeCompile
@@ -252,6 +289,7 @@ function assemble(
     size,
     floor,
     skinTriangles,
+    detail: { near, far },
     furShare,
     legDrop: leg && !leg.tucked ? (leg.joints[0][1] - leg.joints[3][1]) * size : 0,
   }

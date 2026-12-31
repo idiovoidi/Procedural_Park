@@ -1,6 +1,7 @@
 import { GAME_CONFIG, TAU } from '@core/constants'
 import { log } from '@core/utils'
 import type { CreatureModel, PoseInput, ShellFur } from '@rendering/models/creature'
+import { creatureDetailRange } from '@rendering/models/creature/detail-setting'
 import * as THREE from 'three'
 import {
   applyBehaviorEffects,
@@ -125,6 +126,7 @@ function buildCreature(
 
   let model: CreatureModel | null = null
   let shellFur: ShellFur | null = null
+  let detailed = true
   const grow = () => {
     if (!models) return
     model = models.buildCreatureModel(genome, anatomy, streamFor)
@@ -329,6 +331,13 @@ function buildCreature(
 
     if (!model || !models || !group.visible) return
     const distance = camera ? group.position.distanceTo(camera.position) : 0
+    // A long lens brings far creatures close, so count what the camera sees
+    const lens = camera instanceof THREE.PerspectiveCamera ? camera.fov / BODY.DETAIL_FOV_DEG : 1
+    const close = (distance * lens) / model.size < creatureDetailRange()
+    if (close !== detailed) {
+      detailed = close
+      models.showDetail(model, close)
+    }
     shellFur?.update(camera ? distance : Number.POSITIVE_INFINITY)
     // Far away, joints move less often; nobody can tell
     frame++
