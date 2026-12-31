@@ -29,7 +29,7 @@ Think *Zoo Tycoon* and *Jurassic Park: Operations* — the pride of a thriving p
 ### 1.2 What the game is *not*
 
 - Not primarily a photography game. Photography stays as a supporting tool (§9).
-- Not a combat game first. Catching can include a short scuffle beside one of your own creatures (§10.2), and auto-battling is a late, optional layer (§11). The catching kit only wears creatures out, your own are never lost, and trust alone still catches everything.
+- Not a combat game first. Catching can include a short scuffle beside one of your own creatures (§10.2), and auto-battling is a late, optional layer (§11). The catching kit only wears creatures out; a weapon ([design page](design/weapons.md)) can kill a wild one that is hit again after it lies down. Your own are never lost, and trust alone still catches everything.
 - Not a server-run MMO. It ships as a static site; sharing is peer-to-peer and file-based (§12).
 
 ### 1.3 Audience and session shape
@@ -343,6 +343,7 @@ Capture isn't one mechanic — it's a **toolbox** the player can mix, and the se
 | **Feeding & trust** ✅ foundation | Right food builds trust; at full trust the creature accepts a crate | Docile and common creatures |
 | **Throw a crate** ✅ | Aim and throw; the chance shows before you do. Creatures notice, run, charge, and may burst out | The impatient, and creatures caught unawares |
 | **Wear it down** ✅ | One of your creatures fights it while you use a net and sleep darts and step out of its way, then the crate. Costs the trust it had ([design page](design/capture-and-combat.md)) | Fierce ones that food won't win over |
+| **Weapons** ✅ | A spear, a bow, a blunderbuss and a spark rifle wear it down faster, at the price of its trust, noise, and the chance to kill it ([design page](design/weapons.md)) | A fight you'd rather do yourself |
 | **Lure & enclose** 🆕 | Bait draws creatures into a trap/pen on the map | Shy or skittish species |
 | **Photographic study** 🆕 | Enough study of a species unlocks tamer behaviour/summon | Rare or cautious species |
 | **Special conditions** 🆕 | Time of day, weather, biome event or item needed | Epic/legendary founders |

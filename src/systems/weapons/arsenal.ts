@@ -1,4 +1,4 @@
-import { FIRST_WEAPON, WEAPON_IDS, WEAPONS, type WeaponId } from '@core/constants/weapon-config'
+import { FIRST_WEAPON, GONE_TICKS, WEAPON_IDS, type WeaponId } from '@core/constants/weapon-ids'
 
 export interface ArsenalSnapshot {
   version: 1
@@ -30,7 +30,7 @@ export class Arsenal {
 
   /** A wild creature died at economy tick `now`. */
   public lose(seed: number, now: number): void {
-    this.gone.set(seed, now + WEAPONS.DEATH.GONE_TICKS)
+    this.gone.set(seed, now + GONE_TICKS)
   }
 
   /** Whether the creature with this seed is dead and nothing has taken its place yet. */

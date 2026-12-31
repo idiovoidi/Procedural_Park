@@ -3,12 +3,9 @@
  * almost all of it is only needed by code that loads after the start.
  */
 
-/** In the order of their slots on the kit bar. */
-export const WEAPON_IDS = ['spear', 'bow', 'thumper', 'rifle'] as const
-export type WeaponId = (typeof WEAPON_IDS)[number]
+import { GONE_TICKS } from './weapon-ids'
 
-/** What every ranger starts out with. */
-export const FIRST_WEAPON: WeaponId = 'spear'
+export { WEAPON_IDS, type WeaponId } from './weapon-ids'
 
 export const WEAPONS = {
   /** Damage is in arena hit points: a common, middling creature has about 70. */
@@ -19,15 +16,15 @@ export const WEAPONS = {
     THRUST_S: 0.52,
     LANDS_S: 0.11,
     REACH_M: 3.3,
-    THRUST: 6,
+    THRUST: 4,
     /** Keep holding after a thrust to draw back, then let go to throw. */
     COCK_AFTER_S: 0.36,
     COCK_S: 0.34,
-    THROWN: 17,
+    THROWN: 15,
     /** It comes back to hand after this if you don't fetch it. */
     RETURNS_S: 12,
     /** Held out at a creature that is charging you: it runs onto the point. */
-    BRACED: 18,
+    BRACED: 14,
     BRACE_WINDOW_S: 0.3,
     BRACE_REACH_M: 4.4,
     NOISE_M: 5,
@@ -40,7 +37,7 @@ export const WEAPONS = {
     MIN_DRAW: 0.25,
     NOCK_S: 0.55,
     /** At the least draw, and at full draw. */
-    DAMAGE: [4, 15],
+    DAMAGE: [3, 12],
     SPEED_M_S: [16, 52],
     ARROWS: 10,
     /** An arrow that was not picked up is made anew after this long. */
@@ -51,7 +48,7 @@ export const WEAPONS = {
     NAME: 'Thumper',
     PRICE: 400,
     PELLETS: 9,
-    PELLET: 3.6,
+    PELLET: 2.5,
     SPREAD_RAD: 0.075,
     /** Full weight up to the first, a third of it at the second, and gone. */
     RANGE_M: [6, 17],
@@ -104,8 +101,7 @@ export const WEAPONS = {
     /** Others this near see it: they bolt, and trust you less. */
     SEEN_M: 26,
     SEEN_TRUST: 25,
-    /** Economy ticks (seconds) until another of its line turns up where it lived. */
-    GONE_TICKS: 2400,
+    GONE_TICKS,
   },
   /** Between putting one thing away and having the next in hand. */
   SWAP_S: 0.28,

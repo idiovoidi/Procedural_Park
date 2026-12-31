@@ -1,3 +1,4 @@
+import { Arsenal } from '@systems/weapons/arsenal'
 import { describe, expect, it } from 'vitest'
 import { GAME_CONFIG } from '../../core/constants'
 import { ArenaSystem } from '../arena'
@@ -514,5 +515,36 @@ describe('the railway in a save', () => {
     for (const piece of trackFootprints(trackCurve, stations)) {
       expect(shapesOverlap(piece.shape, land.shape), piece.label).toBe(false)
     }
+  })
+})
+
+describe('weapons in a save', () => {
+  it('brings back what was bought and which wild creatures died', () => {
+    const a = { ...busyWorld(), arsenal: new Arsenal() }
+    a.arsenal.add('thumper')
+    a.arsenal.lose(42, 100)
+    const save = JSON.parse(JSON.stringify(capturePark(a, [], 1000)))
+    const b = { ...newWorld(), arsenal: new Arsenal() }
+    expect(restorePark(b, save, 1000).restored).toContain('arsenal')
+    expect(b.arsenal.list()).toEqual(['spear', 'thumper'])
+    expect(b.arsenal.isGone(42, 101)).toBe(true)
+  })
+
+  it('opens a park from before weapons with just the spear, whatever was in hand', () => {
+    const save = JSON.parse(JSON.stringify(capturePark(busyWorld(), [], 1000)))
+    const b = { ...newWorld(), arsenal: new Arsenal() }
+    b.arsenal.add('rifle')
+    b.arsenal.lose(42, 100)
+    const result = restorePark(b, save, 1000)
+    expect(result.failed).toEqual([])
+    expect(b.arsenal.serialize()).toEqual({ version: 1, owned: ['spear'], gone: [] })
+  })
+
+  it('loses only itself when it is damaged', () => {
+    const save = JSON.parse(JSON.stringify(capturePark(busyWorld(), [], 1000)))
+    save.arsenal = { version: 1, owned: 'all of them' }
+    const b = { ...newWorld(), arsenal: new Arsenal() }
+    expect(restorePark(b, save, 1000).failed).toEqual(['arsenal'])
+    expect(b.arsenal.list()).toEqual(['spear'])
   })
 })

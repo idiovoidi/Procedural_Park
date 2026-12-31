@@ -92,6 +92,7 @@ export class Weapons {
     window.addEventListener('pointerup', this.letGo)
     window.addEventListener('pointercancel', this.letGo)
     window.addEventListener('blur', this.letGo)
+    window.addEventListener('keyup', this.onKeyUp)
   }
 
   // ---- In hand or not ----------------------------------------------------------------------------
@@ -126,6 +127,11 @@ export class Weapons {
     if (this.current) this.handling[this.current].cancel()
     this.trigger = null
     this.held.hide()
+  }
+
+  /** A creature went down: hold fire. To go on, the player has to pull the trigger again. */
+  public holdFire(): void {
+    if (this.current) this.handling[this.current].cancel()
   }
 
   /** Off to another map. */
@@ -182,6 +188,10 @@ export class Weapons {
     this.release()
   }
 
+  private onKeyUp = (e: KeyboardEvent): void => {
+    if (this.trigger === 'key' && e.key.toLowerCase() === 'y') this.release()
+  }
+
   private release(): void {
     if (!this.trigger) return
     this.trigger = null
@@ -191,7 +201,6 @@ export class Weapons {
   }
 
   private watchTrigger(): void {
-    if (this.trigger === 'key' && !this.host.input.isKeyDown('y')) this.release()
     if (this.trigger === 'pad' && !padTrigger()) this.release()
     if (this.trigger === 'pointer' && this.finger === null) this.release()
   }

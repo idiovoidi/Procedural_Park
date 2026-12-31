@@ -7,15 +7,15 @@ type V3 = readonly [number, number, number]
 
 /** Where each is held, right, up and back of the eye, and how it is turned (pitch, yaw, roll). */
 const REST: Record<WeaponId, { at: V3; turn: V3 }> = {
-  spear: { at: [0.27, -0.27, -0.34], turn: [0.1, 0.14, 0] },
-  bow: { at: [0.13, -0.16, -0.72], turn: [0, 0.06, -0.42] },
+  spear: { at: [0.36, -0.29, -0.4], turn: [0.09, 0.2, 0] },
+  bow: { at: [0.24, -0.2, -0.74], turn: [0, 0.08, -0.62] },
   thumper: { at: [0.19, -0.25, -0.42], turn: [0.05, 0.1, 0] },
   rifle: { at: [0.15, -0.205, -0.42], turn: [0.035, 0.065, 0] },
 }
 /** Drawn back or aimed. */
 const READY: Partial<Record<WeaponId, { at: V3; turn: V3 }>> = {
   spear: { at: [0.34, 0.0, 0.12], turn: [-0.02, 0.1, 0.1] },
-  bow: { at: [0.045, -0.075, -0.66], turn: [0, 0.012, -0.3] },
+  bow: { at: [0.19, -0.13, -0.7], turn: [0.015, 0.05, -0.55] },
 }
 /** The mouth of each gun, in its own space. */
 const MUZZLE: Partial<Record<WeaponId, V3>> = {
@@ -146,11 +146,11 @@ export class HeldWeapons {
       if (t === null) return
       // Out fast, and back at leisure
       const out = t < 0.22 ? smooth(t / 0.22) : 1 - smooth(clamp((t - 0.34) / 0.6))
-      at[0] -= out * 0.1
-      at[1] += out * 0.045
-      at[2] -= out * 0.5
+      at[0] -= out * 0.07
+      at[1] += out * 0.05
+      at[2] -= out * 0.56
       turn[0] -= out * 0.08
-      turn[1] -= out * 0.11
+      turn[1] -= out * 0.06
     } else if (id === 'bow') {
       const nocked = handling.bow.left() > 0 && handling.bow.waitShare() < 0.45
       const draw = handling.bow.drawn()

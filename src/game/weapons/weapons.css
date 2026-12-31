@@ -149,8 +149,9 @@ body:has(.modal-overlay:not(.hidden)) #weapon-sight {
 
 /* ---- Slots on the kit bar ---- */
 
-#kit-bar .kb-weapon.locked .icon {
-  opacity: 0.45;
+/* Only what the player carries; the rack has the rest. */
+#kit-bar .kb-weapon.locked {
+  display: none;
 }
 .kb-left {
   position: absolute;
@@ -171,11 +172,15 @@ html:is(.fit-small, .fit-phone) #kit-bar [data-kit="rack"] {
   display: none;
 }
 
+html.fit-small #kit-bar [data-kit="partner"] .tb-label {
+  max-width: 100%;
+}
+
 /* ---- The rack ---- */
 
 .wr-list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
   gap: 12px;
 }
 .wr-card {

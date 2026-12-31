@@ -1,5 +1,5 @@
-import { WEAPON_IDS, WEAPONS, type WeaponId } from '@core/constants/weapon-config'
-import { el, type IconName, icon, meter, setMeter, setText } from '@ui/kit'
+import { WEAPON_IDS, type WeaponId } from '@core/constants/weapon-config'
+import { el, type IconName, icon, meter, setMeter } from '@ui/kit'
 import { WORDS } from '../weapons/catalogue'
 import { TOOLS, TOOLSET, type Tool } from './toolset'
 
@@ -140,7 +140,7 @@ export class KitBar {
       slot?.classList.toggle('locked', !owned)
       slot?.classList.toggle('current', id === view.weapon)
       const note = slot?.querySelector('.kb-left')
-      if (note) setText(note, owned ? `${left ?? ''}` : `🪙 ${WEAPONS[id].PRICE}`)
+      if (note) note.textContent = String(left ?? '')
     }
     const { partner } = view
     const label = this.slots.get('partner')?.querySelector('.tb-label')

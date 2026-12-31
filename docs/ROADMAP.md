@@ -107,6 +107,13 @@ together as #42.
   plain one (`relief.test.ts`, `model.test.ts`, `builder.test.ts`); hand test in
   `docs/playtest/sculpted-skin.md`.
 
+- [x] **Weapons.** (#PRNUM) A spear, a bow, a blunderbuss and a spark rifle on the catching kit's bar, a
+  rack to buy them, and wild creatures that can die once they lie worn out. Details in
+  `docs/design/weapons.md`.
+  Verify: nothing dies of one hit or of nets, darts and bites (`weapons.test.ts`); a fight takes
+  its time (`fight.test.ts`); old saves open (`ParkSave.test.ts`); the real keys work
+  (`weapons.spec.ts`); hand test in `docs/playtest/weapons.md`.
+
 - [ ] **Shell fur on by default?** Needs a look on a real graphics card (`docs/playtest/shell-fur.md`):
   if the frame time holds with a few furry creatures close by, tie it to Graphics: High or turn
   it on for everyone; if not, drop it.

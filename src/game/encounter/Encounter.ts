@@ -129,6 +129,12 @@ const DOING: Partial<Record<Mood, string>> = {
   dead: 'Gone',
 }
 
+/** The same with a weapon in hand. */
+const ARMED: Partial<Record<Mood, string>> = {
+  winded: 'Dazed: hits count for more',
+  wornOut: 'Worn out: you can still crate it',
+}
+
 const _look = new THREE.Vector3()
 const _hand = new THREE.Vector3()
 const _tag = new THREE.Vector3()
@@ -277,12 +283,14 @@ export class Encounter {
     else this.takeWeapon(to)
   }
 
-  /** The one weapon slot of a small screen: the next weapon each time, then the rack. */
-  private cycleWeapon(id: WeaponId): void {
+  /** A tap on a weapon's slot. Small screens have one for all: each tap brings the next, then the rack. */
+  private tapWeapon(id: WeaponId): void {
     const mine = this.deps.arsenal.list()
+    const next = mine[mine.indexOf(id) + 1]
     if (this.weapons.inHand() !== id) this.takeWeapon(id)
-    else if (mine.length > 1) this.takeWeapon(mine[(mine.indexOf(id) + 1) % mine.length])
-    else this.rack.open()
+    else if (next) this.takeWeapon(next)
+    else if (mine.length < WEAPON_IDS.length) this.rack.open()
+    else this.takeWeapon(mine[0])
   }
 
   /** A number key while the kit is out. False if it means nothing here. */
@@ -303,7 +311,7 @@ export class Encounter {
     else if (slot === 'away') this.putAway()
     else if (slot === 'rack') this.rack.open()
     else if (isTool(slot)) this.pick(slot)
-    else this.cycleWeapon(slot)
+    else this.tapWeapon(slot)
   }
 
   private onPointerDown = (e: PointerEvent): void => {
@@ -648,6 +656,7 @@ export class Encounter {
           break
         }
         case 'wornOut':
+          this.weapons.holdFire()
           audio.speak(creature.genome, 'startled', at, 0.6)
           this.effects.dust(this.feet(creature), wide, 18)
           break
@@ -998,9 +1007,9 @@ export class Encounter {
               doing:
                 wild.isSpooked() && mood !== 'crated'
                   ? 'Spooked: give it a minute'
-                  : mood === 'wornOut' && this.weapons.inHand()
-                    ? 'Worn out: you can still crate it'
-                    : (DOING[mood] ?? WATCHING[creature.genome.temperament]),
+                  : ((weapon ? ARMED[mood] : null) ??
+                    DOING[mood] ??
+                    WATCHING[creature.genome.temperament]),
             }
           : null,
       chance: this.target && aiming ? this.chance(this.target) : null,

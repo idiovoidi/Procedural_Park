@@ -15,7 +15,7 @@ export const WORDS: Record<WeaponId, WeaponWords> = {
   spear: {
     label: 'Spear',
     about: 'Thrust. Hold and let go to throw',
-    good: 'Quiet, and costs nothing. Thrust as a creature charges and you stop it dead.',
+    good: 'Quiet, and costs nothing. Thrust as a creature charges and you stop it in its tracks.',
     catch: 'You have to get close, and fetch it after a throw.',
     drawing:
       '<path d="M3 21 15.5 8.5"/><path d="M14 7c.6-2.6 3.2-4.4 7-4-.4 3.8-1.4 6.4-4 7z"/><path d="m12.5 9 2.5 2.5"/><path d="m10.5 13.5-.5 3 2.5-1"/>',

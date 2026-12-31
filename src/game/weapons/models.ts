@@ -57,28 +57,44 @@ function turned(
   kit.shape(shape, { at: [0, 0, 0], turn: [-ALONG, 0, 0] }, hex, surface)
 }
 
-/** A flat piece cut to an outline of (forward, up) points and `thick` across, with soft edges. */
-function cut(kit: Kit, outline: Array<[number, number]>, thick: number, hex: number): void {
-  const shape = new THREE.Shape()
-  const curve = new THREE.CatmullRomCurve3(
-    outline.map(([z, y]) => new THREE.Vector3(z, y, 0)),
-    true,
-    'catmullrom',
-    0.35
-  )
-  shape.setFromPoints(curve.getPoints(70).map((p) => new THREE.Vector2(p.x, p.y)))
-  const bevel = thick * 0.3
-  const solid = new THREE.ExtrudeGeometry(shape, {
-    depth: thick - bevel * 2,
-    bevelThickness: bevel,
-    bevelSize: bevel * 0.8,
-    bevelOffset: -bevel * 0.8,
-    bevelSegments: 4,
-    curveSegments: 12,
-  })
-  solid.translate(0, 0, -(thick - bevel * 2) / 2)
-  // Drawn in x (forward) and y (up): turn forward to -z
-  kit.shape(solid, { at: [0, 0, 0], turn: [0, ALONG, 0] }, hex, 'planks')
+/** One place along a stock: how far forward, and how low and how high it reaches there. */
+type Station = readonly [forward: number, low: number, high: number]
+
+/** A stock shaped from one piece of timber: flat sides, rounded over at the top and the bottom. */
+function stock(kit: Kit, stations: readonly Station[], thick: number, hex: number): void {
+  const [steps, sides] = [stations.length * 5, 20]
+  const line = (pick: 1 | 2) =>
+    new THREE.CatmullRomCurve3(stations.map((s) => new THREE.Vector3(s[0], s[pick], 0)))
+  const [low, high] = [line(1), line(2)]
+  const at: number[] = []
+  const uv: number[] = []
+  const index: number[] = []
+  const row = (t: number, size: number) => {
+    const [a, b] = [low.getPoint(t), high.getPoint(t)]
+    const [middle, half] = [(a.y + b.y) / 2, ((b.y - a.y) / 2) * size]
+    for (let k = 0; k <= sides; k++) {
+      const turn = (k / sides) * Math.PI * 2
+      const [c, d] = [Math.cos(turn), Math.sin(turn)]
+      const x = Math.sign(c) * Math.abs(c) ** 0.55 * (thick / 2) * size
+      at.push(x, middle + Math.sign(d) * Math.abs(d) ** 0.8 * half, -a.x)
+      uv.push(a.x, middle + d * half + x * 0.4)
+    }
+  }
+  // Closed at both ends
+  row(0, 0.001)
+  for (let i = 0; i <= steps; i++) row(i / steps, 1)
+  row(1, 0.001)
+  for (let i = 0; i < steps + 2; i++)
+    for (let k = 0; k < sides; k++) {
+      const n = i * (sides + 1) + k
+      index.push(n, n + 1, n + sides + 1, n + 1, n + sides + 2, n + sides + 1)
+    }
+  const solid = new THREE.BufferGeometry()
+  solid.setAttribute('position', new THREE.Float32BufferAttribute(at, 3))
+  solid.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  solid.setIndex(index)
+  solid.computeVertexNormals()
+  kit.shape(solid, { at: [0, 0, 0] }, hex, 'planks')
 }
 
 function wrapping(kit: Kit, r: number, from: number, to: number, hex: number = CORD): void {
@@ -117,18 +133,18 @@ function spearInto(kit: Kit): void {
   // A leaf-shaped head with a ridge down the middle
   const leaf = new THREE.LatheGeometry(
     [
-      [0.012, 0],
-      [0.03, 0.05],
-      [0.044, 0.11],
-      [0.04, 0.19],
-      [0.022, 0.29],
-      [0.0001, 0.37],
+      [0.014, 0],
+      [0.042, 0.05],
+      [0.064, 0.12],
+      [0.058, 0.21],
+      [0.032, 0.33],
+      [0.0001, 0.43],
     ].map(([r, y]) => new THREE.Vector2(r, y)),
     4
   )
-  const flat = leaf.scale(1, 1, 0.26).toNonIndexed()
+  const flat = leaf.scale(1, 1, 0.24).toNonIndexed()
   flat.computeVertexNormals()
-  kit.shape(flat, { at: [0, 0, -1.26], turn: [-ALONG, 0, 0] }, PAINT.steel, 'metal')
+  kit.shape(flat, { at: [0, 0, -1.26], turn: [-ALONG, 0, 0] }, 0xd3dade, 'metal')
 }
 
 export function buildSpear(): THREE.Object3D {
@@ -142,7 +158,7 @@ export function buildSpearInHand(): { group: THREE.Group; spear: THREE.Object3D 
   const spear = buildSpear()
   const hands = new Kit()
   glove(hands, [0, 0, 0.03], { side: 1, thick: 0.024, under: 0.35, arm: [0.24, -0.34, 0.5] })
-  glove(hands, [0, 0, -0.42], { side: -1, thick: 0.0185, under: 0.9, arm: [-0.42, -0.42, 0.22] })
+  glove(hands, [0, 0, -0.3], { side: -1, thick: 0.0185, under: 1.1, arm: [-0.12, -0.5, 0.12] })
   group.add(spear, made(hands, 'Hands'))
   return { group, spear }
 }
@@ -170,7 +186,7 @@ const LIMB_PART_M = 0.093
 const LIMB_REST = [0.16, 0.13, 0.1, 0.06, -0.1, -0.24, -0.26]
 const LIMB_BEND = [0.05, 0.09, 0.12, 0.13, 0.12, 0.07, 0.03]
 /** The string hand moves back this far. */
-export const DRAW_M = 0.46
+export const DRAW_M = 0.4
 
 /** A recurve bow, upright, its grip at the origin; it bends as it is drawn. */
 export class BowModel {
@@ -350,27 +366,19 @@ export function buildThumper(): THREE.Group {
       'metal'
     )
   })
-  // Stock: butt, wrist and the fore-end under the barrel, all from one plank
-  cut(
+  // Butt, wrist and the fore-end under the barrel, all from one plank
+  stock(
     kit,
     [
-      [-0.4, 0.0],
-      [-0.41, -0.07],
-      [-0.4, -0.13],
-      [-0.33, -0.12],
-      [-0.2, -0.062],
-      [-0.1, -0.032],
-      [0.0, -0.012],
-      [0.12, 0.004],
-      [0.3, 0.01],
-      [0.41, 0.018],
-      [0.42, 0.036],
-      [0.3, 0.046],
-      [0.1, 0.05],
-      [0.0, 0.05],
-      [-0.06, 0.03],
-      [-0.13, 0.008],
-      [-0.25, 0.012],
+      [-0.4, -0.132, 0.002],
+      [-0.3, -0.108, 0.008],
+      [-0.2, -0.062, 0.01],
+      [-0.12, -0.036, 0.012],
+      [-0.05, -0.022, 0.034],
+      [0.04, -0.008, 0.05],
+      [0.2, 0.004, 0.048],
+      [0.36, 0.013, 0.044],
+      [0.42, 0.022, 0.04],
     ],
     0.05,
     PAINT.darkOak
@@ -488,30 +496,33 @@ export class RifleModel {
         'metal'
       )
     })
-    cut(
+    stock(
       kit,
       [
-        [-0.36, 0.022],
-        [-0.375, -0.05],
-        [-0.36, -0.115],
-        [-0.28, -0.1],
-        [-0.17, -0.05],
-        [-0.12, -0.085],
-        [-0.085, -0.095],
-        [-0.065, -0.07],
-        [-0.04, -0.014],
-        [0.1, 0.0],
-        [0.34, 0.012],
-        [0.56, 0.026],
-        [0.58, 0.04],
-        [0.4, 0.045],
-        [0.1, 0.05],
-        [-0.03, 0.05],
-        [-0.09, 0.03],
-        [-0.2, 0.028],
+        [-0.36, -0.114, 0.022],
+        [-0.28, -0.094, 0.026],
+        [-0.18, -0.05, 0.028],
+        [-0.1, -0.024, 0.03],
+        [-0.02, -0.01, 0.048],
+        [0.12, 0.0, 0.048],
+        [0.34, 0.012, 0.045],
+        [0.52, 0.024, 0.044],
+        [0.58, 0.032, 0.042],
       ],
       0.043,
       PAINT.oak
+    )
+    // A grip of its own under the lock
+    kit.bent(
+      [
+        [0, -0.004, 0.055],
+        [0, -0.05, 0.082],
+        [0, -0.1, 0.1],
+      ],
+      0.018,
+      PAINT.oak,
+      'planks',
+      12
     )
     kit.box([0.04, 0.13, 0.012], { at: [0, -0.047, 0.372] }, PAINT.iron, 'metal')
     const guard = new THREE.TorusGeometry(0.026, 0.0038, 8, 20, Math.PI)
@@ -526,7 +537,9 @@ export class RifleModel {
       )
     )
     glass.push(
-      new THREE.CapsuleGeometry(0.0085, 0.066, 6, 14).rotateX(ALONG).translate(0, 0.083, -0.062)
+      new THREE.CylinderGeometry(0.0085, 0.0085, 0.074, 14)
+        .rotateX(ALONG)
+        .translate(0, 0.083, -0.062)
     )
     for (const shape of glass) this.group.add(new THREE.Mesh(shape, this.glow))
   }
