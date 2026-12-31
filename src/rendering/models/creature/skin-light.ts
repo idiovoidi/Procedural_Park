@@ -77,7 +77,7 @@ export const LIGHT_FRAGMENT_MODEL = /* glsl */ `
 float cOpen;        // how much of the sky it sees
 vec3 cSoft;         // how far light spreads through it, by colour
 vec3 cThrough;      // colour and strength of light from behind
-float cClear;       // clear coat over it, and how rough that is
+float cClear;       // clear coat over it (1 is a film of water), and how rough that is
 float cClearRough;
 vec3 cTint;         // colour of that coat's shine
 float cHair;        // how much it shines like hair
@@ -121,7 +121,7 @@ void RE_Direct_Creature(const in IncidentLight directLight, const in vec3 geomet
   vec3 shine = (material.specularColor + (1.0 - material.specularColor) * edge) * nl * (1.0 - cHair * 0.8)
     * cGgx(geometryNormal, h, nl, nv, material.roughness);
   if (cClear > 0.0) {
-    float f = (0.04 + 0.96 * edge) * cClear;
+    float f = min((0.04 + 0.96 * edge) * cClear, 1.0);
     shine = shine * (1.0 - f) + cTint * f * nl * cGgx(geometryNormal, h, nl, nv, cClearRough);
   }
   if (cHair > 0.0) {
@@ -168,7 +168,7 @@ void RE_IndirectSpecular_Creature(const in vec3 radiance, const in vec3 irradian
     : radiance * off * seen * cFrom(bounce, material.roughness);
   #ifdef USE_ENVMAP
   if (cClear > 0.0) {
-    float f = (0.04 + 0.96 * pow(1.0 - nv, 5.0)) * cClear;
+    float f = min((0.04 + 0.96 * pow(1.0 - nv, 5.0)) * cClear, 1.0);
     shine = shine * (1.0 - f) + cTint * f * radiance * cFrom(bounce, cClearRough)
       * computeSpecularOcclusion(nv, cOpen, cClearRough);
   }
@@ -210,7 +210,7 @@ export const LIGHT_FRAGMENT_SETUP = /* glsl */ `
   cGround = vec3(0.35);
   #if NUM_HEMI_LIGHTS > 0
     cGround = hemisphereLights[0].groundColor / max(max3(hemisphereLights[0].skyColor), 1e-3);
-    cGround = min(mix(cGround, vec3(dot(cGround, vec3(0.33))), 0.65) * 2.4 + 0.08, vec3(1.0));
+    cGround = min(mix(cGround, vec3(dot(cGround, vec3(0.33))), 0.82) * 2.4 + 0.08, vec3(1.0));
   #endif
   cSoft = vec3(0.32, 0.17, 0.13) * uTouch.y;
   cThrough = mix(deep, vec3(most, most * 0.3, most * 0.16), uSkin == 3 ? 0.0 : uTouch.z) * thin * thin * uTouch2.y;
@@ -290,8 +290,8 @@ export const LIGHT_FRAGMENT_SETUP = /* glsl */ `
     float plate = saturate(cHeight * 5.0);
     float own = fract(cPlate * 7.31);
     material.roughness = mix(0.8, mix(0.4, 0.55, own), plate * saturate(grain * 1.4));
-    cClear = plate * saturate(grain * 1.3) * (0.7 + 0.3 * own);
-    cClearRough = 0.2 + 0.12 * own;
+    cClear = plate * saturate(grain * 1.3) * (1.3 + 0.7 * own);
+    cClearRough = 0.3 + 0.12 * own;
     cSoft *= 0.45;
   } else {
     // Bare skin: oily in patches, or wet all over

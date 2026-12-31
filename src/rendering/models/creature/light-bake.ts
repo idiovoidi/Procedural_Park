@@ -6,28 +6,53 @@
 
 import { type FieldGrid, readField } from './field'
 import type { Surface } from './surface'
-import { clamp, smoothstep } from './vec'
+import { smoothstep, type V3 } from './vec'
 
 /** What a corner is made of, as the shader reads it back (see skin-light.ts). */
 export const STUFF = { skin: 0, horn: 85, eye: 170, gem: 255 } as const
 export type Stuff = keyof typeof STUFF
 
-/** How far out to look for flesh that shades a spot, and how much each look counts. */
-const LOOKS = [
-  [0.045, 0.3],
-  [0.12, 0.4],
-  [0.27, 0.3],
-] as const
+/** How far out to look for flesh that shades a spot, near and far, and for parts just once. */
+const NEAR = 0.06
+const WIDE = 0.2
+const PART = 0.1
 /** How far in to look for the far side. */
-const DEPTHS = [0.03, 0.065, 0.11] as const
+const SHALLOW = 0.04
+const DEEP = 0.095
 
-/** The field, also outside its grid. */
-function distance(grid: FieldGrid, x: number, y: number, z: number): number {
-  const { xs, ys, zs } = grid
-  const ox = Math.max(0, xs[0] - x, x - xs[xs.length - 1])
-  const oy = Math.max(0, ys[0] - y, y - ys[ys.length - 1])
-  const oz = Math.max(0, zs[0] - z, z - zs[zs.length - 1])
-  return readField(grid, x, y, z) + ox + oy + oz
+/** The grown field, read outside its grid too. */
+class Field {
+  private readonly grid: FieldGrid
+  private readonly low: V3
+  private readonly high: V3
+
+  constructor(grid: FieldGrid) {
+    const lines = [grid.xs, grid.ys, grid.zs]
+    this.grid = grid
+    this.low = lines.map((l) => l[0]) as V3
+    this.high = lines.map((l) => l[l.length - 1]) as V3
+  }
+
+  at(x: number, y: number, z: number): number {
+    const { low, high } = this
+    let out = 0
+    if (x < low[0]) out += low[0] - x
+    else if (x > high[0]) out += x - high[0]
+    if (y < low[1]) out += low[1] - y
+    else if (y > high[1]) out += y - high[1]
+    if (z < low[2]) out += low[2] - z
+    else if (z > high[2]) out += z - high[2]
+    return readField(this.grid, x, y, z) + out
+  }
+}
+
+/**
+ * Share of its sky a spot sees, from how far the nearest flesh is after `e` straight out. A wall
+ * that meets it at a right angle hides half.
+ */
+const seen = (free: number, e: number): number => {
+  const s = 0.5 + (0.5 * free) / e
+  return s < 0 ? 0 : s > 1 ? 1 : s
 }
 
 export type LightBake = {
@@ -43,35 +68,36 @@ export function bakeLight(surface: Surface, grid: FieldGrid, plan: LightBake): v
   const n = surface.normal.data
   const coat = surface.coat.data
   const light = surface.light.data
+  const field = new Field(grid)
   const sheet = new Uint8Array(surface.count)
   for (const id of surface.thin) sheet[id] = 1
   for (let id = 0; id < surface.count; id++) {
     const i = id * 3
     const k = id * 4
-    const [x, y, z] = [p[i], p[i + 1], p[i + 2]]
-    const [nx, ny, nz] = [n[i], n[i + 1], n[i + 2]]
-    // A wall that meets the spot at a right angle hides half of what it sees
-    let open = 0
-    for (const [e, share] of LOOKS) {
-      const free = distance(grid, x + nx * e, y + ny * e, z + nz * e) / e
-      open += share * clamp(0.5 + 0.5 * free)
-    }
-    light[k] = Math.round(255 * (0.1 + 0.9 * smoothstep(0.2, 0.97, open)))
-    const skin = id < plan.skinCorners
-    if (skin) {
-      let deep = 0
-      for (const e of DEPTHS) {
-        deep = Math.max(deep, -distance(grid, x - nx * e, y - ny * e, z - nz * e))
-      }
+    const x = p[i]
+    const y = p[i + 1]
+    const z = p[i + 2]
+    const nx = n[i]
+    const ny = n[i + 1]
+    const nz = n[i + 2]
+    const out = (e: number) => field.at(x + nx * e, y + ny * e, z + nz * e)
+    let open: number
+    if (id < plan.skinCorners) {
+      open = 0.5 * seen(out(NEAR), NEAR) + 0.5 * seen(out(WIDE), WIDE)
+      const deep = Math.max(-out(-SHALLOW), -out(-DEEP))
       light[k + 1] = Math.round(255 * (1 - smoothstep(0.018, 0.085, deep)))
       if (plan.stone) light[k + 2] = STUFF.gem
+      light[k + 3] = 255
     } else {
-      if (sheet[id] === 1 && light[k + 1] === 0) light[k + 1] = 225
-      // Horn, claw and beak: polished, with no coat on it
-      if (light[k + 2] === 0 && coat[k + 2] === 0 && coat[k + 1] >= 0.25 && !sheet[id]) {
+      open = seen(out(PART), PART)
+      if (sheet[id] === 1) {
+        if (light[k + 1] === 0) light[k + 1] = 225
+      } else if (light[k + 2] === 0 && coat[k + 2] === 0 && coat[k + 1] >= 0.25) {
+        // Horn, claw and beak: polished, with no coat on them
         light[k + 2] = STUFF.horn
       }
+      light[k + 3] = 0
     }
-    light[k + 3] = skin ? 255 : 0
+    light[k] = Math.round(255 * (0.25 + 0.75 * smoothstep(0.2, 0.97, open)))
   }
 }
