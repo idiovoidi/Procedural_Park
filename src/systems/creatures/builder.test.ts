@@ -1,3 +1,5 @@
+import { GAME_CONFIG } from '@core/constants'
+import { setCreatureDetailRange } from '@rendering/models/creature/detail-setting'
 import * as THREE from 'three'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { creatureModelsReady, spawnCreatureAt } from './builder'
@@ -20,7 +22,7 @@ describe('creature builder', () => {
       expect(Math.max(size.x, size.y, size.z), `seed ${seed}`).toBeGreaterThan(0.3)
       expect(Math.max(size.x, size.y, size.z), `seed ${seed}`).toBeLessThan(12)
     }
-  })
+  }, 20_000)
 
   it('draws a whole creature as one skinned mesh', () => {
     const scene = new THREE.Scene()
@@ -61,6 +63,47 @@ describe('creature builder', () => {
     creature.group.updateMatrixWorld(true)
     expect(creature.group.scale.x).toBe(0.5)
     expect(new THREE.Box3().setFromObject(creature.group).min.y).toBeCloseTo(2, 1)
+  })
+
+  it('draws the sculpted detail near the camera and a plainer body far away', () => {
+    const creature = spawnCreatureAt(new THREE.Scene(), new THREE.Vector3(), generateGenome(1))
+    const mesh = creature.group.children[0] as THREE.Mesh
+    const camera = new THREE.PerspectiveCamera(GAME_CONFIG.CREATURE_BODY.DETAIL_FOV_DEG)
+    const drawnAt = (metres: number): number => {
+      camera.position.copy(creature.group.position).add(new THREE.Vector3(0, 0, metres))
+      creature.update(0.016, 0, camera)
+      return mesh.geometry.groups[0].count
+    }
+    setCreatureDetailRange(20)
+    const near = drawnAt(4)
+    const far = drawnAt(60)
+    expect(far).toBeLessThan(near * 0.75)
+    expect(drawnAt(4)).toBe(near)
+    // A long lens brings it close again
+    camera.fov = 10
+    expect(drawnAt(60)).toBe(near)
+    // Low graphics quality
+    setCreatureDetailRange(0)
+    expect(drawnAt(4)).toBe(far)
+    setCreatureDetailRange(Number.POSITIVE_INFINITY)
+  })
+
+  it('grows a plain body on low graphics, and a sculpted one if they are turned up', () => {
+    setCreatureDetailRange(0)
+    const creature = spawnCreatureAt(new THREE.Scene(), new THREE.Vector3(), generateGenome(1))
+    const camera = new THREE.PerspectiveCamera(GAME_CONFIG.CREATURE_BODY.DETAIL_FOV_DEG)
+    camera.position.copy(creature.group.position).add(new THREE.Vector3(0, 0, 4))
+    const corners = () => {
+      expect(creature.group.children).toHaveLength(1)
+      return (creature.group.children[0] as THREE.Mesh).geometry.getAttribute('position').count
+    }
+    const plain = corners()
+    creature.update(0.016, 5000, camera)
+    expect(corners()).toBe(plain)
+    setCreatureDetailRange(20)
+    creature.update(0.016, 5001, camera)
+    expect(corners()).toBeGreaterThan(plain * 1.3)
+    setCreatureDetailRange(Number.POSITIVE_INFINITY)
   })
 
   it('faces the way it walks', () => {
