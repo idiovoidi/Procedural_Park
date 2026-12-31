@@ -1,7 +1,9 @@
 import { GAME_CONFIG } from '@core/constants'
+import { describeStatus } from '@game/staff/words'
 import type { PenGrid } from '@systems/park'
 import type { Employee } from '@systems/staff'
 import { type Neighbour, Worker } from '@systems/staff/crew/worker'
+import type { PromptView } from '@ui/components/park-prompt'
 import * as THREE from 'three'
 import { buildStandIn, type WorkerFigure } from './figure'
 import { troubleSign } from './trouble-sign'
@@ -115,8 +117,21 @@ export class Crew {
     this.group.visible = visible
   }
 
-  /** The employee being looked at from close by, if any. */
-  public inView(camera: THREE.Camera): Readonly<Employee> | null {
+  /** Who is being looked at from close by, and how they are getting on, for the prompt. */
+  public describeInView(camera: THREE.Camera): PromptView | null {
+    const e = this.inView(camera)
+    if (!e) return null
+    return {
+      kind: 'person',
+      name: e.name,
+      job: `Level ${e.level} ${e.job}`,
+      doing: describeStatus(e),
+      trouble: e.status !== 'working' && e.status !== 'resting',
+      actions: [{ key: '2', label: 'Employees', ready: true }],
+    }
+  }
+
+  private inView(camera: THREE.Camera): Readonly<Employee> | null {
     if (!this.group.visible) return null
     camera.getWorldDirection(_look)
     let best: { employee: Readonly<Employee>; score: number } | null = null

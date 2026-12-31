@@ -1,18 +1,31 @@
+import { sceneryReady } from '@rendering/scene/scenery-loader'
+import { EXPEDITION_MAPS } from '@systems/maps'
 import { createRng } from '@systems/terrain/noise-utils'
 import * as THREE from 'three'
-import { describe, expect, it } from 'vitest'
-import { buildCavern, buildMountains } from './backdrop'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { buildMountains, type HazeUniforms } from './backdrop'
+import { buildCavern } from './cavern'
 import { createGroundMaterial } from './ground'
 import { GroundMap } from './ground-map'
+import { buildLiquid } from './liquids'
 import { type PropKind, propGeometry } from './plant-library'
 import { plantMaterial } from './plant-material'
 import { buildFloatingIsland, buildStoneArch } from './rocks'
 import { surfaceMaterial } from './surface-material'
 import { themeFor } from './themes'
+import { buildVolcano } from './volcano'
 import { createPoolMaterial } from './water'
+import { WeatherField } from './weather'
 import { insertAfter, setPlainWorld, worldUniforms } from './world-uniforms'
 
-const haze = { uHaze: { value: new THREE.Color() }, uHazeDepth: { value: 600 } }
+beforeAll(() => sceneryReady)
+
+const haze: HazeUniforms = {
+  uHaze: { value: new THREE.Color() },
+  uHazeDepth: { value: 600 },
+  uPeaks: { value: [0, 1, 2, 3].map(() => new THREE.Color()) },
+  uPeakLook: { value: new THREE.Vector2(72, 0) },
+}
 
 describe('world geometry', () => {
   const kinds: PropKind[] = [
@@ -39,6 +52,13 @@ describe('world geometry', () => {
     'cluster',
     'dark-boulder',
     'crystal',
+    'snow-pine',
+    'snow-bush',
+    'ice',
+    'charred',
+    'emberleaf',
+    'basalt',
+    'vent',
   ]
   const builders: Record<string, () => THREE.BufferGeometry> = {
     ...Object.fromEntries(kinds.map((kind) => [kind, () => propGeometry(kind, 0)])),
@@ -58,7 +78,16 @@ describe('world geometry', () => {
   }
 
   it('grows trees and rocks out of the ground rather than floating above it', () => {
-    for (const kind of ['pine', 'oak', 'birch', 'blossom', 'willow', 'dead'] as const) {
+    for (const kind of [
+      'pine',
+      'snow-pine',
+      'oak',
+      'birch',
+      'blossom',
+      'willow',
+      'dead',
+      'charred',
+    ] as const) {
       const geometry = propGeometry(kind, 0)
       geometry.computeBoundingBox()
       expect(geometry.boundingBox?.min.y, kind).toBeLessThanOrEqual(0.05)
@@ -75,7 +104,8 @@ describe('world geometry', () => {
   })
 
   it('stands the mountains and the cavern round the player, facing in', () => {
-    for (const mesh of [buildMountains(haze), buildCavern(haze)]) {
+    const cone = buildVolcano().getObjectByName('VolcanoCone') as THREE.Mesh
+    for (const mesh of [buildMountains(haze), buildCavern(haze), cone]) {
       const { position, normal } = mesh.geometry.attributes
       expect(position.array.every(Number.isFinite), mesh.name).toBe(true)
       expect(normal.array.every(Number.isFinite), mesh.name).toBe(true)
@@ -100,6 +130,11 @@ describe('world shaders', () => {
       pool: createPoolMaterial(0x2c6673),
       mountains: buildMountains(haze).material as THREE.Material,
       cavern: buildCavern(haze).material as THREE.Material,
+      ice: buildLiquid('ice', 300, 0x9fc9dc).material as THREE.Material,
+      lava: buildLiquid('lava', 300, 0xff5a14).material as THREE.Material,
+      cloud: buildLiquid('cloud', 300, 0xffffff).material as THREE.Material,
+      volcano: (buildVolcano().getObjectByName('VolcanoCone') as THREE.Mesh)
+        .material as THREE.Material,
     }
     for (const [name, material] of Object.entries(materials)) {
       const { vertexShader, fragmentShader } = THREE.ShaderLib.standard
@@ -185,14 +220,23 @@ describe('GroundMap', () => {
 
 describe('themes', () => {
   it('gives each map its own look, and the hub look to any map without one', () => {
-    const ids = ['hub', 'greenwood', 'saltmarsh', 'glimmer-caves']
+    const ids = ['hub', ...EXPEDITION_MAPS.map((m) => m.id)]
     expect(new Set(ids.map((id) => themeFor(id).day.horizon)).size).toBe(ids.length)
     expect(themeFor('glimmer-caves').backdrop).toBe('cavern')
     expect(themeFor('somewhere-new')).toBe(themeFor('hub'))
   })
 
+  it('thins the weather out on slow machines, down to a share of it', () => {
+    const snow = new WeatherField('snow')
+    const all = snow.points.geometry.attributes.seed.count
+    snow.setShare(0.25)
+    expect(snow.points.geometry.drawRange.count).toBe(Math.round(all * 0.25))
+    snow.setShare(4)
+    expect(snow.points.geometry.drawRange.count).toBe(all)
+  })
+
   it('lights every map from above the horizon, day and night', () => {
-    for (const id of ['hub', 'greenwood', 'saltmarsh', 'glimmer-caves']) {
+    for (const id of ['hub', ...EXPEDITION_MAPS.map((m) => m.id)]) {
       for (const look of [themeFor(id).day, themeFor(id).night]) {
         expect(look.sunFrom[1]).toBeGreaterThan(0.2)
         expect(look.fog[1]).toBeGreaterThan(look.fog[0])

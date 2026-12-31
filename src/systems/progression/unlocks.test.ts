@@ -35,7 +35,11 @@ describe('tier unlocks', () => {
 
   it('give every tier above Settler something new, maps first', () => {
     expect(unlocksAt(SETTLER)).toEqual([])
-    expect(unlocksAt(KEEPER)).toEqual(['The Saltmarsh map', 'Keepers for your pens'])
+    expect(unlocksAt(KEEPER)).toEqual([
+      'The Saltmarsh map',
+      'The Cloudreach map',
+      'Keepers for your pens',
+    ])
     expect(unlocksAt(CURATOR)).toEqual([
       'The Glimmer Caves map',
       'Groomers',

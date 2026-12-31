@@ -58,6 +58,11 @@ export class RailwayManager {
     this.show(this.own.getPath())
   }
 
+  /** Put the park back on the mini-map after a trip. */
+  public drawMiniMap(): void {
+    this.deps.ui.drawMiniMapBackground(miniMapTrack(this.own.getPath().rideCurve), this.biomes)
+  }
+
   private show(path: TrackPath): void {
     this.deps.scene.layRailway(path)
     this.follow(path)

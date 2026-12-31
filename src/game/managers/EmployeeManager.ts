@@ -3,7 +3,8 @@ import type { Crew } from '@rendering/people/Crew'
 import type { CameraController } from '@systems/camera'
 import type { PenGrid } from '@systems/park'
 import type { Roster } from '@systems/roster'
-import type { Employee, StaffSystem } from '@systems/staff'
+import type { StaffSystem } from '@systems/staff'
+import type { PromptView } from '@ui/components/park-prompt'
 import type * as THREE from 'three'
 import type { ResidentManager } from './ResidentManager'
 
@@ -78,9 +79,9 @@ export class EmployeeManager {
     if (this.visible) this.crew?.update(dt, this.deps.camera.camera.position)
   }
 
-  /** The employee the player is looking at from close by, if any. */
-  public inView(): Readonly<Employee> | null {
-    return this.crew?.inView(this.deps.camera.camera) ?? null
+  /** Who the player is looking at from close by, and how they are getting on. */
+  public getPrompt(): PromptView | null {
+    return this.crew?.describeInView(this.deps.camera.camera) ?? null
   }
 
   /** Hide everyone while away from the hub. */

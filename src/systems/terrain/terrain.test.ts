@@ -1,8 +1,9 @@
-import { sceneryReady } from '@rendering/scene/scenery-loader'
+import { getScenery, sceneryReady } from '@rendering/scene/scenery-loader'
 import { buildLand } from '@rendering/world/land'
 import type { Scatter } from '@rendering/world/scatter'
 import { themeFor } from '@rendering/world/themes'
 import { buildLandmarks, growWilds, WILD_RADIUS } from '@rendering/world/wilds'
+import { EXPEDITION_MAPS } from '@systems/maps'
 import * as THREE from 'three'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { TerrainSystem } from './TerrainSystem'
@@ -57,7 +58,7 @@ describe('height sampler', () => {
   })
 
   it('lands travellers on dry ground on every expedition map', () => {
-    for (const id of ['greenwood', 'saltmarsh', 'glimmer-caves']) {
+    for (const { id } of EXPEDITION_MAPS) {
       for (let seed = 1; seed < 30; seed++) {
         const away = createHeightSampler(seed, { flatPark: false, ...themeFor(id).land })
         for (const [x, z] of [
@@ -69,6 +70,115 @@ describe('height sampler', () => {
         }
       }
     }
+  })
+})
+
+describe('stepped land', () => {
+  const steps = 3
+  const land = { flatPark: false, relief: 1.7, lift: -1.1 }
+  const smooth = createHeightSampler(7, land)
+  const stepped = createHeightSampler(7, { ...land, steps, raise: 1 })
+
+  it('has more level ground than a slope, and never wanders a whole step from it', () => {
+    let level = 0
+    let levelBefore = 0
+    for (let x = -100; x <= 100; x += 4) {
+      for (let z = -100; z <= 100; z += 4) {
+        if (Math.hypot(x, z) < 30) continue
+        if (Math.abs(stepped(x + 1, z) - stepped(x, z)) < 0.05) level++
+        if (Math.abs(smooth(x + 1, z) - smooth(x, z)) < 0.05) levelBefore++
+        expect(Math.abs(stepped(x, z) - 1 - smooth(x, z))).toBeLessThan(steps)
+      }
+    }
+    expect(level).toBeGreaterThan(levelBefore * 1.5)
+  })
+
+  it('stays continuous, so nobody falls through an edge', () => {
+    for (let x = -120; x < 120; x += 0.05) {
+      expect(Math.abs(stepped(x + 0.05, 33) - stepped(x, 33))).toBeLessThan(0.5)
+    }
+  })
+})
+
+describe('worlds beyond the park', () => {
+  const world = new TerrainSystem(new THREE.Scene())
+  const visit = (id: string) => {
+    const def = EXPEDITION_MAPS.find((m) => m.id === id)
+    world.generateTerrain(def?.seed, false, themeFor(id))
+    return world
+  }
+  /** Every spot on a coarse grid of the land. */
+  const grid = Array.from({ length: 60 * 60 }, (_, i) => [
+    (i % 60) * 4 - 118,
+    ((i / 60) | 0) * 4 - 118,
+  ])
+  const drawn = () => {
+    const names: string[] = []
+    ;(world as unknown as { away: { group: THREE.Group } }).away.group.traverse((o) => {
+      names.push(o.name)
+    })
+    return names
+  }
+
+  it('lets travellers walk over ice and lava crust, never under it', () => {
+    for (const id of ['frostveil', 'cinderlands']) {
+      visit(id)
+      const covered = grid.filter(([x, z]) => world.getHeightAt(x, z) < WATER_LEVEL - 0.2)
+      expect(covered.length, id).toBeGreaterThan(20)
+      for (const [x, z] of covered) {
+        expect(world.getFloorHeightAt(x, z), id).toBeGreaterThanOrEqual(WATER_LEVEL)
+      }
+      // The sampler creatures walk by agrees with the one the player does
+      const [x, z] = covered[0]
+      expect(world.getHeightSampler()(x, z)).toBe(world.getFloorHeightAt(x, z))
+    }
+  })
+
+  it('is drawn on maps in its own colours, and the park in the usual ones', () => {
+    visit('cinderlands')
+    const lava = grid.find(([x, z]) => world.getHeightAt(x, z) < WATER_LEVEL) as number[]
+    const land = grid.find(([x, z]) => world.getHeightAt(x, z) > 1) as number[]
+    expect(world.getMapColorAt(lava[0], lava[1])).toEqual([0xff, 0x5a, 0x14])
+    expect(Math.max(...(world.getMapColorAt(land[0], land[1]) ?? [255]))).toBeLessThan(100)
+    world.generateTerrain(42)
+    expect(world.getMapColorAt(0, 0)).toBeNull()
+  })
+
+  it('leaves dry land and hollows in every world', () => {
+    for (const { id } of EXPEDITION_MAPS) {
+      visit(id)
+      const dry = grid.filter(([x, z]) => world.getHeightAt(x, z) > WATER_LEVEL + 0.3).length
+      expect(dry / grid.length, id).toBeGreaterThan(0.3)
+      expect(dry / grid.length, id).toBeLessThan(0.995)
+      expect(new Set(grid.map(([x, z]) => world.getBiomeAt(x, z))).size, id).toBeGreaterThan(1)
+    }
+  })
+
+  it('fills each with its own things', () => {
+    visit('frostveil')
+    expect(drawn()).toEqual(expect.arrayContaining(['snow-pine', 'ice', 'Liquid', 'Weather']))
+    expect(drawn()).not.toContain('Water')
+    visit('cloudreach')
+    expect(drawn().filter((n) => n === 'FloatingIsland').length).toBeGreaterThan(10)
+    visit('cinderlands')
+    expect(drawn()).toEqual(
+      expect.arrayContaining(['charred', 'basalt', 'emberleaf', 'VolcanoCone', 'VolcanoSmoke'])
+    )
+    // Nothing that needs water or a meadow
+    for (const name of ['reeds', 'lily', 'daisy', 'fern', 'pine', 'oak']) {
+      expect(drawn(), name).not.toContain(name)
+    }
+  })
+
+  it('clears a world away without throwing out shapes the others share', () => {
+    const shared = getScenery()?.propGeometry('ice', 0)
+    let thrown = 0
+    shared?.addEventListener('dispose', () => thrown++)
+    visit('frostveil')
+    visit('greenwood')
+    expect(thrown).toBe(0)
+    expect(drawn()).toContain('Water')
+    world.dispose()
   })
 })
 

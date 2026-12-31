@@ -21,6 +21,14 @@ export const worldUniforms = {
   /** Warm light of the park lamps, for the pools baked into the ground mask. */
   uLampColor: { value: new THREE.Color(1, 0.72, 0.38) },
   uSkyColor: { value: new THREE.Color(0x87b8dc) },
+  /** What the land is made of: soil dark and light, stone dark and light, beach (linear RGB). */
+  uEarth: { value: Array.from({ length: 5 }, () => new THREE.Color()) },
+  /** What settles on rocks: its colour, and how much (0 none, 1 moss, 2 snow). */
+  uCap: { value: new THREE.Vector4() },
+  /** How mineral the turf is (0 grass, 1 snow, sand or ash), its glitter, wind ripples, lava. */
+  uCrust: { value: new THREE.Vector4() },
+  /** 1 where water darkens the shore. */
+  uWet: { value: 1 },
 }
 
 // Lamps that are off or out of reach still cost every pixel their full share of light maths;

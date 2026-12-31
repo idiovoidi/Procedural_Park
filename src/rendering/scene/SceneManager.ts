@@ -4,6 +4,7 @@ import type { GroundMap } from '@rendering/world/ground-map'
 import type { LampSpot } from '@rendering/world/lamps'
 import { themeFor } from '@rendering/world/themes'
 import { type WorldQuality, WorldView } from '@rendering/world/WorldView'
+import { worldUniforms } from '@rendering/world/world-uniforms'
 import { buildZoneFootprint, parkFootprints } from '@systems/layout/park-sites'
 import { WorldLayout } from '@systems/layout/WorldLayout'
 import { HUB_ID } from '@systems/maps'
@@ -11,6 +12,7 @@ import { TerrainSystem } from '@systems/terrain'
 import { Railway, type StationDef, type TrackPath, trackFootprints } from '@systems/track'
 import * as THREE from 'three'
 import { EnvironmentInteractions } from './environment-interactions'
+import type { HoloGlobe } from './globe/HoloGlobe'
 import type { ParkGarden } from './park-garden'
 import { ParkStructures } from './park-structures'
 import { getScenery, type Scenery, whenScenery } from './scenery-loader'
@@ -38,9 +40,12 @@ export class SceneManager {
   private hubGround: { map: GroundMap; bare: Uint8Array } | null = null
   private readonly hubHeightAt: (x: number, z: number) => number
   private garden: ParkGarden | null = null
+  /** The small globe beside where travellers land. */
+  private fieldGlobe: HoloGlobe | null = null
   private hubVisible = true
   /** Share of their usual range plants are drawn to. */
   private plantRange = 1
+  private plain = false
   public environmentInteractions: EnvironmentInteractions
   public parkStructures: ParkStructures
   /** Light, sky, air and grass round the camera. */
@@ -179,6 +184,20 @@ export class SceneManager {
     this.world.lamps.set(visible ? this.hubLamps : [])
   }
 
+  /** Stand a globe in the world being visited, or take it away with null. */
+  public setFieldGlobe(globe: HoloGlobe | null): void {
+    if (this.fieldGlobe) {
+      this.fieldGlobe.dispose()
+      disposeThreeObject(this.fieldGlobe.group)
+      this.fieldGlobe.group.removeFromParent()
+    }
+    this.fieldGlobe = globe
+    if (!globe) return
+    globe.setPlain(this.plain)
+    this.scene.add(globe.group)
+    this.world.lamps.set(globe.lamps)
+  }
+
   /** Go to a map: the hub (seed 42, flat park) or an expedition's own land, light and air. */
   public loadTerrain(seed: number, mapId: string): void {
     const theme = themeFor(mapId)
@@ -205,6 +224,8 @@ export class SceneManager {
     this.world.follow(camera)
     this.terrainSystem.follow(camera.position, this.plantRange)
     this.garden?.cull(camera.position, this.plantRange)
+    const globe = this.hubVisible ? this.parkStructures.getGlobe() : this.fieldGlobe
+    globe?.update(worldUniforms.uTime.value, camera.position)
 
     // Use shader manager for rendering with post-processing
     this.shaderManager.render(deltaTime)
@@ -281,6 +302,9 @@ export class SceneManager {
     this.renderer.shadowMap.enabled = preset.shadows
     this.world.setQuality(preset)
     this.plantRange = preset.plantRange
+    this.plain = preset.plain
+    this.parkStructures.setPlain(preset.plain)
+    this.fieldGlobe?.setPlain(preset.plain)
     // Shadow-casting changes need every material to be rebuilt once.
     this.scene.traverse((o) => {
       const m = (o as THREE.Mesh).material

@@ -1,4 +1,4 @@
-import { whenScenery } from '@rendering/scene/scenery-loader'
+import { type Scenery, whenScenery } from '@rendering/scene/scenery-loader'
 import { GroundMap } from '@rendering/world/ground-map'
 import { buildLand } from '@rendering/world/land'
 import type { Scatter } from '@rendering/world/scatter'
@@ -8,7 +8,7 @@ import type { WildsContext } from '@rendering/world/wilds'
 import * as THREE from 'three'
 import { generateBiomeMap } from './biome-generator'
 import { noise2D } from './noise-utils'
-import { createHeightSampler, MAP_SIZE, wildness } from './terrain-height'
+import { createHeightSampler, MAP_SIZE, WATER_LEVEL, wildness } from './terrain-height'
 import type { BiomeType } from './types'
 
 /** Cells along each side of the biome grid. */
@@ -19,6 +19,9 @@ const LAWN_GRASS = 0.46
 /** Water reaches well past the land, to the feet of the mountains. */
 const WATER_SPAN = 2.6
 
+type RGB = [number, number, number]
+const rgb = (hex: number): RGB => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255]
+
 /** Everything built for one map. The hub's is kept while the player is away. */
 interface Land {
   group: THREE.Group
@@ -26,6 +29,11 @@ interface Land {
   /** Null until the scenery has downloaded. */
   wilds: Scatter | null
   heightAt: (x: number, z: number) => number
+  /** The colours a map of this place is drawn in, by biome, and its lakes'. Null for the hub. */
+  mapColors: { ground: Record<string, RGB>; liquid: RGB } | null
+  /** What feet meet: the land, or the ice or crust lying over it. */
+  floorAt: (x: number, z: number) => number
+  weather: InstanceType<Scenery['WeatherField']> | null
   biomes: BiomeType[][]
   /** Thrown away, so nothing more should grow on it. */
   gone: boolean
@@ -82,12 +90,38 @@ export class TerrainSystem {
     }
     const group = new THREE.Group()
     group.name = 'Terrain'
-    group.add(buildLand(this.mapSize, heightAt), buildWater(this.mapSize * WATER_SPAN, theme.water))
-    const land: Land = { group, ground, wilds: null, heightAt, biomes, gone: false }
+    group.add(buildLand(this.mapSize, heightAt))
+    const { floor } = theme.land
+    const land: Land = {
+      group,
+      ground,
+      wilds: null,
+      heightAt,
+      floorAt: floor === undefined ? heightAt : (x, z) => Math.max(floor, heightAt(x, z)),
+      mapColors: hub
+        ? null
+        : {
+            ground: Object.fromEntries(
+              Object.entries(theme.ground).map(([biome, look]) => [biome, rgb(look.tint)])
+            ),
+            liquid: rgb(theme.water),
+          },
+      weather: null,
+      biomes,
+      gone: false,
+    }
+    const span = this.mapSize * WATER_SPAN
+    if (theme.liquid === 'water') group.add(buildWater(span, theme.water))
     whenScenery((scenery) => {
       if (land.gone) return
       land.wilds = scenery.growWilds(context)
       group.add(land.wilds.build(), scenery.buildLandmarks(context))
+      if (theme.liquid !== 'water') group.add(scenery.buildLiquid(theme.liquid, span, theme.water))
+      if (theme.volcano) group.add(scenery.buildVolcano())
+      if (theme.weather) {
+        land.weather = new scenery.WeatherField(theme.weather)
+        group.add(land.weather.points)
+      }
     })
     return land
   }
@@ -139,15 +173,14 @@ export class TerrainSystem {
   private discard(land: Land): void {
     land.gone = true
     land.wilds?.dispose()
-    for (const child of [...land.group.children]) {
-      // The land and the water have materials of their own; everything else shares
-      if (child instanceof THREE.Mesh) child.material.dispose()
-      const meshes = child instanceof THREE.Mesh ? [child] : child.children
-      for (const mesh of meshes as THREE.Mesh[]) {
-        // Giants share their shape with the woods; every other mesh here is this map's own
-        if (mesh.geometry && !SHARED_SHAPES.has(mesh.name)) mesh.geometry.dispose()
+    land.group.traverse((child) => {
+      const { geometry, material } = child as THREE.Mesh
+      // Trees and rocks lend their shape, and the park its materials, to every map
+      if (geometry && !child.userData.shared) geometry.dispose()
+      if (material && !(material as THREE.Material).userData.shared) {
+        ;(material as THREE.Material).dispose()
       }
-    }
+    })
     land.ground.dispose()
     land.group.removeFromParent()
   }
@@ -167,12 +200,13 @@ export class TerrainSystem {
   /** The height function of the map on screen, which stays that map's after the player leaves. */
   public getHeightSampler(): (x: number, z: number) => number {
     const land = this.current
-    return (x, z) => land?.heightAt(x, z) ?? 0
+    return (x, z) => land?.floorAt(x, z) ?? 0
   }
 
   /** Skip drawing plants too far off to see. Call once a frame. */
   public follow(eye: THREE.Vector3, share = 1): void {
     this.current?.wilds?.cull(eye, share)
+    this.current?.weather?.setShare(share * share)
   }
 
   /** Heights at the centre of each biome cell, indexed [x][z]. */
@@ -188,7 +222,7 @@ export class TerrainSystem {
    * and creature stands on, so they all agree.
    */
   public getFloorHeightAt(x: number, z: number): number {
-    return this.getHeightAt(x, z)
+    return this.current?.floorAt(x, z) ?? 0
   }
 
   public getHeightAt(x: number, z: number): number {
@@ -201,6 +235,14 @@ export class TerrainSystem {
     return biomes[cx]?.[cz] ?? 'forest'
   }
 
+  /** The colour a spot has on a map (r, g, b), or null at the hub, whose map has its own. */
+  public getMapColorAt(x: number, z: number): RGB | null {
+    const land = this.current
+    if (!land?.mapColors) return null
+    if (land.heightAt(x, z) < WATER_LEVEL) return land.mapColors.liquid
+    return land.mapColors.ground[this.lookup(land.biomes, x, z)]
+  }
+
   public getBiomeAt(x: number, z: number): BiomeType {
     return this.current ? this.lookup(this.current.biomes, x, z) : 'forest'
   }
@@ -209,5 +251,3 @@ export class TerrainSystem {
     return [...new Set(this.current?.biomes.flat() ?? [])]
   }
 }
-
-const SHARED_SHAPES = new Set(['AncientTree', 'CrystalSpire'])

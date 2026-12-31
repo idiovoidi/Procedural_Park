@@ -4,7 +4,8 @@ import { generateSpeciesName } from '@systems/creatures/genome'
 import { formatClock, getRarityTier, timeOfDay } from '@systems/economy'
 import type { PromptView } from '@ui/components/park-prompt'
 import type { GameSystems } from '../SystemsCoordinator'
-import { describeStatus } from './StaffUIManager'
+import type { GlobeManager } from './GlobeManager'
+import type { ShopkeeperManager } from './ShopkeeperManager'
 
 const REFRESH_MS = 200
 const { CREATURE_INFO_DISTANCE, FEED_CREATURE_RANGE_M } = GAME_CONFIG
@@ -45,13 +46,18 @@ export function nextStep(s: GuideState): string | null {
  */
 export class HudManager {
   private readonly systems: GameSystems
+  private readonly globe: GlobeManager
+  private readonly shopkeeper: ShopkeeperManager
   private timer: ReturnType<typeof setInterval> | null = null
 
-  constructor(systems: GameSystems) {
+  constructor(systems: GameSystems, globe: GlobeManager, shopkeeper: ShopkeeperManager) {
     this.systems = systems
+    this.globe = globe
+    this.shopkeeper = shopkeeper
   }
 
   public initialize(): void {
+    this.systems.ui.setOnPromptUse(() => this.globe.use() || this.shopkeeper.use())
     this.refresh()
     this.timer = setInterval(() => this.refresh(), REFRESH_MS)
   }
@@ -70,8 +76,25 @@ export class HudManager {
       time.night
     )
     ui.showPrompt(
-      build.isActive() ? null : (this.employeeAhead() ?? this.creatureAhead() ?? this.hint())
+      build.isActive()
+        ? null
+        : (this.atGlobe() ??
+            this.shopkeeper.getPrompt() ??
+            this.systems.employees.getPrompt() ??
+            this.creatureAhead() ??
+            this.hint())
     )
+  }
+
+  /** Looking at a globe from close by: how to use it. */
+  private atGlobe(): PromptView | null {
+    if (!this.globe.getUsable()) return null
+    const { input, maps } = this.systems
+    return {
+      kind: 'use',
+      key: input.isPadConnected() ? 'B' : 'E',
+      text: maps.isAtHub() ? 'Choose a world to explore' : 'Go home, or on to another world',
+    }
   }
 
   private hint(): PromptView | null {
@@ -87,20 +110,6 @@ export class HudManager {
       bins: pens.reduce((n, p) => n + p.props.bin, 0),
     })
     return text ? { kind: 'hint', text, keys: [] } : null
-  }
-
-  /** Who the player is looking at, and how they are getting on. */
-  private employeeAhead(): PromptView | null {
-    const e = this.systems.employees.inView()
-    if (!e) return null
-    return {
-      kind: 'person',
-      name: e.name,
-      job: `Level ${e.level} ${e.job}`,
-      doing: describeStatus(e),
-      trouble: e.status !== 'working' && e.status !== 'resting',
-      actions: [{ key: '2', label: 'Employees', ready: true }],
-    }
   }
 
   private creatureAhead(): PromptView | null {

@@ -358,6 +358,10 @@ export class UIManager {
     this.prompt.show(view)
   }
 
+  public setOnPromptUse(use: () => unknown): void {
+    this.prompt.onUse = use
+  }
+
   /** Whether the player wants the creature ahead of them named (Settings). */
   public isCreatureInfoShown(): boolean {
     return this.creatureInfoShown

@@ -64,6 +64,25 @@ describe('wild founders', () => {
     }
   })
 
+  it('wear the colours of a homeland that has its own, which breeding can pass on', () => {
+    const near = (a: number, b: number) => Math.abs(((((a - b + 0.5) % 1) + 1) % 1) - 0.5)
+    for (const map of EXPEDITION_MAPS) {
+      if (!map.coat) continue
+      const { coat } = map
+      const plain = generateWildPopulation({ ...map, coat: undefined })
+      const coated = generateWildPopulation(map)
+      coated.forEach((g, i) => {
+        expect(near(g.palette.baseHue, coat.hue)).toBeLessThanOrEqual(
+          near(plain[i].palette.baseHue, coat.hue) + 1e-6
+        )
+        expect(g.palette.baseHue).toBeGreaterThanOrEqual(0)
+        expect(g.palette.baseHue).toBeLessThan(1)
+        // Only the coat changes: same body, same rarity
+        expect({ ...g, palette: null }).toEqual({ ...plain[i], palette: null })
+      })
+    }
+  })
+
   it('are rarer on richer maps and glow when rare enough', () => {
     const avg = (id: string) => {
       const pop = generateWildPopulation(getMapDef(id) as never)
@@ -129,6 +148,17 @@ describe('map manager', () => {
     const old = new MapManager()
     expect(old.restore({ version: 1, unlocked: ['glimmer-caves'] })).toBe(true)
     expect(old.travel('glimmer-caves')).toBe(true)
+  })
+
+  it('lists what a locked map asks for, ticked off as it is met', () => {
+    const m = new MapManager()
+    const steps = m.getUnlockSteps('cinderlands', wallet(8000), { ownedSpecies: 5, tier: 1 })
+    expect(steps.map((s) => s.done)).toEqual([false, false, true])
+    expect(steps[1].label).toContain('5 so far')
+    expect(m.getUnlockSteps('greenwood', wallet(0), { ownedSpecies: 0, tier: 0 })).toEqual([])
+    m.unlock('greenwood', wallet(0), { ownedSpecies: 0, tier: 0 })
+    expect(m.getUnlockSteps('greenwood', wallet(0), { ownedSpecies: 0, tier: 0 })).toEqual([])
+    expect(m.getUnlockSteps('nowhere', wallet(0), { ownedSpecies: 0 })).toEqual([])
   })
 
   it('travels out and back, telling listeners', () => {
@@ -203,6 +233,10 @@ describe('what an expedition is worth', () => {
       generateWildPopulation(getMapDef(id) as never).filter((g) => g.rarity >= 0.92).length
     expect(legendary('saltmarsh')).toBeGreaterThanOrEqual(legendary('greenwood'))
     expect(legendary('glimmer-caves')).toBeGreaterThan(legendary('saltmarsh') + 3)
+    // The Cinderlands are the last to open, and their card promises the most
+    for (const { id } of EXPEDITION_MAPS) {
+      if (id !== 'cinderlands') expect(legendary('cinderlands')).toBeGreaterThan(legendary(id))
+    }
   })
 
   it('serves each map the archetype that contracts will ask for', () => {
@@ -216,5 +250,10 @@ describe('what an expedition is worth', () => {
     expect(top('greenwood')).toBe('terrestrial')
     expect(top('saltmarsh')).toBe('aquatic')
     expect(['crystalline', 'ethereal']).toContain(top('glimmer-caves'))
+    expect(top('frostveil')).toBe('crystalline')
+    expect(top('cloudreach')).toBe('aerial')
+    // The card at the globe says no other world is led by fliers
+    for (const { id } of EXPEDITION_MAPS)
+      if (id !== 'cloudreach') expect(top(id)).not.toBe('aerial')
   })
 })

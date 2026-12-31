@@ -18,6 +18,8 @@ export interface DialogOptions {
   icon: IconName
   /** `narrow` for a short list, `wide` for grids and tables. */
   size?: 'narrow' | 'wide'
+  /** The world shows round it and can be used: no shade, and a click beside it doesn't close it. */
+  seeThrough?: boolean
 }
 
 /** The dialog on screen, if any. */
@@ -34,7 +36,7 @@ export class Dialog {
   private open_ = false
 
   constructor(options: DialogOptions) {
-    this.overlay = el('div', 'modal-overlay hidden')
+    this.overlay = el('div', `modal-overlay hidden${options.seeThrough ? ' see-through' : ''}`)
     this.overlay.id = options.id
     this.overlay.style.display = 'none'
 
@@ -57,7 +59,7 @@ export class Dialog {
     board.append(header, this.body)
     this.overlay.append(board)
     this.overlay.addEventListener('click', (e) => {
-      if (e.target === this.overlay) this.close()
+      if (e.target === this.overlay && !options.seeThrough) this.close()
     })
     document.body.appendChild(this.overlay)
   }

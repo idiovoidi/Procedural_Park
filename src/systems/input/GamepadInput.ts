@@ -5,8 +5,17 @@
  * in `gamepad.ts`; this only reads the browser's Gamepad API.
  */
 
-import { BUILD_BUTTON_ACTIONS, BUTTON_ACTIONS, mapPad, type PadState, readPad } from './gamepad'
+import {
+  BUILD_BUTTON_ACTIONS,
+  BUTTON_ACTIONS,
+  GLOBE_BUTTON_ACTIONS,
+  mapPad,
+  type PadState,
+  readPad,
+} from './gamepad'
 import type { InputManager } from './InputManager'
+
+const LAYOUTS = { walk: BUTTON_ACTIONS, build: BUILD_BUTTON_ACTIONS, globe: GLOBE_BUTTON_ACTIONS }
 
 export class GamepadInput {
   private readonly input: InputManager
@@ -49,11 +58,7 @@ export class GamepadInput {
       this.onConnectionChange(true)
     }
 
-    const out = mapPad(
-      state,
-      this.previous,
-      this.input.isBuilding() ? BUILD_BUTTON_ACTIONS : BUTTON_ACTIONS
-    )
+    const out = mapPad(state, this.previous, LAYOUTS[this.input.getPadLayout()])
     this.previous = state
     this.input.setVirtualMove(out.moveX, out.moveY)
     this.input.setVirtualLookRate(out.lookX, out.lookY)

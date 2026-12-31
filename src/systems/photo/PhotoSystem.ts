@@ -1,7 +1,7 @@
 import { log } from '@core/utils'
 import type { CreatureInstance } from '@systems/creatures'
 import * as THREE from 'three'
-import { CreatureCardExporter } from './CreatureCardExporter'
+import type { CreatureCardExporter } from './CreatureCardExporter'
 import {
   generateCreatureName,
   getPhotoQualityDescription,
@@ -13,11 +13,8 @@ import type { PhotoCallbacks, PhotoResult, ScoreBreakdown } from './types'
 export class PhotoSystem {
   private raycaster = new THREE.Raycaster()
   private callbacks: PhotoCallbacks = {}
-  private cardExporter: CreatureCardExporter
-
-  constructor() {
-    this.cardExporter = new CreatureCardExporter()
-  }
+  /** Downloaded with the first card anyone saves. */
+  private cardExporter: CreatureCardExporter | null = null
 
   public setCallbacks(callbacks: PhotoCallbacks) {
     this.callbacks = callbacks
@@ -128,6 +125,8 @@ export class PhotoSystem {
     if (best) {
       log.debug(`✅ Found best creature with score ${best.score}`)
       log.debug('🎨 Calling cardExporter.exportCreatureCard...')
+      const { CreatureCardExporter } = await import('./CreatureCardExporter')
+      this.cardExporter ??= new CreatureCardExporter()
       const result = await this.cardExporter.exportCreatureCard(best.c, worldSeed)
       log.debug(`✅ Card exported, result:`, result ? 'Success' : 'Failed')
       if (result) {
@@ -142,6 +141,6 @@ export class PhotoSystem {
   }
 
   public dispose(): void {
-    this.cardExporter.dispose()
+    this.cardExporter?.dispose()
   }
 }

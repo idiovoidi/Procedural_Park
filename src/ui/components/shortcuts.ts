@@ -59,6 +59,7 @@ const GROUPS: ReadonlyArray<readonly [title: string, keys: Keys]> = [
       ['1', 'Contracts'],
       ['2', 'Employees'],
       ['3', 'Travel'],
+      ['E', 'Choose a world, at a globe'],
       ['4', 'Friends'],
       ['5', 'Arena'],
       ['G', 'Photos'],
