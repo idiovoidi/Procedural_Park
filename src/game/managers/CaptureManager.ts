@@ -11,7 +11,6 @@ import type { WorldLayout } from '@systems/layout'
 import type { MapManager } from '@systems/maps'
 import { type PenGrid, penLabel } from '@systems/park'
 import type { Roster } from '@systems/roster'
-import { WATER_LEVEL } from '@systems/terrain/terrain-height'
 import type { UIManager } from '@ui/managers'
 import * as THREE from 'three'
 import type { Encounter } from '../encounter'
@@ -20,7 +19,7 @@ import type { KinlandsManager } from './KinlandsManager'
 
 const { CAPTURE_RANGE_M, CRATE_COST, LURE } = GAME_CONFIG.ECONOMY.CAPTURE
 
-interface Dependencies {
+export interface CaptureDeps {
   scene: THREE.Scene
   creatures: CreatureManager
   camera: CameraController
@@ -48,7 +47,7 @@ interface Dependencies {
  * the moving and removing.
  */
 export class CaptureManager {
-  private readonly deps: Dependencies
+  private readonly deps: CaptureDeps
   private readonly system: CaptureSystem<CreatureInstance>
   private marker: THREE.Mesh | null = null
   /** Genome seeds of wild creatures that have been crated, so they never respawn. */
@@ -56,7 +55,7 @@ export class CaptureManager {
   private encounter: Encounter | null = null
   private loading: Promise<Encounter | null> | null = null
 
-  constructor(deps: Dependencies) {
+  constructor(deps: CaptureDeps) {
     this.deps = deps
     this.system = new CaptureSystem<CreatureInstance>((c) => ({
       x: c.group.position.x,
@@ -139,7 +138,7 @@ export class CaptureManager {
   public preload(): Promise<Encounter | null> {
     this.loading ??= import('../encounter').then(
       (code) => {
-        this.encounter = this.createEncounter(code)
+        this.encounter = code.connect(this.deps, this.system, (c) => this.bringIn(c))
         return this.encounter
       },
       (error: unknown) => {
@@ -248,48 +247,6 @@ export class CaptureManager {
     } else {
       ui.showToast(`📦 Crated ${owned.name}. No pen has room yet: build one (J)`)
     }
-  }
-
-  private createEncounter(code: typeof import('../encounter')): Encounter {
-    const {
-      scene,
-      camera,
-      input,
-      audio,
-      creatures,
-      heightAt,
-      layout,
-      park,
-      maps,
-      currency,
-      ui,
-      roster,
-    } = this.deps
-    return new code.Encounter({
-      scene,
-      camera,
-      input,
-      audio,
-      creatures: () => creatures.getCreatures().filter((c) => creatures.isPresent(c)),
-      groundAt: heightAt,
-      canStand: ({ anatomy }, x, z) => {
-        const onFoot = anatomy.locomotion === 'walk' || anatomy.locomotion === 'slither'
-        if (onFoot && heightAt(x, z) < WATER_LEVEL + 0.1) return false
-        if (!maps.isAtHub()) return true
-        if (park.getPenAtWorld(x, z)) return false
-        return layout.overlapsFor({ type: 'circle', x, z, r: 0.5 }).every((f) => f.kind === 'track')
-      },
-      trust: (c) => this.system.getTrust(c) / this.system.getRequiredTrust(c),
-      refusal: (c) => this.deps.kinlands.refusal(c),
-      loseTrust: (c, amount) => this.system.loseTrust(c, amount),
-      coins: () => currency.getBalance(),
-      pay: (coins, why) => currency.removeMoney(Math.min(coins, currency.getBalance()), why),
-      toast: (message) => ui.showToast(message),
-      caught: (c) => this.bringIn(c),
-      remove: (c) => creatures.removeCreature(c),
-      owned: () => roster.list(),
-      away: this.deps.setAway,
-    })
   }
 
   /** Per-frame: run the lure and draw creatures toward it. */
