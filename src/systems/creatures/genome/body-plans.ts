@@ -1,5 +1,7 @@
 import type { Anatomy, BodyType, CreatureArchetype } from '../types'
+import type { ArchetypeTheme } from './archetype-themes'
 import { uniform, type Weighted } from './random'
+import { SEA_PLANS } from './sea-plans'
 import type { BodyPlanId, LimbLayout, LimbType, Locomotion } from './types'
 
 /** Optional surface and head features a plan may grow, spent from the rarity budget. */
@@ -17,7 +19,7 @@ export type LimbRule = {
 export type BodyPlan = {
   id: BodyPlanId
   locomotion: Locomotion
-  /** How often each archetype picks this plan. Missing archetypes never do. */
+  /** How often each archetype picks this plan: 0 is allowed but never picked by chance. */
   archetypes: Partial<Record<CreatureArchetype, number>>
   torso: Weighted<Anatomy['torsoShape']>
   bodyTypes: Weighted<BodyType>
@@ -32,6 +34,8 @@ export type BodyPlan = {
   wingPairs: Weighted<number>
   tailChance: number
   extras: Weighted<ExtraId>
+  /** What it does differently from its archetype's theme. */
+  theme?: Partial<ArchetypeTheme>
 }
 
 const DEFAULT_EYES: Weighted<number> = [
@@ -353,6 +357,7 @@ export const BODY_PLANS: Record<BodyPlanId, BodyPlan> = {
       ['spines', 3],
     ],
   },
+  ...SEA_PLANS,
 }
 
 export const BODY_PLAN_IDS = Object.keys(BODY_PLANS) as BodyPlanId[]

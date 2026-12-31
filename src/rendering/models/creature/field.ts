@@ -222,7 +222,9 @@ export function gridLines(
 export function growField(
   flesh: readonly Flesh[],
   step: number,
-  focus: readonly Focus[]
+  focus: readonly Focus[],
+  /** Room left round the flesh, for bodies whose parts swell well past it where they melt. */
+  pad = 2 * step
 ): FieldGrid {
   const min: V3 = [0, Infinity, Infinity]
   const max: V3 = [0, -Infinity, -Infinity]
@@ -233,7 +235,6 @@ export function growField(
       max[a] = Math.max(max[a], f.max[a])
     }
   }
-  const pad = 2 * step
   const axisFocus = (a: number) =>
     focus.map((f) => ({ low: f.min[a], high: f.max[a], step: f.step }))
   // The right half (x >= 0) is sampled; the left mirrors it

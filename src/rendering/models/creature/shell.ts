@@ -106,6 +106,23 @@ function armour(print: Blueprint, long: number): ShellPatch[] {
 function skinOf(print: Blueprint): SkinRelief {
   const { anatomy } = print
   if (print.faceted || anatomy.bodyPlan === 'hexapod') return 'none'
+  switch (anatomy.bodyPlan) {
+    case 'jelly':
+      return 'bell'
+    case 'turtle':
+    case 'plesiosaur':
+    case 'angler':
+      return anatomy.hasScales ? 'scales' : 'none'
+    case 'ray':
+    case 'octopus':
+    case 'squid':
+    case 'nautilus':
+    case 'crab':
+    case 'seahorse':
+    case 'eel':
+    case 'radiodont':
+      return 'none'
+  }
   const snake = anatomy.bodyPlan === 'serpent'
   if (anatomy.hasScales) return snake ? 'snake' : 'scales'
   switch (anatomy.archetype) {
@@ -124,6 +141,17 @@ function skinOf(print: Blueprint): SkinRelief {
   }
 }
 
+/** Bodies too soft or slim for armour, whatever their parents passed on. */
+const SOFT: ReadonlySet<string> = new Set([
+  'ray',
+  'jelly',
+  'octopus',
+  'squid',
+  'nautilus',
+  'eel',
+  'plesiosaur',
+])
+
 /** The relief for a designed body. */
 export function planRelief(print: Blueprint): Relief {
   const { anatomy } = print
@@ -138,18 +166,20 @@ export function planRelief(print: Blueprint): Relief {
   }
   if (print.shells.length > 0) return new Relief({ ...rest, shells: print.shells })
   const bare = new Relief({ ...rest, shells: [] })
-  if (!anatomy.hasScales) return bare
+  if (!anatomy.hasScales || SOFT.has(anatomy.bodyPlan)) return bare
   return new Relief({ ...rest, shells: armour(print, bare.length) })
 }
 
 export function shellLook(print: Blueprint): ShellLook {
   const { coat, anatomy } = print
   const insect = anatomy.bodyPlan === 'hexapod'
+  if (anatomy.bodyPlan === 'seahorse')
+    return { color: mixColour(coat.body, coat.back, 0.35), gloss: 0.25, grain: 0, pattern: 0.8 }
   return {
     color: insect
       ? scale(mixColour(coat.body, coat.accent, 0.7), 0.75)
       : mixColour(mixColour(coat.accent, coat.back, 0.3), coat.horn, 0.25),
-    gloss: insect ? 0.75 : 0.3,
+    gloss: insect ? 0.75 : anatomy.bodyPlan === 'turtle' ? 0.08 : 0.3,
     grain: 0,
     pattern: insect ? 0.9 : 0.35,
   }

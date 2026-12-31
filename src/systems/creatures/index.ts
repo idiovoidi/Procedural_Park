@@ -24,6 +24,7 @@ export {
   GENOME_VERSION,
   type Genome,
   generateGenome,
+  generateSeaGenome,
   generateSpeciesName,
   hashSeed,
   mutate,

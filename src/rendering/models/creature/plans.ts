@@ -2,6 +2,7 @@ import type { BodyPlanId } from '@systems/creatures/genome/types'
 import type { Blueprint } from './blueprint'
 import { growCluster, growFloater } from './drifter'
 import { growHexapod } from './insect'
+import { SEA_PLANS } from './sea'
 import { growBiped, growFlier, growQuadruped } from './vertebrate'
 import { growSerpent, growSwimmer } from './water'
 
@@ -14,6 +15,7 @@ const PLANS: Record<BodyPlanId, (print: Blueprint) => void> = {
   swimmer: growSwimmer,
   floater: growFloater,
   cluster: growCluster,
+  ...SEA_PLANS,
 }
 
 /** Design the body for the creature's plan. */

@@ -59,7 +59,8 @@ function buildMaterial(
   coat: Coat,
   size: number,
   middle: V3,
-  relief: Relief
+  relief: Relief,
+  opacity: number
 ): THREE.MeshStandardMaterial {
   const { archetype, genes } = anatomy
   const spirit = archetype === 'ethereal'
@@ -72,7 +73,7 @@ function buildMaterial(
     skin: SKIN_KIND[relief.skin] ?? 'smooth',
     roughness: wet ? 0.38 : crystal ? 0.32 : spirit ? 0.6 : 0.82,
     metalness: crystal ? 0.25 : 0,
-    opacity: spirit ? 0.86 : 1,
+    opacity: spirit ? 0.86 : opacity,
     size,
     mouth: coat.mouth,
     middle,
@@ -110,7 +111,7 @@ export function buildCreatureModel(
   growOrnaments(print)
 
   const surface = new Surface()
-  const grid = growField(print.flesh, print.step, print.focus)
+  const grid = growField(print.flesh, print.step, print.focus, print.pad)
   const body = meshField(grid)
   const skin = new Skin(print, grid)
   if (print.faceted) breakIntoFacets(body)
@@ -137,7 +138,7 @@ export function buildCreatureModel(
       },
       print.gloss
     )
-    surface.vertex(p, n, paint, read.pull)
+    surface.vertex(p, n, print.tint?.(p, n, paint) ?? paint, read.pull)
     where.far.push(read.far)
     where.face.push(read.face)
     where.fold.push(fold)
@@ -162,7 +163,7 @@ export function buildCreatureModel(
   return assemble(
     print,
     surface,
-    buildMaterial(anatomy, coat, size, middleOf(print), relief),
+    buildMaterial(anatomy, coat, size, middleOf(print), relief, print.opacity),
     size,
     skinTriangles,
     plain,

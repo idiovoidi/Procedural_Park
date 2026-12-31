@@ -251,6 +251,18 @@ const PLAN_NOUNS: Record<BodyPlanId, string[]> = {
   swimmer: ['Finback', 'Darter', 'Drifter', 'Paddler', 'Diver'],
   floater: ['Wisp', 'Bloom', 'Drifter', 'Puff', 'Lantern'],
   cluster: ['Shard', 'Prism', 'Geode', 'Spire', 'Cluster'],
+  ray: ['Ray', 'Manta', 'Skimmer', 'Cloak'],
+  jelly: ['Jelly', 'Medusa', 'Pulser', 'Veil'],
+  octopus: ['Octopus', 'Grasper', 'Inkling', 'Reefhand'],
+  squid: ['Squid', 'Jetter', 'Inkdart', 'Lancer'],
+  nautilus: ['Nautilus', 'Ammonite', 'Spiral', 'Chamber'],
+  crab: ['Crab', 'Sidler', 'Pincer', 'Snapper'],
+  turtle: ['Turtle', 'Shellback', 'Leatherback', 'Voyager'],
+  plesiosaur: ['Longneck', 'Plesiosaur', 'Oarfoot', 'Lochling'],
+  seahorse: ['Seahorse', 'Seadragon', 'Curltail', 'Bobber'],
+  eel: ['Eel', 'Moray', 'Ribbon', 'Lurker'],
+  angler: ['Angler', 'Lanternjaw', 'Deepgrin', 'Lurelight'],
+  radiodont: ['Radiodont', 'Shrimpjaw', 'Paddler', 'Oldclaw'],
 }
 
 /**
