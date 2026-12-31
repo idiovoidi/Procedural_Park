@@ -13,6 +13,18 @@ import { EVOLUTION } from '@core/constants/evolution-config'
 import { computeSpeciesId, generateGenome } from '@systems/creatures/genome/genome'
 import { createSeededRandom, hashSeed } from '@systems/creatures/genome/random'
 import type { BodyPlanId, Genome } from '@systems/creatures/genome/types'
+import {
+  add,
+  around,
+  type Fate,
+  HABITS,
+  has,
+  type Journey,
+  join,
+  type Reason,
+  stretches,
+  wayTo,
+} from './journeys'
 import { NEIGHBOURS, type RegionId, SITES } from './layout'
 import { AGE_IDS, AGES, type AgeId, HUNTING, REGION_IDS, REGIONS, type Want } from './regions'
 import {
@@ -29,7 +41,7 @@ import {
   toByte,
 } from './traits'
 
-const { LIFE, HUNT, CAMP, KIND, NEWCOMERS } = EVOLUTION
+const { LIFE, HUNT, CAMP, KIND, NEWCOMERS, TREK, PATROL } = EVOLUTION
 
 /** One creature, as light as it can be. */
 export type Member = {
@@ -59,6 +71,50 @@ export type Camp = {
   level: number
   /** Seasons in a row it has been full (above zero) or nearly empty (below). */
   streak: number
+  members: Member[]
+  /** The sites its patrols have been to, as bits (`journeys.ts`): only these can be moved to. */
+  known: number
+  /** 0 calm, and more the more of its own it has seen killed. */
+  fear: number
+  /** The season it last sent a group away. */
+  sent: number
+  /** The journey that founded it, until its creatures have become a kind of their own; or -1. */
+  journey: number
+  /** What its last patrol came across. */
+  patrol: Patrol | null
+}
+
+export type Patrol = {
+  season: number
+  site: number
+  met: 'nobody' | 'kin' | 'strangers' | 'hunters'
+  lost: boolean
+}
+
+/** A camp that was left, or whose last creature died: something may still stand there. */
+export type Ruin = {
+  site: number
+  kind: number
+  /** How big it had been. */
+  level: number
+  founded: number
+  left: number
+  /** They went elsewhere, or there was nobody left to go. */
+  why: 'moved' | 'died'
+}
+
+/** A group on its way from one site to another. */
+export type Trek = {
+  id: number
+  kind: number
+  why: Reason
+  route: number[]
+  /** Which site of the route it has reached. It walks to the next one this season. */
+  leg: number
+  tries: number
+  known: number
+  /** For a few looking for room: the journey that brought their camp to this region, or -1. */
+  came: number
   members: Member[]
 }
 
@@ -94,11 +150,12 @@ export type StoryEvent = {
 
 export type SeasonReport = {
   born: Array<{ camp: Camp; member: Member }>
-  died: Array<{ camp: Camp; member: Member; cause: Cause }>
+  /** `camp` is null for one that died on the way. */
+  died: Array<{ camp: Camp | null; member: Member; cause: Cause }>
   moved: Array<{ from: Camp; to: Camp; member: Member }>
 }
 
-export type Cause = 'age' | 'hunger' | 'misfit' | 'hunted'
+export type Cause = 'age' | 'hunger' | 'misfit' | 'hunted' | 'journey'
 
 /** Who camped where at one moment: site, kind and members for each camp. */
 export type MapPicture = {
@@ -115,6 +172,11 @@ export type EvolutionState = {
   lastHard: AgeId
   nextId: number
   camps: Camp[]
+  treks: Trek[]
+  /** Moves between regions, the oldest first. */
+  journeys: Journey[]
+  /** The last camp to have been left at each site that is empty now. */
+  ruins: Ruin[]
   kinds: Kind[]
   story: StoryEvent[]
   /** From the first season on, evenly spread, the newest last. */
@@ -148,6 +210,9 @@ export class Evolution {
       lastHard: 'mild',
       nextId: 1,
       camps: [],
+      treks: [],
+      journeys: [],
+      ruins: [],
       kinds: [],
       story: [],
       history: [],
@@ -169,8 +234,13 @@ export class Evolution {
 
   public population(): number {
     let count = 0
-    for (const camp of this.state.camps) count += camp.members.length
+    for (const { members } of this.groups()) count += members.length
     return count
+  }
+
+  /** Everyone, in camps and on the way between them. */
+  public groups(): Array<Camp | Trek> {
+    return [...this.state.camps, ...this.state.treks]
   }
 
   public livingKinds(): Kind[] {
@@ -224,7 +294,10 @@ export class Evolution {
     for (const region of REGION_IDS) this.live(region, game, rand, report)
     for (const camp of [...state.camps]) this.breed(camp, rand, report)
     this.settleCamps()
+    this.walk(rand, report)
     for (const camp of [...state.camps]) this.travel(camp, rand, report)
+    this.clearEmpty()
+    for (const camp of state.camps) this.sendPatrol(camp, rand, report)
     for (const camp of state.camps) this.becomeKind(camp)
     this.countKinds()
     this.newcomers(rand)
@@ -246,12 +319,23 @@ export class Evolution {
 
   // ---- What the player does -------------------------------------------------------------------
 
-  private find(seed: number): { camp: Camp; member: Member } | null {
-    for (const camp of this.state.camps) {
-      const member = camp.members.find((m) => m.seed === seed)
-      if (member) return { camp, member }
+  private find(seed: number): { group: Camp | Trek; member: Member } | null {
+    for (const group of this.groups()) {
+      const member = group.members.find((m) => m.seed === seed)
+      if (member) return { group, member }
     }
     return null
+  }
+
+  /**
+   * Something hurt or killed this creature where its camp could see: enough of it and they leave.
+   * 1 is one death. Hunters among the creatures do the same by themselves.
+   */
+  public frighten(seed: number, amount: number): boolean {
+    const found = this.find(seed)
+    if (!found || !('fear' in found.group)) return false
+    found.group.fear = Math.min(2, found.group.fear + amount * TREK.FEAR_PER_KILL * 2)
+    return true
   }
 
   /** A player fed this creature: it does well for a few seasons, and so do its young. */
@@ -265,14 +349,14 @@ export class Evolution {
   /** Whether its camp can spare it. */
   public canTake(seed: number): boolean {
     const found = this.find(seed)
-    return found !== null && found.camp.members.length > EVOLUTION.LEAVE_ALONE
+    return found !== null && found.group.members.length > EVOLUTION.LEAVE_ALONE
   }
 
   /** A player crated this creature: it is gone from its camp, and its traits with it. */
   public take(seed: number): boolean {
     const found = this.find(seed)
     if (!found) return false
-    found.camp.members = found.camp.members.filter((m) => m !== found.member)
+    found.group.members = found.group.members.filter((m) => m !== found.member)
     return true
   }
 
@@ -293,7 +377,7 @@ export class Evolution {
   /** Everyone in the world who can be hunted. */
   private countGame(): number {
     let count = 0
-    for (const camp of this.state.camps) for (const m of camp.members) if (!isHunter(m)) count++
+    for (const { members } of this.state.camps) for (const m of members) if (!isHunter(m)) count++
     return count
   }
 
@@ -340,6 +424,8 @@ export class Evolution {
 
     const at = new Map<Member, number>(members.map((m, i) => [m, i]))
     for (const camp of here) {
+      const watched = camp.patrol?.season === this.state.season - 1 ? PATROL.WATCHED : 1
+      camp.fear *= TREK.FEAR_FADES
       camp.members = camp.members.filter((m) => {
         const row = (at.get(m) as number) * ways
         let fed = 0
@@ -352,8 +438,9 @@ export class Evolution {
           m.fed = 1.5
         }
         m.age++
-        const cause = this.fate(m, fit, chase * exposure, rand)
+        const cause = this.fate(m, fit, chase * exposure * watched, rand)
         if (cause) report.died.push({ camp, member: m, cause })
+        if (cause === 'hunted') camp.fear += TREK.FEAR_PER_KILL
         return !cause
       })
     }
@@ -419,61 +506,285 @@ export class Evolution {
         camp.streak = 0
       }
     }
+    this.clearEmpty()
+  }
+
+  /** Camps end when nobody is left in them. */
+  private clearEmpty(): void {
+    const { state } = this
     state.camps = state.camps.filter((camp) => {
       if (camp.members.length > 0) return true
       if (camp.level > 0) this.tell('abandoned', camp.kind, camp.site)
+      const { site, kind, level, founded, sent } = camp
+      const why = sent === state.season ? 'moved' : 'died'
+      state.ruins.push({ site, kind, level, founded, left: state.season, why })
       return false
     })
   }
 
-  /** A full camp sends explorers to found another; now and then somebody moves in next door. */
+  // ---- Moving ---------------------------------------------------------------------------------
+
+  /** Now and then somebody moves in next door; and a group sets off when there is reason to. */
   private travel(camp: Camp, rand: () => number, report: SeasonReport): void {
     const { state } = this
     const full = camp.members.length >= CAMP.ROOM[camp.level] - 1
-    const near = NEIGHBOURS[camp.site]
-    if (full && camp.level > 0 && rand() < CAMP.EXPLORE_CHANCE) {
-      const free = near.filter((site) => !state.camps.some((c) => c.site === site))
+    if (full && camp.level > 0) {
+      const free = NEIGHBOURS[camp.site].filter((site) => this.isFree(site))
       if (free.length > 0) {
-        const party = pickSome(
-          camp.members.filter((m) => m.age >= 1),
-          CAMP.EXPLORERS,
-          rand
-        )
-        if (party.length === CAMP.EXPLORERS) {
-          // They like the look of places that suit them, but will try anywhere
-          const appeal = free.map((site) => {
-            const fits = party.map((m) => this.comfort(m.traits, site))
-            return 0.12 + fits.reduce((sum, f) => sum + f, 0) / fits.length
-          })
-          const site = free[pickIndex(appeal, rand)]
-          const fresh = this.found(site, camp.kind, party)
-          camp.members = camp.members.filter((m) => !party.includes(m))
-          for (const member of party) report.moved.push({ from: camp, to: fresh, member })
-        }
+        if (rand() < TREK.GO.room) this.explore(camp, free, rand)
+        return
       }
-      return
     }
-    if (camp.members.length > 3 && rand() < CAMP.VISIT_CHANCE) {
-      const hosts = state.camps.filter(
-        (c) =>
-          c.kind === camp.kind &&
-          near.includes(c.site) &&
-          c.members.length < CAMP.ROOM[c.level] &&
-          SITES[c.site].region === SITES[camp.site].region
-      )
-      if (hosts.length === 0) return
-      const to = hosts[Math.floor(rand() * hosts.length)]
-      const [member] = pickSome(camp.members, 1, rand)
-      camp.members = camp.members.filter((m) => m !== member)
-      to.members.push(member)
-      report.moved.push({ from: camp, to, member })
+    if ((state.season + camp.id) % TREK.THINK_EVERY === 0 && this.migrate(camp, full, rand)) return
+    if (camp.members.length <= 3 || rand() >= CAMP.VISIT_CHANCE) return
+    const hosts = state.camps.filter(
+      (c) =>
+        c.kind === camp.kind &&
+        NEIGHBOURS[camp.site].includes(c.site) &&
+        c.members.length < CAMP.ROOM[c.level] &&
+        SITES[c.site].region === SITES[camp.site].region
+    )
+    if (hosts.length === 0) return
+    const to = hosts[Math.floor(rand() * hosts.length)]
+    const [member] = pickSome(camp.members, 1, rand)
+    camp.members = camp.members.filter((m) => m !== member)
+    to.members.push(member)
+    to.known = join(to.known, camp.known)
+    report.moved.push({ from: camp, to, member })
+  }
+
+  /** Nobody lives there, and nobody is on the way. */
+  private isFree(site: number): boolean {
+    const { camps, treks } = this.state
+    return !camps.some((c) => c.site === site) && !treks.some((t) => t.route.at(-1) === site)
+  }
+
+  /** A few from a full camp try their luck next door. */
+  private explore(camp: Camp, free: readonly number[], rand: () => number): void {
+    const party = pickSome(
+      camp.members.filter((m) => m.age >= 1),
+      CAMP.EXPLORERS,
+      rand
+    )
+    if (party.length < CAMP.EXPLORERS) return
+    // They like the look of places that suit them, but will try anywhere
+    const appeal = free.map((site) => 0.12 + mean(party.map((m) => this.comfort(m.traits, site))))
+    this.setOff(camp, party, free[pickIndex(appeal, rand)], 'room')
+  }
+
+  /** Why this camp would want to be somewhere else, if it does. */
+  private unrest(camp: Camp, full: boolean): Reason {
+    if (camp.fear > TREK.AFRAID) return 'danger'
+    if (mean(camp.members.map((m) => m.fed)) < TREK.HUNGRY) return 'hungry'
+    return full ? 'crowded' : 'suited'
+  }
+
+  /** Leave for another region if life looks better in a place the patrols have seen. */
+  private migrate(camp: Camp, full: boolean, rand: () => number): boolean {
+    const { state } = this
+    const { members, site } = camp
+    if (members.length < TREK.PARTY[0] || state.season - camp.sent < TREK.REST) return false
+    if (state.treks.filter((t) => t.why !== 'room').length >= TREK.AT_ONCE) return false
+    const why = this.unrest(camp, full)
+    const home = SITES[site].region
+    const enough = this.outlook(members, site) * TREK.BETTER[why]
+    let best = -1
+    let life = enough
+    for (const { id, region } of SITES) {
+      if (region === home || !has(camp.known, id) || stretches(site, id) > TREK.FAR) continue
+      if (!this.isFree(id)) continue
+      const there = this.outlook(members, id)
+      if (there > life) {
+        life = there
+        best = id
+      }
+    }
+    if (best < 0 || rand() >= TREK.GO[why]) return false
+
+    // Driven out, they go together. Otherwise those go who suit the new place best, and that is
+    // how one kind becomes two
+    const driven = why === 'danger' || why === 'hungry'
+    const whole = driven && members.length <= TREK.WHOLE
+    const [least, most] = TREK.PARTY
+    const count = Math.max(least, Math.min(most, Math.floor(members.length * (driven ? 0.7 : 0.5))))
+    const party = whole
+      ? members
+      : [...members]
+          .sort((a, b) => this.comfort(b.traits, best) - this.comfort(a.traits, best))
+          .slice(0, count)
+    this.setOff(camp, party, best, why)
+    return true
+  }
+
+  /** How good life in a place looks to a group: weather, a way to eat, and food to go round. */
+  private outlook(group: readonly Member[], site: number): number {
+    const { livings } = REGIONS[SITES[site].region]
+    const life = group.map((m) => {
+      const eats = livings.map((l) => suits(m.traits, l.wants) * grinds(m))
+      if (isHunter(m)) eats.push(suits(m.traits, HUNTING.wants))
+      return this.comfort(m.traits, site) * (0.25 + 0.75 * Math.max(...eats))
+    })
+    return mean(life) * this.plentyAt(SITES[site].region)
+  }
+
+  /** Food in a region for each mouth there, 1 or more being enough. */
+  private plentyAt(region: RegionId): number {
+    const grows = REGIONS[region].livings.reduce((sum, l) => sum + l.food, 0)
+    let mouths = 2
+    for (const c of this.state.camps)
+      if (SITES[c.site].region === region) mouths += c.members.length
+    return Math.min(1.2, (grows * (AGES[this.state.age].food[region] ?? 1)) / mouths)
+  }
+
+  private setOff(camp: Camp, party: readonly Member[], to: number, why: Reason): void {
+    const { state } = this
+    const trek: Trek = {
+      id: state.nextId++,
+      kind: camp.kind,
+      why,
+      route: [...wayTo(camp.site, to)],
+      leg: 0,
+      tries: 0,
+      known: camp.known,
+      came: why === 'room' ? camp.journey : -1,
+      members: [...party],
+    }
+    camp.members = camp.members.filter((m) => !party.includes(m))
+    state.treks.push(trek)
+    if (why === 'room') return
+    camp.sent = state.season
+    camp.fear = 0
+    state.journeys.push({
+      id: trek.id,
+      kind: camp.kind,
+      why,
+      route: [...trek.route],
+      goal: to,
+      set: state.season,
+      ended: -1,
+      fate: 'walking',
+      went: party.length,
+      came: 0,
+      became: -1,
+    })
+    if (state.journeys.length > TREK.REMEMBER) state.journeys.shift()
+  }
+
+  /** Every group on the move gets one stretch further, if the country lets it. */
+  private walk(rand: () => number, report: SeasonReport): void {
+    const { state } = this
+    const hunted = new Set<RegionId>()
+    for (const c of state.camps) if (c.members.some(isHunter)) hunted.add(SITES[c.site].region)
+    for (const trek of [...state.treks]) {
+      const site = trek.route[trek.leg + 1]
+      const risk = trek.why === 'room' ? 0 : TREK.RISK
+      trek.members = trek.members.filter((m) => {
+        m.age++
+        const hard = TREK.HARD_COUNTRY * (1 - this.comfort(m.traits, site))
+        const hunters = hunted.has(SITES[site].region) && !isHunter(m) ? TREK.HUNTERS : 0
+        if (risk === 0 || rand() >= risk + hard + hunters) return true
+        report.died.push({ camp: null, member: m, cause: 'journey' })
+        return false
+      })
+      trek.leg++
+      if (trek.members.length < 2) this.finish(trek, 'lost', report)
+      else if (trek.leg >= trek.route.length - 1) this.reach(trek, report)
     }
   }
 
-  private found(site: number, kind: number, members: Member[]): Camp {
+  /** At the end of its way: settle, move in with its own kind, or look further. */
+  private reach(trek: Trek, report: SeasonReport): void {
+    const { state } = this
+    const site = trek.route[trek.leg]
+    const home = SITES[site].region === SITES[trek.route[0]].region
+    const here = state.camps.find((c) => c.site === site)
+    if (!here) {
+      const camp = this.found(site, trek.kind, trek.members, trek.known)
+      camp.journey = trek.why === 'room' ? trek.came : trek.id
+      this.finish(trek, home ? 'back' : 'settled', report)
+      return
+    }
+    if (
+      here.kind === trek.kind &&
+      here.members.length + trek.members.length <= CAMP.ROOM[CAMP.ROOM.length - 1]
+    ) {
+      here.members.push(...trek.members)
+      here.known = join(here.known, trek.known)
+      this.finish(trek, home ? 'back' : 'joined', report)
+      return
+    }
+    // Taken. Somewhere near, then, or home again
+    const near = NEIGHBOURS[site].find((id) => this.isFree(id))
+    const next = trek.tries < TREK.TRIES ? near : undefined
+    trek.tries++
+    const onward = next ?? (trek.tries <= TREK.TRIES + 1 ? trek.route[0] : undefined)
+    if (onward === undefined || onward === site) {
+      for (const member of trek.members) report.died.push({ camp: null, member, cause: 'journey' })
+      trek.members = []
+      this.finish(trek, 'lost', report)
+      return
+    }
+    trek.route.push(...wayTo(site, onward).slice(1))
+    const journey = state.journeys.find((j) => j.id === trek.id)
+    if (journey) journey.route = [...trek.route]
+  }
+
+  private finish(trek: Trek, fate: Fate, report: SeasonReport): void {
+    const { state } = this
+    // One alone doesn't make it
+    if (fate === 'lost') {
+      for (const member of trek.members) report.died.push({ camp: null, member, cause: 'journey' })
+      trek.members = []
+    }
+    state.treks = state.treks.filter((t) => t !== trek)
+    const journey = state.journeys.find((j) => j.id === trek.id)
+    if (!journey) return
+    journey.fate = fate
+    journey.ended = state.season
+    journey.came = trek.members.length
+    journey.route = trek.route.slice(0, trek.leg + 1)
+  }
+
+  // ---- Patrols --------------------------------------------------------------------------------
+
+  /** Some of the camp go and look what is out there: bold kinds far, shy ones hardly at all. */
+  private sendPatrol(camp: Camp, rand: () => number, report: SeasonReport): void {
+    if (rand() >= PATROL.CHANCE || camp.members.length < 3) return
+    const kind = this.kindById.get(camp.kind)
+    if (!kind) return
+    const { reach } = HABITS[kind.form.temperament]
+    const inReach = SITES.filter(({ id }) => id !== camp.site && stretches(camp.site, id) <= reach)
+    const unseen = inReach.filter(({ id }) => !has(camp.known, id))
+    // Mostly somewhere new, and the next place along rather than one far beyond what they know
+    const fresh = unseen.filter(({ id }) => NEIGHBOURS[id].some((n) => has(camp.known, n)))
+    const from = fresh.length > 0 && rand() < 0.7 ? fresh : inReach
+    if (from.length === 0) return
+    const { id: site } = from[Math.floor(rand() * from.length)]
+    camp.known = add(camp.known, site)
+    const there = this.state.camps.find((c) => c.site === site)
+    const met = !there
+      ? 'nobody'
+      : there.members.some(isHunter)
+        ? 'hunters'
+        : there.kind === camp.kind
+          ? 'kin'
+          : 'strangers'
+    const lost = met === 'hunters' && camp.members.length > 3 && rand() < PATROL.LOST
+    if (lost) {
+      const [member] = pickSome(camp.members, 1, rand)
+      camp.members = camp.members.filter((m) => m !== member)
+      camp.fear += TREK.FEAR_PER_KILL
+      report.died.push({ camp, member, cause: 'hunted' })
+    }
+    if (met === 'kin' && there) there.known = camp.known = join(there.known, camp.known)
+    camp.patrol = { season: this.state.season, site, met, lost }
+  }
+
+  private found(site: number, kind: number, members: Member[], known = 0): Camp {
     const { state } = this
     const { region } = SITES[site]
     const empty = !state.camps.some((c) => SITES[c.site].region === region)
+    state.ruins = state.ruins.filter((r) => r.site !== site)
     const camp: Camp = {
       id: state.nextId++,
       site,
@@ -483,6 +794,11 @@ export class Evolution {
       level: 0,
       streak: 0,
       members,
+      known: join(known, around(site, 1)),
+      fear: 0,
+      sent: state.season,
+      journey: -1,
+      patrol: null,
     }
     state.camps.push(camp)
     if (empty && state.season > 0) this.tell('settled', kind, site)
@@ -506,6 +822,7 @@ export class Evolution {
     camp.since = state.season
     if (cousin) {
       camp.kind = cousin.id
+      this.becameAfter(camp, cousin.id)
       return
     }
     const look = Uint8Array.from(mean, toByte)
@@ -518,7 +835,15 @@ export class Evolution {
       first: look,
     })
     camp.kind = kind.id
+    this.becameAfter(camp, kind.id)
     this.tell('kind', kind.id, camp.site)
+  }
+
+  /** The journey that brought them here led to something new. */
+  private becameAfter(camp: Camp, kind: number): void {
+    const journey = this.state.journeys.find((j) => j.id === camp.journey)
+    if (journey && journey.became < 0 && journey.kind !== kind) journey.became = kind
+    camp.journey = -1
   }
 
   private addKind(from: Omit<Kind, 'id' | 'born' | 'died' | 'look' | 'peak'>): Kind {
@@ -540,7 +865,7 @@ export class Evolution {
   private countKinds(): void {
     const { state } = this
     const groups = new Map<number, Traits[]>()
-    for (const camp of state.camps) {
+    for (const camp of this.groups()) {
       if (!groups.has(camp.kind)) groups.set(camp.kind, [])
       for (const m of camp.members) {
         const group = groups.get(m.kind)
@@ -551,6 +876,7 @@ export class Evolution {
     for (const kind of state.kinds) {
       if (kind.died >= 0) continue
       const group = groups.get(kind.id)
+      // A kind whose first young are still to come has a camp but nobody in it: it lives
       if (!group) {
         kind.died = state.season
         this.tell('lost', kind.id, -1, kind.region)
@@ -576,6 +902,8 @@ export class Evolution {
       const [gone] = state.kinds.splice(at, 1)
       this.kindById.delete(gone.id)
     }
+    state.journeys = state.journeys.filter((j) => this.kindById.has(j.kind))
+    state.ruins = state.ruins.filter((r) => this.kindById.has(r.kind))
   }
 
   /** No dead ends left: drop the oldest dead link of a line, joining its children to its parent. */
@@ -726,6 +1054,9 @@ function easyToCatch(traits: Traits, fit: number): number {
   const defence = at(T.limb) * 0.35 + at(T.armour) * 0.35 + at(T.horns) * 0.25 + giant
   return Math.max(0.08, (1 - 0.6 * fit) * (1.15 - defence))
 }
+
+const mean = (list: readonly number[]) =>
+  list.reduce((sum, v) => sum + v, 0) / Math.max(1, list.length)
 
 const speciesOf = (form: Form) => computeSpeciesId(form as unknown as Genome)
 

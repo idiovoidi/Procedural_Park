@@ -46,11 +46,14 @@ export function connect(
     remove: (c) => creatures.removeCreature(c),
     tame: () => [...deps.tame(), ...visited()],
     arsenal,
-    hurt: (c) => hurt(c, false),
+    hurt: (c) => {
+      kinlands.onHurt(c, false)
+      hurt(c, false)
+    },
     died: (c) => {
       trust.release(c)
       arsenal.lose(c.genome.seed, deps.now())
-      kinlands.onCrated(c) // to its herd a dead one is a lost one, as with a crate
+      kinlands.onHurt(c, true) // its herd loses it, and takes fright
       hurt(c, true)
       ui.showToast('🌸 It is gone. It will be a while before another lives here')
     },

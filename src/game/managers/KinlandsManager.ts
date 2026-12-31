@@ -86,6 +86,11 @@ export class KinlandsManager {
     return this.session?.readNews() ?? false
   }
 
+  /** Travellers going past: what to call them and where they are off to. */
+  public passing(): string | null {
+    return this.session?.passing() ?? null
+  }
+
   public use(): boolean {
     return this.session?.use() ?? false
   }
@@ -97,6 +102,11 @@ export class KinlandsManager {
 
   public refusal(creature: CreatureInstance): string | null {
     return this.session?.refusal(creature) ?? null
+  }
+
+  /** A creature was hurt or killed by something the simulation doesn't know about. */
+  public onHurt(creature: CreatureInstance, died: boolean): void {
+    this.session?.onHurt(creature, died)
   }
 
   public onCrated(creature: CreatureInstance): void {

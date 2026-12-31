@@ -1,4 +1,5 @@
 export * from './Evolution'
+export * from './journeys'
 export * from './layout'
 export * from './regions'
 export * from './snapshot'
