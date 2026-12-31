@@ -4,3 +4,4 @@
  * use, so nothing else may import a value from here.
  */
 export { Encounter, type EncounterDeps } from './Encounter'
+export { type CaptureHooks, wireEncounter } from './wire'

@@ -11,7 +11,6 @@ import type { WorldLayout } from '@systems/layout'
 import type { MapManager } from '@systems/maps'
 import { type PenGrid, penLabel } from '@systems/park'
 import type { Roster } from '@systems/roster'
-import { WATER_LEVEL } from '@systems/terrain/terrain-height'
 import { Arsenal } from '@systems/weapons/arsenal'
 import type { UIManager } from '@ui/managers'
 import * as THREE from 'three'
@@ -20,7 +19,7 @@ import type { CreatureManager } from './CreatureManager'
 
 const { CAPTURE_RANGE_M, CRATE_COST, LURE } = GAME_CONFIG.ECONOMY.CAPTURE
 
-interface Dependencies {
+export interface CaptureDependencies {
   scene: THREE.Scene
   creatures: CreatureManager
   camera: CameraController
@@ -54,7 +53,7 @@ type HurtListener = (creature: CreatureInstance, died: boolean) => void
  * the moving and removing.
  */
 export class CaptureManager {
-  private readonly deps: Dependencies
+  private readonly deps: CaptureDependencies
   private readonly system: CaptureSystem<CreatureInstance>
   private marker: THREE.Mesh | null = null
   /** Genome seeds of wild creatures that have been crated, so they never respawn. */
@@ -67,7 +66,7 @@ export class CaptureManager {
   /** A friend's creatures while visiting them: as safe as the player's own. */
   public getVisitedInstances: () => CreatureInstance[] = () => []
 
-  constructor(deps: Dependencies) {
+  constructor(deps: CaptureDependencies) {
     this.deps = deps
     this.system = new CaptureSystem<CreatureInstance>((c) => ({
       x: c.group.position.x,
@@ -265,52 +264,12 @@ export class CaptureManager {
   }
 
   private createEncounter(code: typeof import('../encounter')): Encounter {
-    const {
-      scene,
-      camera,
-      input,
-      audio,
-      creatures,
-      heightAt,
-      layout,
-      park,
-      maps,
-      currency,
-      ui,
-      roster,
-    } = this.deps
-    return new code.Encounter({
-      scene,
-      camera,
-      input,
-      audio,
-      creatures: () => creatures.getCreatures().filter((c) => creatures.isPresent(c)),
-      groundAt: heightAt,
-      canStand: ({ anatomy }, x, z) => {
-        const onFoot = anatomy.locomotion === 'walk' || anatomy.locomotion === 'slither'
-        if (onFoot && heightAt(x, z) < WATER_LEVEL + 0.1) return false
-        if (!maps.isAtHub()) return true
-        if (park.getPenAtWorld(x, z)) return false
-        return layout.overlapsFor({ type: 'circle', x, z, r: 0.5 }).every((f) => f.kind === 'track')
-      },
-      trust: (c) => this.system.getTrust(c) / this.system.getRequiredTrust(c),
-      loseTrust: (c, amount) => this.system.loseTrust(c, amount),
-      coins: () => currency.getBalance(),
-      pay: (coins, why) => currency.removeMoney(Math.min(coins, currency.getBalance()), why),
-      toast: (message) => ui.showToast(message),
-      caught: (c) => this.bringIn(c),
-      remove: (c) => creatures.removeCreature(c),
-      tame: () => [...this.deps.tame(), ...this.getVisitedInstances()],
+    return code.wireEncounter(this.deps, {
+      system: this.system,
       arsenal: this.arsenal,
-      hurt: (c) => this.onHurt?.(c, false),
-      died: (c) => {
-        this.system.release(c)
-        this.arsenal.lose(c.genome.seed, this.deps.now())
-        this.onHurt?.(c, true)
-        ui.showToast('🌸 It is gone. It will be a while before another lives here')
-      },
-      owned: () => roster.list(),
-      away: this.deps.setAway,
+      visited: () => this.getVisitedInstances(),
+      caught: (c) => this.bringIn(c),
+      hurt: (c, died) => this.onHurt?.(c, died),
     })
   }
 
