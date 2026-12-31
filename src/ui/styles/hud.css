@@ -293,6 +293,24 @@ body.touch-mode #park-prompt .pp-actions {
   font-size: 15px;
   line-height: 1.4;
 }
+/* On a phone held sideways the words leave room to see who is talking. */
+@media (max-height: 460px) {
+  #park-prompt:has(.pp-said) {
+    gap: 3px;
+    padding: 6px 12px;
+  }
+  #park-prompt:has(.pp-said) .pp-title {
+    display: none;
+  }
+  #park-prompt .pp-said {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.25;
+  }
+  #park-prompt .pp-said + .pp-use {
+    font-size: 14px;
+  }
+}
 body.touch-mode #park-prompt .pp-use kbd {
   display: none;
 }

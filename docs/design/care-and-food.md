@@ -15,7 +15,7 @@ hand, step by step, is in [../FOOD-SYSTEM.md](../FOOD-SYSTEM.md).
 | Energy crystal | 50 | crystalline (100%) | +20 | +15 |
 | Pure energy | 100 | ethereal (100%) | +25 | +20 |
 
-Buy them at the store (`O`); the bag is `B`. The full match table is in
+Buy them from the shopkeeper at the food store ([people.md](people.md)) or with `O`; the bag is `B`. The full match table is in
 [../FOOD-SYSTEM.md](../FOOD-SYSTEM.md). For an owned creature the match is sharpened by rarity
 (see [creatures.md](creatures.md#rarity)).
 

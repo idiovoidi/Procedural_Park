@@ -38,5 +38,5 @@ Direct pushes to `main` are refused, so every change goes in through a pull requ
   from the variables in `src/style.css`. Don't give a panel its own look.
 - Game keys: `J` build, `Z` breeding den, `U` market, `F` feed, `L` bait, `Y` crate, `Q` collect
   bins, `T` photo, `B` food inventory, `K` Ranch Book, `1` to `6` contracts, keepers, travel,
-  friends, arena, stock, `Tab` park map. Build mode has its own keys. The full list is in
+  friends, arena, stock, `Tab` park map, `E` use a globe or the shop counter. Build mode has its own keys. The full list is in
   `src/systems/input/InputManager.ts` and the in-game `H` panel.
