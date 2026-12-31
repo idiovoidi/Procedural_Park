@@ -6,6 +6,7 @@ import {
 } from '@core/settings'
 import { setCreatureDetailRange } from '@rendering/models/creature/detail-setting'
 import { setShellFurEnabled } from '@rendering/models/creature/fur-setting'
+import { setCreatureLight } from '@rendering/models/creature/light-setting'
 import {
   levelForSetting,
   QUALITY_PRESETS,
@@ -102,6 +103,7 @@ export class DisplaySettingsManager {
     scene.setQuality(preset)
     residents.setActiveRange(preset.residentRange)
     setCreatureDetailRange(preset.creatureDetail)
+    setCreatureLight(preset.creatureLight)
   }
 
   private applyInterface(): void {

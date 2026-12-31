@@ -8,8 +8,19 @@ import type { Blueprint, HeadFrame, Skin, Spot } from './blueprint'
 import { headDirection, inHead } from './blueprint'
 import { skinPaint } from './coat'
 import { mixColour } from './head'
-import { crystal, type Surface, tube } from './surface'
-import { add, addScaled, cross, mix, normalize, rotate, scale, sub, type V3 } from './vec'
+import { crystal, type Paint, type Surface, tube } from './surface'
+import {
+  add,
+  addScaled,
+  cross,
+  mix,
+  normalize,
+  rotate,
+  scale,
+  smoothstep,
+  sub,
+  type V3,
+} from './vec'
 
 export function growOrnaments(print: Blueprint): void {
   const { head, anatomy } = print
@@ -74,6 +85,9 @@ function growEars(print: Blueprint, head: HeadFrame): void {
   })
 }
 
+/** How much light an ear lets through: none at the root, most of it by half way up. */
+const ear = (u: number): number => 0.9 * smoothstep(0.05, 0.5, u)
+
 /** An ear: a leaf-shaped cup with a furred back and a bare, darker inside. */
 function cup(
   print: Blueprint,
@@ -120,25 +134,29 @@ function cup(
         const face = normalize(addScaled(scale(front, Math.cos(curl)), across, -Math.sin(curl)))
         const n = layer === 1 ? face : scale(face, -1)
         const rim = Math.max(Math.abs(v), u) ** 4
-        const paint =
+        const paint: Paint =
           layer === 1
             ? {
                 color: scale(mixColour(coat.bare, coat.belly, rim), 0.42 + 0.5 * rim),
                 gloss: 0,
                 grain: 0.2,
+                thin: ear(u),
               }
-            : skinPaint(
-                coat,
-                {
-                  up: 0.3,
-                  far: u ** 2 * 0.95,
-                  fold: 0.3 * Math.max(0, 1 - u * 4),
-                  face: 0.8,
-                  grain: print.grain,
-                  flow: 1.4,
-                },
-                print.gloss
-              )
+            : {
+                ...skinPaint(
+                  coat,
+                  {
+                    up: 0.3,
+                    far: u ** 2 * 0.95,
+                    fold: 0.3 * Math.max(0, 1 - u * 4),
+                    face: 0.8,
+                    grain: print.grain,
+                    flow: 1.4,
+                  },
+                  print.gloss
+                ),
+                thin: ear(u),
+              }
         out.vertex(p, n, paint, [[bone, 1]])
       }
     }

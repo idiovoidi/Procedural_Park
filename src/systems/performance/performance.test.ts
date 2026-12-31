@@ -94,6 +94,7 @@ describe('presets and settings', () => {
   it('get cheaper as the level drops', () => {
     expect(QUALITY_PRESETS[0].pixelRatio).toBeLessThan(QUALITY_PRESETS[2].pixelRatio)
     expect(QUALITY_PRESETS[0].residentRange).toBeLessThan(QUALITY_PRESETS[2].residentRange)
+    expect([0, 1, 2].map((l) => QUALITY_PRESETS[l as 0 | 1 | 2].creatureLight)).toEqual([0, 1, 2])
     expect(QUALITY_PRESETS[0].shadows).toBe(false)
     expect(QUALITY_PRESETS[2].shadows).toBe(true)
   })
