@@ -40,6 +40,7 @@ export class SocialManager {
         grid: systems.park.serialize(),
         roster: systems.roster.serialize(),
         railway: systems.railway.getOwn().serialize(),
+        train: systems.train?.getOwnProgress(),
       }),
       onVisitorArrived: () => systems.ui.showToast('🏡 Your friend is visiting your park', 4000),
       onVisitorLeft: () => systems.ui.showToast('🏡 Your friend left your park'),

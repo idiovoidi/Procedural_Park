@@ -668,6 +668,28 @@ export const GAME_CONFIG = {
   },
 
   /**
+   * The park train. Distances are metres along the rails and speeds are at the default train speed;
+   * a faster or slower setting plays the same motion faster or slower.
+   */
+  TRAIN: {
+    /** Speed on the open line, and how briskly it gets there and slows for a bend or a halt. */
+    CRUISE: 7,
+    PULL_AWAY: 1.1,
+    BRAKE: 1.2,
+    /** Braking for someone on the line. */
+    HARD_BRAKE: 4,
+    /** Sideways pull allowed in a bend, in m/s². Only the sharper bends slow it down. */
+    BEND_GRIP: 6,
+    DWELL_SECONDS: 8,
+    /** Gap left to whoever is on the line, and how far to the side of the rails still counts. */
+    KEEP_CLEAR: 1.8,
+    HALF_WIDTH: 1.25,
+    /** How far ahead it looks, and how fast a creature trots off the line, in metres a second. */
+    LOOK_AHEAD: 16,
+    STEP_ASIDE: 2.6,
+  },
+
+  /**
    * Park tiers (GDD 15.1). A park reaches a tier once it meets every threshold of that tier:
    * net worth (coins plus what the creatures would sell for), species owned at some point
    * (from the codex) and pens built. A tier, once reached, is never lost. Settler is the start.
