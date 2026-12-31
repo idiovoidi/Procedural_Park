@@ -257,15 +257,16 @@ coins into one hire or one training. Medians over 8 seeds and 12 simulated hours
 
 | Measure | Without | With employees |
 | --- | --- | --- |
-| Profit after food and wages, before hiring and training | 322,000 | 1,337,000 |
-| Profit in hour 2, 4, 8 and 12 (thousands) | 22, 27, 17, 13 | 64, 100, 122, 120 |
-| Spent on hiring and training | 0 | 1,231,000 |
-| Legend reached at minute | 210 | 117 |
-| Coins in hand at the end | 273,000 | 77,000 |
-| Most starving on any seed | 0.1% | 1.7% |
+| Profit after food and wages, before hiring and training | 322,000 | 1,169,000 |
+| Profit in hour 2, 4, 8 and 12 (thousands) | 22, 27, 17, 13 | 61, 105, 110, 122 |
+| Spent on hiring and training in 20 hours | 0 | 1,942,000 |
+| Legend reached at minute | 210 | 109 |
+| Coins in hand after 12 hours | 273,000 | 79,000 |
+| Most starving on any seed | 0.1% | 0.6% |
 
 How steeply training gets dearer decides the late game. Profit in one hour at hours 4, 8, 12 and 20,
-median of 6 seeds, in thousands:
+median of 6 seeds, in thousands (measured before a last fix to how keepers shop, which moved the
+chosen row by up to a tenth):
 
 | Price and practice growth a level, bonus a level | 4 h | 8 h | 12 h | 20 h |
 | --- | --- | --- | --- | --- |

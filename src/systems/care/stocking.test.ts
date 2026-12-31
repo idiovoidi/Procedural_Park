@@ -82,6 +82,27 @@ describe('a keeper stocking a pen', () => {
     expect(result.fromBag[liked]).toBeGreaterThan(0)
   })
 
+  it('does not switch to a dear food because a little of it is in the bag', () => {
+    const grazers = [genome({ archetype: 'aerial' }), genome({ archetype: 'aerial' })]
+    const plain = setup(grazers)
+    const tempted = setup(grazers)
+    for (const id of Object.keys(PRICES)) tempted.food.set(id, 2)
+    for (let i = 0; i < 5; i++) {
+      plain.round()
+      tempted.round()
+    }
+    expect(tempted.coins()).toBeGreaterThanOrEqual(plain.coins())
+  })
+
+  it('falls back on the bag when there are no coins', () => {
+    const grazer = genome()
+    const s = setup([grazer], 0)
+    const liked = getCreatureEconomyProfile(grazer).diet[0].foodId
+    s.food.set(liked, 3)
+    s.round()
+    expect(s.care.getTroughFood(s.penId)[liked]).toBeCloseTo(3)
+  })
+
   it('clears out food that nobody living there eats, back into the bag', () => {
     const grazer = genome()
     const s = setup([grazer])

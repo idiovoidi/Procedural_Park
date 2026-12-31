@@ -23,9 +23,10 @@ menu, `2`). Numbers: `GAME_CONFIG.ECONOMY.STAFF`.
 
 ## Keepers and food
 
-A keeper uses the bag first, then buys whatever feeds each resident cheapest, so every creature in a
-mixed pen has something it can eat. In a pen too small for that they buy better food that takes less
-room. Food that nobody in the pen eats goes back in the bag.
+A keeper gives each resident the food that costs least to feed it with, so everyone in a mixed pen has
+something it can eat. Food in the bag is free, so it goes first whenever there is enough of it to
+matter. In a pen too small for that they buy better food that takes less room. Food that nobody in the
+pen eats goes back in the bag. With no coins left, the pen gets whatever the bag has.
 
 ## Levels, and the late game
 

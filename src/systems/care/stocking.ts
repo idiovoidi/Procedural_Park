@@ -97,18 +97,20 @@ export function keepStocked(
   const capacity = care.getTroughCapacity(penId) + care.getHopperCapacity(penId)
   if (residents.length === 0 || care.getTroughCapacity(penId) === 0) return result
 
+  const have = (id: string) =>
+    (care.getTroughFood(penId)[id] ?? 0) + (care.getHopperFood(penId)[id] ?? 0)
   const sum = (list: Map<string, number>) => [...list.values()].reduce((a, b) => a + b, 0)
-  let target = shoppingList(residents, bag, shelf, KEEPER_MIN_EFFICIENCY)
+  const owned = new Map(bag.getInventory().map((i) => [i.id, Math.floor(i.quantity)]))
+  for (const id of stored(care, penId)) owned.set(id, (owned.get(id) ?? 0) + have(id))
+  let target = shoppingList(residents, owned, shelf, KEEPER_MIN_EFFICIENCY)
   // A poor match takes many servings: in a pen too small to hold them, buy better food instead.
   if ((sum(target) / BUY_CYCLES_AHEAD) * LEAST_CYCLES_HELD > capacity) {
-    target = shoppingList(residents, bag, shelf, STOCK_MIN_EFFICIENCY)
+    target = shoppingList(residents, owned, shelf, STOCK_MIN_EFFICIENCY)
   }
   const total = sum(target)
   const share = Math.min(1, capacity / Math.max(1, total))
   for (const [id, need] of target) target.set(id, need * share)
 
-  const have = (id: string) =>
-    (care.getTroughFood(penId)[id] ?? 0) + (care.getHopperFood(penId)[id] ?? 0)
   const wanted = new Set(wantedFoods(residents, KEEPER_MIN_EFFICIENCY))
   const missing = [...target].reduce((n, [id, need]) => n + Math.max(0, need - have(id)), 0)
   let short = missing - roomFor(care, penId)
@@ -132,33 +134,38 @@ export function keepStocked(
     result.bought[id] = care.stock(penId, id, qty)
     result.coinsSpent += qty * price
   }
+  // No coins for all of that: whatever is in the bag that they will eat at all.
+  if (care.getTroughTotal(penId) < 1) {
+    for (const id of wanted) fromBag(care, penId, bag, id, Infinity, result)
+  }
   return result
 }
 
-/** Servings of each food the residents will eat over the next few cycles. */
+/**
+ * Servings of each food the residents will eat over the next few cycles, choosing for each the
+ * one that costs least. Food that already lies in the pen or the bag is free, but only when there
+ * is enough of it: a few leftovers must not talk a keeper into buying more of something dear.
+ */
 function shoppingList(
   residents: ReadonlyArray<Resident>,
-  bag: FoodBag,
+  owned: ReadonlyMap<string, number>,
   shelf: StoreShelf,
   least: number
 ): Map<string, number> {
-  const inBag = new Set(
-    bag
-      .getInventory()
-      .filter((i) => i.quantity >= 1)
-      .map((i) => i.id)
-  )
+  const free = new Map(owned)
   const list = new Map<string, number>()
   for (const c of residents) {
     const options = goodFoods(c, least)
       .map((d) => {
-        const servings = getFoodPerCycle(c.genome, d.efficiency)
-        const price = inBag.has(d.foodId) ? 0 : (shelf.priceOf(d.foodId) ?? Infinity)
-        return { id: d.foodId, servings, cost: servings * price }
+        const servings = getFoodPerCycle(c.genome, d.efficiency) * BUY_CYCLES_AHEAD
+        const covered = (free.get(d.foodId) ?? 0) >= servings
+        const cost = covered ? 0 : servings * (shelf.priceOf(d.foodId) ?? Infinity)
+        return { id: d.foodId, servings, cost }
       })
       .sort((a, b) => a.cost - b.cost || a.servings - b.servings)
     const { id, servings } = options[0]
-    list.set(id, (list.get(id) ?? 0) + servings * BUY_CYCLES_AHEAD)
+    list.set(id, (list.get(id) ?? 0) + servings)
+    free.set(id, Math.max(0, (free.get(id) ?? 0) - servings))
   }
   return list
 }
