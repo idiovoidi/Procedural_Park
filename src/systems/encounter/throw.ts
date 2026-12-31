@@ -1,11 +1,13 @@
 /**
- * The flight of a thrown crate. The line shown while aiming and the throw itself take the same
- * steps, so the crate goes exactly where the line said (unless the creature has moved).
+ * The flight of a thrown crate, a net or a dart. The line shown while aiming and the throw itself
+ * take the same steps, so it goes exactly where the line said (unless the creature has moved).
  */
 
 import { ENCOUNTER } from '@core/constants/encounter-config'
 
-const { THROW } = ENCOUNTER
+const { THROW, FLIGHT } = ENCOUNTER
+
+export type Missile = keyof typeof FLIGHT
 
 export interface Point3 {
   x: number
@@ -14,6 +16,7 @@ export interface Point3 {
 }
 
 export interface Flight {
+  what: Missile
   at: Point3
   velocity: Point3
   seconds: number
@@ -30,12 +33,13 @@ export interface Body {
 }
 
 /** Throw from `from` along `look` (a unit vector), lifted by the loft. */
-export function launch(from: Point3, look: Point3): Flight {
+export function launch(from: Point3, look: Point3, what: Missile = 'crate'): Flight {
   const flat = Math.hypot(look.x, look.z)
-  const pitch = Math.min(1.45, Math.atan2(look.y, flat) + THROW.LOFT_RAD)
+  const pitch = Math.min(1.45, Math.atan2(look.y, flat) + FLIGHT[what].LOFT_RAD)
   const along = flat > 1e-6 ? 1 / flat : 0
-  const v = THROW.SPEED_M_S
+  const v = FLIGHT[what].SPEED_M_S
   return {
+    what,
     at: { ...from },
     velocity: {
       x: look.x * along * Math.cos(pitch) * v,
@@ -46,10 +50,10 @@ export function launch(from: Point3, look: Point3): Flight {
   }
 }
 
-function touches(p: Point3, body: Body): boolean {
-  const reach = body.radius + THROW.ASSIST_M
+function touches(p: Point3, body: Body, assist: number): boolean {
+  const reach = body.radius + assist
   if (Math.hypot(p.x - body.x, p.z - body.z) > reach) return false
-  return p.y > body.low - THROW.ASSIST_M && p.y < body.high + THROW.ASSIST_M
+  return p.y > body.low - assist && p.y < body.high + assist
 }
 
 export type Landing<T> = { on: 'creature'; target: T } | { on: 'ground' } | { on: 'nothing' }
@@ -62,12 +66,14 @@ export function flyStep<T>(
 ): Landing<T> | null {
   const dt = THROW.STEP_S
   const { at, velocity } = flight
+  const { GRAVITY_M_S2: g, ASSIST_M: assist } = FLIGHT[flight.what]
   at.x += velocity.x * dt
-  at.y += velocity.y * dt - 0.5 * THROW.GRAVITY_M_S2 * dt * dt
+  at.y += velocity.y * dt - 0.5 * g * dt * dt
   at.z += velocity.z * dt
-  velocity.y -= THROW.GRAVITY_M_S2 * dt
+  velocity.y -= g * dt
   flight.seconds += dt
-  for (const [target, body] of bodies) if (touches(at, body)) return { on: 'creature', target }
+  for (const [target, body] of bodies)
+    if (touches(at, body, assist)) return { on: 'creature', target }
   const ground = groundAt(at.x, at.z)
   if (at.y <= ground) {
     at.y = ground
@@ -87,9 +93,10 @@ export function predict<T>(
   look: Point3,
   groundAt: (x: number, z: number) => number,
   bodies: ReadonlyArray<readonly [T, Body]>,
+  what: Missile = 'crate',
   every = 2
 ): Path<T> {
-  const flight = launch(from, look)
+  const flight = launch(from, look, what)
   const points: Point3[] = [{ ...flight.at }]
   for (let i = 1; ; i++) {
     const landing = flyStep(flight, groundAt, bodies)

@@ -4,9 +4,12 @@
  * at the start.
  */
 
+export { type Landed, partnerStrikes, wildStrikes } from './blows'
 export type { CatchState, CrateRoll } from './chance'
 export { catchChance, chanceWord, crateCost, rollCrate } from './chance'
-export type { Body, Flight, Landing, Path, Point3 } from './throw'
+export type { PartnerDoing, PartnerEvent, PartnerSenses } from './partner'
+export { fightingWorth, Partner } from './partner'
+export type { Body, Flight, Landing, Missile, Path, Point3 } from './throw'
 export { flyStep, launch, predict } from './throw'
-export type { Mood, Move, Senses, Spot, WildEvent } from './wild'
-export { WildOne } from './wild'
+export type { Foe, Mood, Move, Senses, Spot, WildEvent } from './wild'
+export { REACH_M, WildOne } from './wild'

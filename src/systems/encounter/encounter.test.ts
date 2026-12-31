@@ -31,6 +31,7 @@ const state = (changes: Partial<CatchState> = {}): CatchState => ({
   trust: 0,
   unseen: false,
   winded: false,
+  netted: false,
   wornOut: false,
   breakouts: 0,
   spooked: false,
@@ -179,6 +180,7 @@ describe('a wild creature', () => {
       player,
       running: false,
       threat: true,
+      foe: null,
       canStand: () => true,
     }
     const seen: string[] = []

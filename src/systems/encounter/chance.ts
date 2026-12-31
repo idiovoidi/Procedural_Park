@@ -19,6 +19,7 @@ export interface CatchState {
   /** It hasn't noticed the player. */
   unseen: boolean
   winded: boolean
+  netted: boolean
   wornOut: boolean
   breakouts: number
   spooked: boolean
@@ -35,6 +36,7 @@ export function catchChance(genome: Genome, state: CatchState): number {
     CATCH.TRUST * share(state.trust) +
     (state.unseen ? CATCH.UNSEEN : 0) +
     (state.winded ? CATCH.WINDED : 0) +
+    (state.netted ? CATCH.NETTED : 0) +
     (state.wornOut ? CATCH.WORN_OUT : 0)
   const chance =
     sum *

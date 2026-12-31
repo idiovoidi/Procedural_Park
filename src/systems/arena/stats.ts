@@ -88,6 +88,30 @@ export function deriveCombatStats(g: Genome): CombatStats {
   }
 }
 
+export interface Blow {
+  /** 0..1 rolls. */
+  dodge: number
+  crit: number
+  /** Its very first hit of this fight. */
+  first?: boolean
+  /** Anything else that makes this hit count for more or less. */
+  share?: number
+}
+
+/** What one hit takes, in the arena or out in the wild. Null when it is dodged. */
+export function strikeDamage(
+  from: CombatStats,
+  to: CombatStats,
+  { dodge, crit, first = false, share = 1 }: Blow
+): { damage: number; crit: boolean } | null {
+  if (dodge < to.dodge) return null
+  const lucky = crit < from.crit
+  let damage = from.damage * share * typeMultiplier(from.archetype, to.archetype)
+  if (first) damage *= 1 + from.firstStrike
+  if (lucky) damage *= A.CRIT_MULTIPLIER
+  return { damage: Math.max(1, Math.round(damage * to.damageTaken)), crit: lucky }
+}
+
 /** Damage multiplier of an attacker's archetype against a defender's. */
 export function typeMultiplier(attacker: Archetype, defender: Archetype): number {
   const i = ARCHETYPE_WHEEL.indexOf(attacker)

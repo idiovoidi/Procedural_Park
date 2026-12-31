@@ -12,7 +12,7 @@ import { type CombatStats, deriveCombatStats } from '@systems/arena'
 import type { Genome } from '@systems/creatures/genome'
 import type { CatchState } from './chance'
 
-const { MOOD, STRENGTH } = ENCOUNTER
+const { MOOD, STRENGTH, FIGHT, KIT } = ENCOUNTER
 
 export type Mood =
   /** Busy with its own things. */
@@ -23,6 +23,10 @@ export type Mood =
   /** About to charge: the moment to step aside. */
   | 'windup'
   | 'charging'
+  /** Trading blows with the player's own creature. */
+  | 'fighting'
+  /** Held down by a net. */
+  | 'netted'
   /** Catching its breath after a charge that missed. */
   | 'winded'
   | 'wornOut'
@@ -34,6 +38,11 @@ export interface Spot {
   z: number
 }
 
+/** A creature to reckon with: where it is, and how far it reaches. */
+export interface Foe extends Spot {
+  reach: number
+}
+
 export interface Senses {
   /** Where it is, and which way it faces (radians, 0 along +z, as creatures turn). */
   self: Spot
@@ -42,6 +51,8 @@ export interface Senses {
   running: boolean
   /** The player is holding a crate, or a fight is on. */
   threat: boolean
+  /** The player's creature, if it is coming for this one. */
+  foe: Foe | null
   /** Whether it could stand there (not water, a fence or a wall). */
   canStand: (x: number, z: number) => boolean
 }
@@ -63,6 +74,9 @@ export type WildEvent =
   | 'noticed'
   | 'fled'
   | 'windup'
+  /** Its blow lands on the foe, if that is still in reach. */
+  | 'struck'
+  | 'freed'
   | 'charged'
   | 'bumped'
   | 'dodged'
@@ -70,9 +84,29 @@ export type WildEvent =
   | 'gotUp'
   | 'settled'
 
-const angleTo = (from: Spot, to: Spot): number => Math.atan2(to.x - from.x, to.z - from.z)
-const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a))
-const between = (a: Spot, b: Spot): number => Math.hypot(a.x - b.x, a.z - b.z)
+export const angleTo = (from: Spot, to: Spot): number => Math.atan2(to.x - from.x, to.z - from.z)
+export const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a))
+export const between = (a: Spot, b: Spot): number => Math.hypot(a.x - b.x, a.z - b.z)
+
+/** How much further bigger creatures reach, from their middle. */
+export const REACH_M = { tiny: 0.25, small: 0.4, medium: 0.7, large: 1.1, huge: 1.6 } as const
+
+/** Seconds between two strikes of a creature. */
+export function strikeEvery(stats: CombatStats): number {
+  const s = FIGHT.STRIKE_BASE_S - FIGHT.STRIKE_PER_SPEED_S * stats.speed
+  return Math.min(FIGHT.STRIKE_MAX_S, Math.max(FIGHT.STRIKE_MIN_S, s))
+}
+
+/** The heading nearest to `heading` that is clear to walk, or null if boxed in. */
+export function clearWay(self: Spot, heading: number, canStand: Senses['canStand']): number | null {
+  const turn = DETOURS.find((t) =>
+    canStand(
+      self.x + Math.sin(heading + t) * LOOK_AHEAD_M,
+      self.z + Math.cos(heading + t) * LOOK_AHEAD_M
+    )
+  )
+  return turn === undefined ? null : heading + turn
+}
 
 /** Ways round something in the path, nearest to straight on first. */
 const DETOURS = [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, Math.PI]
@@ -92,6 +126,10 @@ export class WildOne {
   private pace = 0
   private breakouts = 0
   private spooked = 0
+  private drowsy = 0
+  private strikeIn = 0
+  private lunge = 0
+  private foe: Foe | null = null
   private thrown = 0
   private events: WildEvent[] = []
 
@@ -114,6 +152,15 @@ export class WildOne {
     return this.spooked > 0
   }
 
+  public isDrowsy(): boolean {
+    return this.drowsy > 0
+  }
+
+  /** Held or out of breath: every hit counts for more. */
+  public isOpen(): boolean {
+    return this.mood === 'winded' || this.mood === 'netted'
+  }
+
   /** Nothing left to remember: as good as a creature that was never bothered. */
   public isSettled(): boolean {
     return this.mood === 'calm' && this.strength >= this.stats.maxHp && this.spooked <= 0
@@ -126,6 +173,7 @@ export class WildOne {
       trust,
       unseen: this.mood === 'calm',
       winded: this.mood === 'winded',
+      netted: this.mood === 'netted',
       wornOut: this.mood === 'wornOut',
       breakouts: this.breakouts,
       spooked: this.spooked > 0,
@@ -144,12 +192,33 @@ export class WildOne {
   /** Take `damage` from its strength. Returns what it really lost. */
   public hurt(damage: number, from: Spot, self: Spot): number {
     if (!Number.isFinite(damage) || damage <= 0) return 0
-    if (this.mood === 'crated' || this.mood === 'wornOut') return 0
+    if (!this.canBeHurt()) return 0
     const lost = Math.min(this.strength, damage)
     this.strength -= lost
     this.sinceHurt = 0
     if (this.strength <= 0) this.enter('wornOut', STRENGTH.WORN_OUT_S)
     else if (this.mood === 'calm' || this.mood === 'wary') this.react(from, self)
+    return lost
+  }
+
+  private canBeHurt(): boolean {
+    return this.mood !== 'crated' && this.mood !== 'wornOut'
+  }
+
+  /** A net lands on it. False if there is nothing to hold. */
+  public net(): boolean {
+    if (!this.canBeHurt()) return false
+    const { size, temperament } = this.genome
+    // The more worn it is, the longer it takes to struggle free
+    const weak = 1.4 - 0.4 * this.getStrength()
+    this.enter('netted', KIT.NET_S * KIT.NET_SIZE[size] * KIT.NET_TEMPERAMENT[temperament] * weak)
+    return true
+  }
+
+  /** A sleep dart: saps some strength and slows it for a while. Returns what it lost. */
+  public dart(from: Spot, self: Spot): number {
+    const lost = this.hurt(this.stats.maxHp * KIT.DART_SAPS[this.genome.size], from, self)
+    if (lost > 0) this.drowsy = KIT.DROWSY_S
     return lost
   }
 
@@ -187,6 +256,9 @@ export class WildOne {
     this.sinceHurt += dt
     this.sinceCharge += dt
     this.spooked = Math.max(0, this.spooked - dt)
+    this.drowsy = Math.max(0, this.drowsy - dt)
+    this.strikeIn -= dt * (this.drowsy > 0 ? KIT.DROWSY_STRIKES : 1)
+    this.foe = s.foe
     const distance = between(s.self, s.player)
     const toPlayer = angleTo(s.self, s.player)
     let face = toPlayer
@@ -199,7 +271,8 @@ export class WildOne {
 
       case 'calm':
         this.regain(dt)
-        if (s.threat && this.notices(s, distance)) this.notice(s.player, s.self)
+        if (s.foe && between(s.self, s.foe) < FIGHT.NOTICE_M) this.react(s.foe, s.self)
+        else if (s.threat && this.notices(s, distance)) this.notice(s.player, s.self)
         return { heading: s.facing, pace: 0, face: s.facing, crouch: 0, tired: 0 }
 
       case 'wornOut':
@@ -221,6 +294,42 @@ export class WildOne {
         if (this.timer <= 0) this.enter('wary', this.patience())
         break
 
+      case 'netted':
+        crouch = 0.7
+        tired = 0.3
+        face = s.facing
+        if (this.timer > 0) break
+        this.events.push('freed')
+        this.react(s.player, s.self)
+        break
+
+      case 'fighting': {
+        const { foe } = s
+        if (!foe) {
+          this.enter('wary', this.patience())
+          break
+        }
+        face = angleTo(s.self, foe)
+        this.heading = face
+        crouch = 0.15
+        const gap = between(s.self, foe) - foe.reach - REACH_M[this.genome.size]
+        this.lunge = Math.max(0, this.lunge - dt)
+        this.pace =
+          this.lunge > 0 ? FIGHT.LUNGE_SPEED : gap > FIGHT.REACH_M ? this.topPace() * 0.7 : 0
+        if (this.pace > 0) this.heading = clearWay(s.self, face, s.canStand) ?? face
+        if (this.strikeIn <= 0 && gap <= FIGHT.REACH_M + 0.2) {
+          this.strikeIn = strikeEvery(this.stats) * FIGHT.TEMPERAMENT[this.genome.temperament]
+          this.lunge = FIGHT.LUNGE_S
+          this.events.push('struck')
+        } else if (
+          this.isFierce() &&
+          distance < MOOD.CHARGE_FROM_M &&
+          this.sinceCharge > FIGHT.CHARGE_PLAYER_EVERY_S
+        )
+          this.windUp()
+        break
+      }
+
       case 'windup':
         this.pace = 0
         crouch = 0.55
@@ -238,7 +347,7 @@ export class WildOne {
         const steer = MOOD.CHARGE_STEER * dt
         this.heading += Math.max(-steer, Math.min(steer, off))
         face = this.heading
-        const hit = distance < MOOD.BUMP_M + this.reach()
+        const hit = distance < MOOD.BUMP_M + this.bumpReach()
         const past = Math.abs(off) > Math.PI / 2
         const blocked = !s.canStand(
           s.self.x + Math.sin(this.heading) * LOOK_AHEAD_M,
@@ -254,17 +363,14 @@ export class WildOne {
       }
 
       case 'fleeing': {
-        // Away from the player, round whatever is in the way
-        const away = angleTo(s.player, s.self)
+        // Away from whoever is closest, round whatever is in the way
+        const { foe } = s
+        const from = foe && between(foe, s.self) < distance ? foe : s.player
+        const away = angleTo(from, s.self)
         this.heading += wrap(away - this.heading) * Math.min(1, dt * 2)
-        const clear = DETOURS.find((turn) =>
-          s.canStand(
-            s.self.x + Math.sin(this.heading + turn) * LOOK_AHEAD_M,
-            s.self.z + Math.cos(this.heading + turn) * LOOK_AHEAD_M
-          )
-        )
-        if (clear === undefined) this.pace = 0
-        else this.heading += clear
+        const clear = clearWay(s.self, this.heading, s.canStand)
+        if (clear === null) this.pace = 0
+        else this.heading = clear
         face = this.heading
         tired = 0.5 * (1 - this.getStrength())
         if (this.timer <= 0 || distance > MOOD.SAFE_M) this.enter('wary', this.patience())
@@ -276,6 +382,10 @@ export class WildOne {
         this.pace = 0
         tired = 0.6 * (1 - this.getStrength())
         crouch = 0.12
+        if (s.foe && between(s.self, s.foe) < FIGHT.NOTICE_M) {
+          this.react(s.foe, s.self)
+          break
+        }
         const bothered = s.threat && distance < this.noticeRange() * 1.4
         this.quiet = bothered ? 0 : this.quiet + dt
         if (this.quiet >= MOOD.CALM_AFTER_S) {
@@ -286,7 +396,9 @@ export class WildOne {
         break
       }
     }
-    return { heading: this.heading, pace: this.pace, face, crouch, tired }
+    const pace = this.pace * (this.drowsy > 0 ? KIT.DROWSY_PACE : 1)
+    if (this.drowsy > 0) tired = Math.max(tired, 0.5)
+    return { heading: this.heading, pace, face, crouch, tired }
   }
 
   /** Patience has run out. */
@@ -299,27 +411,39 @@ export class WildOne {
       this.flee(s.player, s.self, MOOD.SKIP_S)
       this.heading += side * 1.1
     } else if (temperament === 'curious') this.timer = this.patience()
-    else if (distance < MOOD.CHARGE_FROM_M && this.sinceCharge > MOOD.CHARGE_AGAIN_S) {
-      this.enter('windup', MOOD.WINDUP_S)
-      this.events.push('windup')
-    }
+    else if (distance < MOOD.CHARGE_FROM_M && this.sinceCharge > MOOD.CHARGE_AGAIN_S) this.windUp()
   }
 
-  /** Hit, boxed in or woken: the gentle run, the fierce turn on you. */
-  private react(player: Spot, self: Spot): void {
+  private isFierce(): boolean {
     const { temperament } = this.genome
-    const fierce = temperament === 'aggressive' || temperament === 'territorial'
-    if (fierce && this.spooked <= 0 && between(player, self) < MOOD.CHARGE_FROM_M) {
-      this.enter('windup', MOOD.WINDUP_S)
-      this.events.push('windup')
-    } else this.flee(player, self, MOOD.FLEE_S)
+    return temperament === 'aggressive' || temperament === 'territorial'
+  }
+
+  private windUp(): void {
+    this.enter('windup', MOOD.WINDUP_S)
+    this.events.push('windup')
+  }
+
+  /** As fast as it can go. */
+  private topPace(): number {
+    return MOOD.FLEE_BASE + MOOD.FLEE_PER_SPEED * this.stats.speed
+  }
+
+  /** Hit, boxed in or woken: against a foe all but the shy fight; else the gentle run, the fierce turn on you. */
+  private react(player: Spot, self: Spot): void {
+    const calm = this.spooked <= 0 && this.genome.temperament !== 'shy'
+    if (calm && this.foe) {
+      this.enter('fighting', 0)
+      this.strikeIn = Math.max(this.strikeIn, 0.6)
+    } else if (calm && this.isFierce() && between(player, self) < MOOD.CHARGE_FROM_M) this.windUp()
+    else this.flee(player, self, MOOD.FLEE_S)
   }
 
   private flee(player: Spot, self: Spot, seconds: number): void {
     this.enter('fleeing', seconds)
     this.heading = angleTo(player, self)
     const spent = 0.6 + 0.4 * this.getStrength()
-    this.pace = (MOOD.FLEE_BASE + MOOD.FLEE_PER_SPEED * this.stats.speed) * spent
+    this.pace = this.topPace() * spent
     this.events.push('fled')
   }
 
@@ -344,9 +468,9 @@ export class WildOne {
     return this.spooked > 0 ? 0.4 : MOOD.PATIENCE_S[this.genome.temperament]
   }
 
-  /** Bigger creatures hit from further off. */
-  private reach(): number {
-    return { tiny: 0, small: 0.15, medium: 0.4, large: 0.8, huge: 1.3 }[this.genome.size]
+  /** Bigger creatures bump you from further off. */
+  private bumpReach(): number {
+    return REACH_M[this.genome.size] - REACH_M.tiny
   }
 
   private regain(dt: number): void {
