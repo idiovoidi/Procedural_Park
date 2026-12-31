@@ -62,9 +62,14 @@ test('visit the Kinlands, read a story stone, crate a creature, and come back to
   const spared = await page.evaluate(async () => {
     const s = sys()
     const session = s.kinlands.getSession()
-    for (const { creature, campId } of session.getHerd().list()) {
-      const camp = session.getWorld().state.camps.find((c: { id: number }) => c.id === campId)
-      if (camp.members.length < 5) continue
+    const { camps } = session.getWorld().state
+    const size = (id: number) =>
+      camps.find((c: { id: number }) => c.id === id)?.members.length ?? 0
+    // The biggest camp: a small one may lose somebody on a slow machine before the crate is shut,
+    // and then the game rightly won't let another go
+    const [body] = [...session.getHerd().list()].sort((a, b) => size(b.campId) - size(a.campId))
+    if (body && size(body.campId) >= 5) {
+      const { creature } = body
       const system = s.capture.getSystem()
       for (let i = 0; i < 80; i++) system.feed(creature, 'berry')
       // Right beside it, and as soon as we are there: the herd is on the move
