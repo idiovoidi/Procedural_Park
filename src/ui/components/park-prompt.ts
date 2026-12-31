@@ -24,14 +24,21 @@ export type PromptView =
       actions: PromptAction[]
     }
   | { kind: 'hint'; text: string; keys: string[] }
+  /** Something to use, by key or by pressing the line itself. */
+  | { kind: 'use'; key: string; text: string }
 
 export class ParkPrompt {
   private readonly node: HTMLDivElement
   private last = ''
+  /** The `use` line was pressed. */
+  public onUse: () => void = () => {}
 
   constructor() {
     this.node = el('div', 'hidden')
     this.node.id = 'park-prompt'
+    this.node.addEventListener('click', () => {
+      if (this.node.classList.contains('usable')) this.onUse()
+    })
     document.body.append(this.node)
   }
 
@@ -40,7 +47,15 @@ export class ParkPrompt {
     if (signature === this.last) return
     this.last = signature
     this.node.classList.toggle('hidden', view === null)
+    this.node.classList.toggle('usable', view?.kind === 'use')
     if (!view) return
+
+    if (view.kind === 'use') {
+      const line = el('div', 'pp-use')
+      line.append(keyCap(view.key), view.text)
+      this.node.replaceChildren(line)
+      return
+    }
 
     if (view.kind === 'hint') {
       const line = el('div')

@@ -458,7 +458,8 @@ export class Encounter {
     this.clock += dt
     this.hands.update(dt)
     const { camera, input } = this.deps
-    if (this.out && (camera.getMode() !== 'freeroam' || input.isBuilding())) this.putAway()
+    if (this.out && (camera.getMode() !== 'freeroam' || input.getPadLayout() !== 'walk'))
+      this.putAway()
     this.moveWild(dt)
     this.moveCompanion(dt)
     this.moveNets(dt)

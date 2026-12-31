@@ -1,0 +1,211 @@
+/* The menu beside the globe, and the light that carries the player off. Loaded with the menu. */
+#world-picker {
+  cursor: grab;
+}
+#world-picker:active {
+  cursor: grabbing;
+}
+#world-picker .board {
+  width: min(372px, 100%);
+  cursor: default;
+}
+.wp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wp-head h3 {
+  margin: 0;
+  color: var(--world);
+  font-size: 25px;
+  text-align: center;
+}
+.wp-step {
+  width: 40px;
+  padding: 0 0 3px;
+  font-size: 24px;
+  line-height: 1;
+}
+.wp-about {
+  margin: 10px 0 14px;
+}
+.wp-mix {
+  display: flex;
+  gap: 3px;
+  height: 9px;
+}
+.wp-mix i {
+  flex: 1 1 0;
+  border-radius: 3px;
+}
+.wp-mix-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-top: 6px;
+  font-size: 13.5px;
+}
+.wp-mix-names span::first-letter {
+  text-transform: uppercase;
+}
+.wp-mix-names span::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--kind);
+}
+.wp-mix i {
+  background: var(--kind);
+}
+[data-kind="terrestrial"] {
+  --kind: #c59a62;
+}
+[data-kind="aerial"] {
+  --kind: #ffb0d3;
+}
+[data-kind="aquatic"] {
+  --kind: #58b6e6;
+}
+[data-kind="ethereal"] {
+  --kind: #b9a2ff;
+}
+[data-kind="crystalline"] {
+  --kind: #7fe6dc;
+}
+.wp-card .wp-facts,
+.wp-card .wp-steps {
+  display: grid;
+  gap: 5px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.wp-facts {
+  color: var(--lichen);
+}
+.wp-steps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--warn);
+}
+.wp-steps li.done {
+  color: var(--good);
+}
+.wp-card > .btn {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 16px;
+  font-size: 17px;
+}
+.wp-card > .tag {
+  margin: 16px 0 0;
+}
+.wp-places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.wp-place {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 3px 11px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.wp-place i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--own);
+}
+.wp-place .icon {
+  width: 13px;
+  height: 13px;
+}
+.wp-place.locked {
+  color: var(--lichen);
+}
+.wp-place:hover {
+  background: var(--pine-raised);
+}
+.wp-place.chosen {
+  border-color: var(--own);
+  background: var(--pine-high);
+  color: var(--bone);
+}
+html.fit-narrow #world-picker {
+  align-items: flex-end;
+  justify-content: center;
+  padding: 10px;
+}
+html.fit-narrow #world-picker .board {
+  width: 100%;
+  max-height: 60vh;
+}
+html.fit-narrow #world-picker .board-header {
+  padding: 6px 8px 5px 14px;
+}
+html.fit-narrow #world-picker .board-header h2 {
+  font-size: 18px;
+}
+html.fit-narrow #world-picker .board-body {
+  display: flex;
+  flex-direction: column-reverse;
+  padding: 8px 14px 14px;
+}
+html.fit-narrow .wp-places {
+  flex: none;
+  flex-wrap: nowrap;
+  margin: 0 0 10px;
+  padding: 0 0 8px;
+  border-top: 0;
+  overflow-x: auto;
+}
+html.fit-narrow .wp-place {
+  flex: none;
+}
+html.fit-narrow .wp-about {
+  margin: 6px 0 10px;
+}
+/* Thumbs are for the globe now. */
+body:has(.see-through:not(.hidden)) #touch-controls {
+  visibility: hidden;
+}
+html.fit-short:not(.fit-narrow) #world-picker {
+  padding: 8px;
+}
+html.fit-short:not(.fit-narrow) #world-picker .board {
+  max-height: 100%;
+}
+
+/* The light that carries the player to another world. */
+#world-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 1600;
+  background: radial-gradient(
+    circle,
+    #fff,
+    color-mix(in srgb, var(--world) 70%, #fff) 45%,
+    var(--world)
+  );
+  opacity: 0;
+  pointer-events: none;
+}
+#world-veil.lifting {
+  transition: opacity 0.9s ease-in;
+}

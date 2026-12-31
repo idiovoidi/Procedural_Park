@@ -1,10 +1,11 @@
 import { createRng } from '@systems/terrain/noise-utils'
-import type * as THREE from 'three'
+import * as THREE from 'three'
 import { plantMaterial } from './plant-material'
-import { buildCrystals, buildRock, type RockShape } from './rocks'
+import { buildBasalt, buildCrystals, buildRock, buildVent, type RockShape } from './rocks'
 import { surfaceMaterial } from './surface-material'
 import { buildBush, buildTree, type TreeKind } from './trees'
 import {
+  buildEmberleaf,
   buildFern,
   buildFlowers,
   buildLilyPads,
@@ -26,6 +27,11 @@ export type PropKind =
   | RockShape
   | `dark-${RockShape}`
   | 'crystal'
+  | 'snow-bush'
+  | 'emberleaf'
+  | 'ice'
+  | 'basalt'
+  | 'vent'
 
 export interface PropDef {
   variants: number
@@ -59,6 +65,7 @@ const rock = (shape: RockShape, dark: boolean): PropDef => ({
   material: 'surface',
 })
 
+const SNOW = new THREE.Color(1.2, 1.28, 1.38)
 const CRYSTAL_HUES = [0.5, 0.77, 0.88, 0.58]
 
 const DEFS: Record<PropKind, PropDef> = {
@@ -68,6 +75,10 @@ const DEFS: Record<PropKind, PropDef> = {
   blossom: tree('blossom', 2),
   willow: tree('willow', 2),
   dead: tree('dead', 2),
+  'snow-pine': tree('snow-pine', 3),
+  charred: tree('charred', 3),
+  'snow-bush': small(2, 130, (rand) => buildBush(rand, SNOW, 0x4a5c5c), true),
+  emberleaf: small(2, 90, buildEmberleaf),
   bush: small(3, 130, (rand, v) => buildBush(rand, [0x7a9440, 0x5f8038, 0x93a04a][v]), true),
   fern: small(2, 60, buildFern),
   daisy: small(2, 55, (rand) => buildFlowers(rand, 'daisy')),
@@ -97,6 +108,21 @@ const DEFS: Record<PropKind, PropDef> = {
     reach: 220,
     material: 'surface',
   },
+  ice: {
+    variants: 3,
+    build: (rand) => buildCrystals(rand, 0.545, 0.34, 0.66),
+    shadow: true,
+    reach: 220,
+    material: 'surface',
+  },
+  basalt: {
+    variants: 3,
+    build: buildBasalt,
+    shadow: true,
+    reach: 220,
+    material: 'surface',
+  },
+  vent: { variants: 2, build: buildVent, shadow: true, reach: 220, material: 'surface' },
 }
 
 const built = new Map<string, THREE.BufferGeometry>()

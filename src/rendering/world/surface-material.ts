@@ -6,6 +6,7 @@ uniform sampler2D uNoise;
 uniform float uNight;
 uniform float uTime;
 uniform vec3 uSkyColor;
+uniform vec4 uCap;
 varying vec3 vWorld;
 varying vec3 vWorldNormal;
 varying float vKind;
@@ -106,8 +107,10 @@ const COLOR = /* glsl */ `
     vec4 big = sTri(0.09);
     c *= 0.5 + 0.65 * worn.b * (0.5 + big.r) + 0.3 * grit.g;
     c = mix(c, c * vec3(1.25, 1.06, 0.84), smoothstep(0.5, 0.8, big.g) * 0.7);
-    float moss = smoothstep(0.35, 0.75, vWorldNormal.y + (worn.r - 0.5) * 1.1 + (grit.g - 0.5) * 0.4);
-    c = mix(c, vec3(0.115, 0.165, 0.045) * (0.6 + 0.8 * grit.g), moss * 0.85);
+    // Moss, or whatever settles here: a little keeps to the damp places, a lot lies on every top
+    float lies = vWorldNormal.y + (worn.r - 0.5) * mix(1.1, 0.5, uCap.a - 1.0) + (grit.g - 0.5) * 0.4;
+    float cap = smoothstep(0.35, 0.75, lies + (uCap.a - 1.0) * 0.12) * min(1.0, uCap.a);
+    c = mix(c, uCap.rgb * mix(0.6 + 0.8 * grit.g, 0.88 + 0.16 * grit.g, clamp(uCap.a - 1.0, 0.0, 1.0)), cap * 0.9);
     sHeight = worn.b * 0.13 + grit.r * 0.04 + big.b * 0.12;
     sRough = 0.92;
   } else if (kind == 6.0) {

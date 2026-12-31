@@ -4,6 +4,7 @@ import {
   BUILD_BUTTON_ACTIONS,
   BUTTON_ACTIONS,
   DEADZONE,
+  GLOBE_BUTTON_ACTIONS,
   mapPad,
   type PadState,
   readPad,
@@ -81,6 +82,16 @@ describe('mapPad', () => {
     }
     // Feeding is nothing to do with the hammer in hand.
     expect(mapPad(pad({ buttons: press(7) }), pad(), BUILD_BUTTON_ACTIONS).pressed).toEqual([])
+  })
+
+  it('gives choosing a world its own buttons', () => {
+    for (const [index, action] of Object.entries(GLOBE_BUTTON_ACTIONS)) {
+      const down = pad({ buttons: press(Number(index)) })
+      expect(mapPad(down, pad(), GLOBE_BUTTON_ACTIONS).pressed).toEqual([action])
+    }
+    // Stepping up to the globe and stepping back are the same button
+    expect(BUTTON_ACTIONS[1]).toBe('world.use')
+    expect(GLOBE_BUTTON_ACTIONS[1]).toBe('globe.close')
   })
 
   it('handles pads with fewer axes or buttons than the standard layout', () => {

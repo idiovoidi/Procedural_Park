@@ -57,5 +57,6 @@ export function plantMaterial(): THREE.MeshStandardMaterial {
       },
     }
   )
+  shared.userData.shared = true
   return shared
 }

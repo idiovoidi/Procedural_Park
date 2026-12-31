@@ -4,6 +4,7 @@ import { generateSpeciesName } from '@systems/creatures/genome'
 import { formatClock, getRarityTier, timeOfDay } from '@systems/economy'
 import type { PromptView } from '@ui/components/park-prompt'
 import type { GameSystems } from '../SystemsCoordinator'
+import type { GlobeManager } from './GlobeManager'
 
 const REFRESH_MS = 200
 const { CREATURE_INFO_DISTANCE, FEED_CREATURE_RANGE_M } = GAME_CONFIG
@@ -44,13 +45,16 @@ export function nextStep(s: GuideState): string | null {
  */
 export class HudManager {
   private readonly systems: GameSystems
+  private readonly globe: GlobeManager
   private timer: ReturnType<typeof setInterval> | null = null
 
-  constructor(systems: GameSystems) {
+  constructor(systems: GameSystems, globe: GlobeManager) {
     this.systems = systems
+    this.globe = globe
   }
 
   public initialize(): void {
+    this.systems.ui.setOnPromptUse(() => this.globe.use())
     this.refresh()
     this.timer = setInterval(() => this.refresh(), REFRESH_MS)
   }
@@ -68,7 +72,18 @@ export class HudManager {
       formatClock({ hour: time.hour, minute: Math.floor(time.minute / 10) * 10 }),
       time.night
     )
-    ui.showPrompt(build.isActive() ? null : (this.creatureAhead() ?? this.hint()))
+    ui.showPrompt(build.isActive() ? null : (this.atGlobe() ?? this.creatureAhead() ?? this.hint()))
+  }
+
+  /** Looking at a globe from close by: how to use it. */
+  private atGlobe(): PromptView | null {
+    if (!this.globe.getUsable()) return null
+    const { input, maps } = this.systems
+    return {
+      kind: 'use',
+      key: input.isPadConnected() ? 'B' : 'E',
+      text: maps.isAtHub() ? 'Choose a world to explore' : 'Go home, or on to another world',
+    }
   }
 
   private hint(): PromptView | null {

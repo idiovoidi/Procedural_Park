@@ -1,5 +1,7 @@
+import { whenScenery } from '@rendering/scene/scenery-loader'
 import { findPenFor } from '@systems/capture'
 import { generateWildPopulation, HUB_ID } from '@systems/maps'
+import { miniMapBiomes } from '@ui/components/mini-map'
 import type { GameSystems } from '../SystemsCoordinator'
 
 /** The hub's terrain seed (see SceneManager). */
@@ -23,7 +25,8 @@ export class ExpeditionManager {
   }
 
   public initialize(): void {
-    this.systems.maps.onTravel((to) => this.arrive(to))
+    // How other worlds look comes with the scenery, which may still be on its way
+    this.systems.maps.onTravel((to) => whenScenery(() => this.arrive(to)))
   }
 
   /** Crates carried home are opened: each founder goes to a pen with room, if there is one. */
@@ -45,8 +48,13 @@ export class ExpeditionManager {
     }
   }
 
+  private mapColor = (x: number, z: number): string => {
+    const color = this.systems.scene.terrainSystem.getMapColorAt(x, z) ?? [109, 134, 86]
+    return `#${color.map((c) => c.toString(16).padStart(2, '0')).join('')}`
+  }
+
   private arrive(mapId: string): void {
-    const { scene, build, residents, creatures, capture, camera, ui, maps } = this.systems
+    const { scene, build, residents, creatures, capture, camera, ui, maps, railway } = this.systems
     const experiment = creatures.getExperimentCreature()
     capture.leave()
 
@@ -59,6 +67,7 @@ export class ExpeditionManager {
       creatures.restoreHubWild()
       capture.applyCaptured()
       camera.teleport(HUB_SPAWN.x, HUB_SPAWN.z)
+      railway.drawMiniMap()
       this.deliverCrates()
       return
     }
@@ -73,6 +82,8 @@ export class ExpeditionManager {
     creatures.spawnFounders(generateWildPopulation(def), ARRIVAL)
     capture.applyCaptured() // founders already crated stay gone
     camera.teleport(ARRIVAL.x, ARRIVAL.z)
+    camera.face(0)
+    ui.drawMiniMapBackground([], miniMapBiomes(this.mapColor))
     const hidden = creatures.countHidden()
     ui.showToast(
       hidden > 0

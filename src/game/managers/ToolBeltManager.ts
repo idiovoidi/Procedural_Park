@@ -36,7 +36,7 @@ const ACTIONS: ToolBeltSlot[] = [
     icon: 'crate',
     label: 'Crate',
     key: 'Y',
-    about: 'Take out a crate to throw, or put it away',
+    about: 'Crate, net and darts to catch with',
   },
   { id: 'photo', icon: 'photo', label: 'Photo', key: 'T', about: 'Take a photo' },
   {
