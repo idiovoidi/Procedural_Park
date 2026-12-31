@@ -28,7 +28,13 @@ const SLOTS: ReadonlyArray<{
     about: 'Send your creature in, or call it back',
   },
   { id: 'swap', look: { drawing: SWAP }, label: 'Swap', key: '5', about: 'Bring someone else' },
-  { id: 'away', look: { icon: 'close' }, label: 'Put away', key: '', about: 'Right-click' },
+  {
+    id: 'away',
+    look: { icon: 'check' },
+    label: 'Done',
+    key: '',
+    about: 'Put it all away (right-click)',
+  },
 ]
 
 export interface KitView {
@@ -54,6 +60,7 @@ export class KitBar {
   private readonly slots = new Map<Slot, HTMLButtonElement>()
   private readonly strength = meter(100)
   private last = ''
+  private onButton: Slot = 'crate'
 
   constructor(onUse: (slot: Slot) => void) {
     this.bar.id = 'kit-bar'
@@ -81,8 +88,18 @@ export class KitBar {
     document.body.append(this.bar)
   }
 
+  /** On a touch screen the button that throws wears the tool in hand. */
+  private showOnButton(tool: Slot): void {
+    if (tool === this.onButton) return
+    this.onButton = tool
+    const button = document.querySelector('[data-touch="crate"] svg')
+    const drawing = this.slots.get(tool)?.querySelector('svg')
+    if (button && drawing) button.innerHTML = drawing.innerHTML
+  }
+
   public show(view: KitView | null): void {
     this.bar.classList.toggle('hidden', view === null)
+    this.showOnButton(view?.tool ?? 'crate')
     if (!view) return
     for (const id of ['crate', 'net', 'dart'] as const) {
       const slot = this.slots.get(id)
