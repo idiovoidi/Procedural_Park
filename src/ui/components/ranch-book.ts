@@ -77,6 +77,7 @@ export interface RanchBookView {
 export interface RanchBookCallbacks {
   onMove: (creatureId: string, penId: string | null) => void
   onRename: (creatureId: string) => void
+  onStats: (creatureId: string) => void
   onOpenCards: () => void
 }
 
@@ -101,6 +102,7 @@ export class RanchBook extends Dialog {
   private callbacks: RanchBookCallbacks = {
     onMove: () => {},
     onRename: () => {},
+    onStats: () => {},
     onOpenCards: () => {},
   }
   private lastView: RanchBookView | null = null
@@ -281,7 +283,15 @@ export class RanchBook extends Dialog {
       this.act(() => this.callbacks.onMove(r.id, select.value || null))
     )
     const side = el('div', 'row-side')
-    side.append(refs.price, select)
+    const stats = button('Stats', {
+      icon: 'paw',
+      kind: 'quiet',
+      onClick: this.act(() => this.callbacks.onStats(r.id)),
+    })
+    stats.setAttribute('aria-label', `Stats of ${r.name}`)
+    const top = el('div', 'rb-top')
+    top.append(refs.price, stats)
+    side.append(top, select)
 
     const node = el('div', 'row rb-row')
     node.append(this.swatch(r.swatch), words, side)

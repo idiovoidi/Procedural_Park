@@ -30,6 +30,7 @@ import {
   ToolBeltManager,
   TouchManager,
 } from './managers'
+import type { CreatureStatsManager } from './managers/CreatureStatsManager'
 import { type GameSystems, SystemsCoordinator } from './SystemsCoordinator'
 import { installSound } from './sound'
 
@@ -52,6 +53,7 @@ export class Game {
   private hud!: HudManager
   private touch!: TouchManager
   private display!: DisplaySettingsManager
+  private creatureStats: Promise<CreatureStatsManager | null> | null = null
   private saveLoad!: SaveLoadManager
   private recordingIndicator: HTMLElement | null = null
   private container: HTMLElement
@@ -148,6 +150,7 @@ export class Game {
       this.market.initialize()
       this.breedingUI.initialize()
       this.ranchBook.initialize()
+      this.ranchBook.onStats = (id) => void this.withStats((page) => page.showFromBook(id))
       this.systems.ui.onParkTierClick(() => this.ranchBook.openPark())
       this.contractsUI.initialize()
       this.expeditions.initialize()
@@ -176,7 +179,7 @@ export class Game {
       // Bring back the ranch from the last session, if there was one
       this.saveLoad.restoreOnStartup()
       this.applyTimeOfDay(this.systems.simClock.getTick(), false)
-      this.hud = new HudManager(this.systems, this.globe)
+      this.hud = new HudManager(this.systems, this.globe, () => this.social.visit.getCreatures())
       this.hud.initialize()
 
       // Hide loading screen and transition to playing state
@@ -282,7 +285,7 @@ export class Game {
       onJump: () => this.systems.camera.jump(),
       onToggleFoodInventory: () => this.food.toggleInventory(),
       onFeedCreature: () => this.food.feedNearestCreature(),
-      onRandomizeCreature: () => this.randomizeCreature(),
+      onCreatureStats: () => void this.withStats((page) => page.toggle()),
       onToggleFoodStore: () => this.food.toggleStore(),
       onToggleMarket: () => this.market.toggle(),
       onToggleBuild: () => this.systems.build.toggle(),
@@ -291,6 +294,11 @@ export class Game {
       onPlaceLure: () => this.systems.capture.placeLure(),
       onCollect: () => this.toolBelt.collect(),
     }
+
+    // B on a controller: the globe when standing at one, anywhere else the creature in view
+    this.systems.input.on('world.use', () => {
+      if (!this.globe.use()) callbacks.onCreatureStats()
+    })
 
     new InputHandler(
       this.systems.input,
@@ -329,17 +337,26 @@ export class Game {
     this.systems.ui.showToast('🔄 Ride restarted')
   }
 
-  /**
-   * Swap the lab's experiment creature for a new random one (X). Only the lab creature changes.
-   */
-  private randomizeCreature(): void {
-    if (!this.systems.maps.isAtHub()) {
-      this.systems.ui.showToast('🧬 The lab is back at the hub')
-      return
-    }
-    this.systems.creatures.rerollExperimentCreature()
-    this.updateLabSign()
-    this.systems.ui.showToast('🧬 New lab creature')
+  /** Do something with the creature stats page, whose code loads on first use or once idle. */
+  private async withStats(use: (page: CreatureStatsManager) => void): Promise<void> {
+    this.creatureStats ??= import('./managers/CreatureStatsManager').then(
+      ({ CreatureStatsManager }) =>
+        new CreatureStatsManager(this.systems, {
+          visiting: () => this.social.visit.getCreatures(),
+          rerollLab: () => {
+            this.systems.creatures.rerollExperimentCreature()
+            this.updateLabSign()
+          },
+        }),
+      (error: unknown) => {
+        this.creatureStats = null // a later press tries again
+        console.error('Could not load the creature stats page:', error)
+        this.systems.ui.showToast('⚠️ Could not load the stats page. Reloading should fix it.')
+        return null
+      }
+    )
+    const page = await this.creatureStats
+    if (page) use(page)
   }
 
   /**
@@ -499,6 +516,7 @@ export class Game {
     const preload = () => {
       this.systems.ui.preloadPanels()
       this.systems.multiplayer.preload()
+      void this.withStats(() => {})
     }
     const delay = GAME_CONFIG.LATE_LOAD_DELAY_MS
     if ('requestIdleCallback' in window) {

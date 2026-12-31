@@ -5,9 +5,10 @@
  * the previous one (for "just pressed" edges) and returns what to do, so it is tested without a
  * controller. The layout follows the standard mapping:
  *
- *   left stick move · right stick look · stick click sprint · A jump · X photo · Y build
- *   LT feed · RT crate · LB bait · RB collect · D-pad up market · down breeding den ·
- *   left Ranch Book · right camera mode · Start settings · Back map · B use the globe
+ *   left stick move · right stick look · stick click sprint · A jump · B use the globe, or creature
+ *   stats away from it · X photo · Y build · LT feed · RT crate · LB bait · RB collect ·
+ *   D-pad up market · down breeding den · left Ranch Book · right camera mode · Start settings ·
+ *   Back map
  *
  * Build mode and choosing a world have buttons of their own (BUILD_BUTTON_ACTIONS,
  * GLOBE_BUTTON_ACTIONS).
