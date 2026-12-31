@@ -24,7 +24,7 @@ import { getScenery, type Scenery, whenScenery } from './scenery-loader'
 export class SceneManager {
   public scene: THREE.Scene
   public renderer: THREE.WebGLRenderer
-  /** Eye-level line the tram camera follows. */
+  /** The track at eye level: wild creatures live beside it, and the map draws it. */
   public curve: THREE.CatmullRomCurve3
   /** Centre line of the rails themselves. */
   public trackCurve: THREE.CatmullRomCurve3
@@ -93,7 +93,7 @@ export class SceneManager {
     this.terrainSystem.generateTerrain(42)
     this.environmentInteractions.generateInteractionPoints(this.terrainSystem, 123)
 
-    // Lay the railway over the terrain; the camera rides it at eye height
+    // Lay the railway over the terrain
     // (by the hub's own heights: later the player may be away, where the land is not this one)
     this.hubHeightAt = this.terrainSystem.getHeightSampler()
     this.layout = new WorldLayout()

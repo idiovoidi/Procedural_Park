@@ -171,6 +171,17 @@ test('friends share a codex, trade, breed together, visit and duel', async ({ br
   expect(guestRails.shown).toEqual(hostRails.shown)
   expect(guestRails.ride).toEqual(hostRails.ride)
   expect(guestRails.own).not.toEqual(hostRails.own)
+  // And so is the train on them: it keeps within a few metres of the one the host sees.
+  const train = () => sys().scene.train.getProgress() as number
+  await expect
+    .poll(
+      async () => {
+        const gap = Math.abs((await host.evaluate(train)) - (await guest.evaluate(train)))
+        return Math.min(gap, 1 - gap)
+      },
+      { timeout: 30_000 }
+    )
+    .toBeLessThan(0.03)
 
   // Leaving puts the guest's own park back.
   await click(guest, '#trade-panel .tp-row:has-text("Visiting") button')

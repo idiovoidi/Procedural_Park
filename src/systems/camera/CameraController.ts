@@ -144,9 +144,9 @@ export class CameraController {
     }
   }
 
-  /** Where the player is: the camera, except while the view is from above. */
+  /** Where the player is: aboard the train, or on foot (also while the view is from above). */
   public getPlayerPosition(): THREE.Vector3 {
-    return this.viewDriver ? this.freeRoamPosition : this.camera.position
+    return this.mode === 'freeroam' ? this.freeRoamPosition : this.camera.position
   }
 
   /** The way the player faces on foot, in radians. */

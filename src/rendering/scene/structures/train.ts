@@ -134,7 +134,7 @@ function buildEngine(): Kit {
   const lying: [number, number, number] = [Math.PI / 2, 0, 0]
   const drum = (r: number, long: number, y: number, z: number, hex: number, metal = false) =>
     kit.shape(
-      new THREE.CylinderGeometry(r, r, long, 28),
+      new THREE.CylinderGeometry(r, r, long, 40),
       { at: [0, y, z], turn: lying },
       hex,
       metal ? 'metal' : 'paint'
@@ -265,7 +265,7 @@ function buildEngine(): Kit {
     PAINT.lamp,
     'lamp'
   )
-  kit.light([0, 2.12, -2.35], 17, PAINT.lamp, false, 7)
+  kit.light([0, 2.08, -1.96], 17, PAINT.lamp, false, 5)
 
   // Side tanks with a cream line, a brass handrail along the boiler
   for (const side of [-1, 1]) {
