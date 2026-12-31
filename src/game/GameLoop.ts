@@ -98,6 +98,9 @@ export class GameLoop {
 
     // Conditionally update game systems based on state
     if (!state.shouldPauseGameLoop()) {
+      // The train goes first, so a rider's view sits in it where it is this frame
+      this.systems.train?.update(dt)
+
       // Update camera only if movement is allowed
       if (state.isCameraMovementAllowed()) {
         camera.update(dt)
@@ -140,7 +143,7 @@ export class GameLoop {
     debug.update(dt, scene.renderer, camera.camera, {
       creatures: creatures.getCreatures().length,
       cameraMode: camera.getMode(),
-      rideProgress: camera.getRideProgress(),
+      rideProgress: scene.train?.getProgress() ?? 0,
     })
 
     // Always render (for pause menu, etc.)

@@ -17,6 +17,8 @@ export interface ParkSnapshotData {
   railway?: unknown
   /** `StaffSystem.serialize()` of the host's employees. Absent from an older version. */
   staff?: unknown
+  /** Where the host's train is on it, 0 to 1. Absent from a friend on an older version. */
+  train?: number
 }
 
 export interface VisitHandlers {
@@ -66,8 +68,7 @@ export class VisitShare {
 
   private onRequest(): void {
     this.handlers.onVisitorArrived?.()
-    const { grid, roster, railway } = this.handlers.getSnapshot()
-    this.channel.send({ type: 'visit.snapshot', grid, roster, railway })
+    this.channel.send({ type: 'visit.snapshot', ...this.handlers.getSnapshot() })
   }
 
   private onSnapshot(m: SocialMessage): void {
@@ -75,6 +76,7 @@ export class VisitShare {
     if (!this.waiting) return
     this.waiting = false
     if (!m.grid || !m.roster) return
-    this.handlers.onSnapshot({ grid: m.grid, roster: m.roster, railway: m.railway })
+    const train = typeof m.train === 'number' ? m.train : undefined
+    this.handlers.onSnapshot({ grid: m.grid, roster: m.roster, railway: m.railway, train })
   }
 }

@@ -159,14 +159,11 @@ const COLOR = /* glsl */ `
 `
 
 let shared: THREE.MeshStandardMaterial | null = null
+let moving: THREE.MeshStandardMaterial | null = null
 
-/**
- * The one material every building, fence, rock and rail is drawn with. The `extra` number on each
- * corner says what that surface is made of (see `Surface`), so a whole building is a single draw.
- */
-export function surfaceMaterial(): THREE.MeshStandardMaterial {
-  if (shared) return shared
-  shared = patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true }), 'surface', {
+/** `grainAt` and `facing` say which space the wear and grain are fixed in. */
+function build(key: string, grainAt: string, grainFacing: string): THREE.MeshStandardMaterial {
+  const material = patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true }), key, {
     vertexHead: `attribute float extra;
 varying vec3 vWorld;
 varying vec3 vWorldNormal;
@@ -180,8 +177,8 @@ varying vec2 vMetres;`,
           at = instanceMatrix * at;
           facing = mat3(instanceMatrix) * facing;
         #endif
-        vWorld = (modelMatrix * at).xyz;
-        vWorldNormal = normalize(mat3(modelMatrix) * facing);
+        vWorld = ${grainAt};
+        vWorldNormal = ${grainFacing};
         vKind = extra;
         vMetres = uv;
       }`,
@@ -197,6 +194,24 @@ varying vec2 vMetres;`,
     },
   })
   // Shared by everything and kept for the life of the page
-  shared.userData.shared = true
+  material.userData.shared = true
+  return material
+}
+
+/**
+ * The one material every building, fence, rock and rail is drawn with. The `extra` number on each
+ * corner says what that surface is made of (see `Surface`), so a whole building is a single draw.
+ */
+export function surfaceMaterial(): THREE.MeshStandardMaterial {
+  shared ??= build('surface', '(modelMatrix * at).xyz', 'normalize(mat3(modelMatrix) * facing)')
   return shared
+}
+
+/**
+ * The same paints and timber for things that travel. On a building the wear is fixed in the world;
+ * here it is fixed to the thing itself, or it would slide over it as it moves.
+ */
+export function movingSurfaceMaterial(): THREE.MeshStandardMaterial {
+  moving ??= build('surface-moving', 'position', 'normal')
+  return moving
 }

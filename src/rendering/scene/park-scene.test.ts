@@ -1,7 +1,9 @@
 import { GroundMap } from '@rendering/world/ground-map'
 import { buildZoneFootprint, parkFootprints, signedDistance, WorldLayout } from '@systems/layout'
 import { createHeightSampler, PARK_FLOOR_Y } from '@systems/terrain/terrain-height'
-import { buildTrackPath, trackFootprints } from '@systems/track/track-path'
+import { Railway } from '@systems/track'
+import { Train, VEHICLES } from '@systems/track/Train'
+import { buildTrackPath, STATION_SIDE_OFFSET, trackFootprints } from '@systems/track/track-path'
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { layGround, ParkGarden } from './park-garden'
@@ -146,5 +148,76 @@ describe('park structures', () => {
     dispose()
     expect(scene.children).toHaveLength(0)
     expect(freed).toEqual(['bed'])
+  })
+})
+
+describe('the park train', () => {
+  // A track the game would really lay: no kinks
+  const sites = parkFootprints().filter((f) => f.kind !== 'boundary' && f.kind !== 'build-zone')
+  const path = new Railway(heightAt, sites, buildZoneFootprint(), 7).getPath()
+  const train = new Train(path)
+  const model = scenery.buildTrain()
+  const wheels = model.group.getObjectByName('TrainWheels') as THREE.InstancedMesh
+
+  it('keeps every wheel on the rails all the way round', () => {
+    const m = new THREE.Matrix4()
+    const at = new THREE.Vector3()
+    const line = path.trackCurve.getSpacedPoints(4000)
+    for (let lap = 0; lap < 60; lap++) {
+      train.setPath({ ...path }, lap / 60)
+      model.update(train, 0)
+      VEHICLES.forEach((v, i) => {
+        for (const end of [0, 1]) {
+          wheels.getMatrixAt(i * 2 + end, m)
+          at.setFromMatrixPosition(m)
+          // Rail heads are 0.3 above the line and the axle a wheel's radius above them
+          at.y -= 0.3 + v.wheelRadius
+          const off = Math.min(...line.map((p) => p.distanceTo(at)))
+          expect(off, `${v.kind} at ${lap}/60`).toBeLessThan(0.1)
+        }
+      })
+    }
+  })
+
+  it('is no wider than the gap beside a platform and no taller than a halt’s roof', () => {
+    const size = new THREE.Vector3()
+    for (const name of ['TrainEngine', 'TrainCoaches', 'TrainWagon']) {
+      const body = model.group.getObjectByName(name) as THREE.InstancedMesh
+      body.geometry.computeBoundingBox()
+      const box = body.geometry.boundingBox as THREE.Box3
+      expect(Math.max(box.max.x, -box.min.x), name).toBeLessThan(STATION_SIDE_OFFSET - 1.7 - 0.35)
+      expect(box.min.y, name).toBeGreaterThan(0)
+      expect(box.getSize(size).y, name).toBeLessThan(3.1)
+    }
+  })
+
+  it('carries its lamps along with it', () => {
+    train.setPath({ ...path }, 0.2)
+    model.update(train, 0)
+    const lamps = [...model.lamps]
+    const before = lamps.map(({ x, z }) => ({ x, z }))
+    train.setPath({ ...path }, 0.6)
+    model.update(train, 0)
+    expect(model.lamps).toEqual(lamps)
+    lamps.forEach((lamp, i) => {
+      expect(Math.hypot(lamp.x - before[i].x, lamp.z - before[i].z)).toBeGreaterThan(20)
+    })
+  })
+
+  it('frees its shapes and leaves the shared paint alone', () => {
+    const scene = new THREE.Scene()
+    const made = scenery.buildTrain()
+    scene.add(made.group)
+    const freed = new Set<string>()
+    made.group.traverse((o) => {
+      if (o instanceof THREE.InstancedMesh) {
+        o.geometry.addEventListener('dispose', () => freed.add(o.name))
+        o.material.addEventListener('dispose', () => freed.add('shared paint'))
+      }
+    })
+    made.dispose()
+    expect(scene.children).toHaveLength(0)
+    expect(freed.size).toBe(5)
+    expect(freed.has('shared paint')).toBe(false)
   })
 })

@@ -41,7 +41,7 @@ export class VisitManager {
   }
 
   public begin(snapshot: ParkSnapshotData): void {
-    const { scene, build, residents, employees, camera, ui, maps, railway } = this.systems
+    const { scene, build, residents, employees, camera, ui, maps, railway, train } = this.systems
     if (this.isVisiting()) this.end(false)
     if (!maps.isAtHub()) {
       ui.showToast('🧭 Go home before visiting a friend')
@@ -59,7 +59,8 @@ export class VisitManager {
     build.setHubOpen(false) // hides and locks the guest's own park
     residents.setVisible(false)
     employees.setVisible(false)
-    railway.showFriend(snapshot.railway, grid.getBounds())
+    railway.showFriend(snapshot.railway, grid.getBounds(), snapshot.train)
+    if (snapshot.train !== undefined) train?.setCopying(true)
     this.view = new ParkView(scene.scene, grid, heightAt, scene.terrainSystem.getGround())
     // Trees and shrubs make room for the friend's land, and the map shows it
     scene.layout.add(buildZoneFootprint(grid.getBounds()))
@@ -82,7 +83,7 @@ export class VisitManager {
   /** Leave the friend's park and bring the guest's own back. */
   public end(announce = true): void {
     if (!this.view) return
-    const { scene, build, residents, employees, ui, railway } = this.systems
+    const { scene, build, residents, employees, ui, railway, train } = this.systems
     this.employees?.dispose()
     this.employees = null
     this.residents?.dispose()
@@ -90,6 +91,7 @@ export class VisitManager {
     this.view.dispose()
     this.view = null
     this.residents = null
+    train?.setCopying(false)
     railway.showOwn()
     build.setHubOpen(true)
     residents.setVisible(true)
