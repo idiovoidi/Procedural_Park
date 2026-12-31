@@ -65,6 +65,9 @@ If hardly anyone is left, newcomers wander in from beyond the map, so the land n
   beginning and played forward, the first ancestor beside how the kind looks now, what changed and
   why, and the line in between.
 
+- **Sound.** One piece of music for the whole land, on wood and hand drum. Birds, frogs, crickets and
+  wind change with the region you stand in.
+
 ## What the player can do
 
 - **Feed** one: besides trust, it is well fed for 4 seasons and raises more young. Keep feeding the
