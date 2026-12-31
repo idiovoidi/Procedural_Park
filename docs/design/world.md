@@ -92,8 +92,27 @@ can't be bought under it.
   player owns is removed.
 - On a visit the host's track is sent with the park, so host and guest see the same rails. An
   older game sends none, and the guest sees one that goes round the friend's land.
-- `RailwayManager` puts a track on show: rails, halts, worn ground, garden, tram ride, mini-map and
-  the wild creatures that roam beside it. Expedition maps have no railway.
+- `RailwayManager` puts a track on show: rails, halts, worn ground, garden, mini-map and the wild
+  creatures that roam beside it. Expedition maps have no railway.
+
+## The train
+
+An engine, two open coaches and a wagon run round the hub's track by themselves.
+
+- `Train` (`src/systems/track/Train.ts`) is the train as numbers: where it is, its speed, its halts.
+  Speeds, brakes and the gap it keeps are in `GAME_CONFIG.TRAIN`. The speed setting plays the same
+  motion faster or slower.
+- `structures/train.ts` is what it looks like, built from the same kit, paint and awning as the
+  halts and the Food Store. It uses `movingSurfaceMaterial`, which fixes wood grain and wear to the
+  train; the buildings' own material fixes them in the world, so they would slide along it.
+- `TrainManager` minds who is on the line. It brakes for a player and waits, sends wild creatures
+  trotting aside, and lets nobody walk through its side. Nothing is ever hurt.
+- The rider sits in the engine's cab. The train is as long as a platform, and short enough in each
+  vehicle for the tightest bend a track may have.
+- Its lamps are `carried` lamps in `LampField`: they share the park's four real lights.
+- On a visit the guest's train copies the host's, whose place on the loop is already in every state
+  message (`rideProgress`; below 0 means "not showing my own train").
+- It has no sound yet.
 
 ## Loading
 

@@ -218,7 +218,7 @@ export class Game {
     const { ui } = this.systems
 
     ui.onRideSpeedChange = (speed) => {
-      this.systems.camera.setRideSpeed(speed)
+      this.systems.scene.train?.setPace(speed / GAME_CONFIG.CAMERA_SPEED_DEFAULT)
     }
 
     ui.onClearGallery = () => {
@@ -302,9 +302,17 @@ export class Game {
    * Toggle camera mode
    */
   private toggleCamera(): void {
+    if (!this.trainIsHere()) return
     this.systems.camera.toggleMode()
     const mode = this.systems.camera.getMode()
     this.systems.ui.showToast(mode === 'freeroam' ? '🎮 Free Roam Mode' : '🎢 Ride Mode')
+  }
+
+  /** Expeditions have no railway: say so if the player asks for the train there. */
+  private trainIsHere(): boolean {
+    const here = this.systems.maps.isAtHub()
+    if (!here) this.systems.ui.showToast('🚂 The train only runs at the hub')
+    return here
   }
 
   /**
@@ -312,10 +320,8 @@ export class Game {
    * left alone, so founders already crated stay gone.
    */
   private restartRide(): void {
-    if (!this.systems.maps.isAtHub()) {
-      this.systems.ui.showToast('🚂 The train only runs at the hub')
-      return
-    }
+    if (!this.trainIsHere()) return
+    this.systems.scene.train?.restart()
     this.systems.camera.reset()
     this.systems.ui.showToast('🔄 Ride restarted')
   }

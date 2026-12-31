@@ -80,7 +80,7 @@ flowchart LR
 | **Build** | Place pens, fences, feeders, collectors, decorations with ghost preview and snapping | 🆕 |
 | **Lure / Crate** | Place bait, set traps, deploy transport crates (expeditions) | 🆕 |
 
-- **Ride mode** ✅ (automated path camera) is repurposed as the **park tram**: a relaxing tour of the hub and the transit between hub and expedition maps. It also stays useful as an idle "screensaver" view.
+- **Ride mode** ✅ is a seat in the cab of the **park train**, which runs round the hub by itself: a relaxing tour of the hub and the transit between hub and expedition maps. It also stays useful as an idle "screensaver" view.
 - **Soft pressure only:** the player has no health. Stamina/sprint ✅ exists and may gate expedition pacing, but never causes failure.
 
 ---

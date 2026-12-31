@@ -404,12 +404,12 @@ describe('visiting a friend', () => {
     expect(log).toEqual(['arrived', 'left'])
   })
 
-  it('sends the host’s railway along, so both see the same track', () => {
+  it('sends the host’s railway and train along, so both see the same', () => {
     const { a, b } = link()
     const railway = { version: 1, line: [[1, 2]], stations: [0.1] }
     let got: ParkSnapshotData | null = null
     new VisitShare(b, {
-      getSnapshot: () => ({ grid: {}, roster: {}, railway }),
+      getSnapshot: () => ({ grid: {}, roster: {}, railway, train: 0.4 }),
       onSnapshot: () => {},
     })
     const guest = new VisitShare(a, {
@@ -419,7 +419,7 @@ describe('visiting a friend', () => {
       },
     })
     guest.request()
-    expect(got).toEqual({ grid: {}, roster: {}, railway })
+    expect(got).toEqual({ grid: {}, roster: {}, railway, train: 0.4 })
   })
 
   it('ignores a park nobody asked for', () => {

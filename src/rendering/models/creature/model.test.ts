@@ -4,15 +4,23 @@ import { generateGenome } from '@systems/creatures/genome/genome'
 import { createSeededRandom } from '@systems/creatures/genome/random'
 import type { BodyPlanId, Genome } from '@systems/creatures/genome/types'
 import * as THREE from 'three'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { injectCoat } from './material'
-import { buildCreatureModel, type CreatureModel } from './model'
+import { buildCreatureModel, type CreatureModel, showDetail } from './model'
 import { type PoseInput, poseCreature } from './pose'
 
 function build(genome: Genome): CreatureModel {
   return buildCreatureModel(genome, deriveAnatomy(genome), (family) =>
     createSeededRandom(genome.partSeeds[family])
   )
+}
+
+const grown = new Map<number, CreatureModel>()
+/** The same body again for tests that only look at it, since growing one is the slow part. */
+function look(genome: Genome): CreatureModel {
+  const model = grown.get(genome.seed) ?? build(genome)
+  grown.set(genome.seed, model)
+  return model
 }
 
 /** The first `count` wild genomes of every body plan. */
@@ -77,6 +85,36 @@ function pieces(model: CreatureModel): number {
   return new Set(parent.map((_, i) => find(i))).size
 }
 
+/** Edges of the skin that don't have a triangle on each side, joining corners at the same place. */
+function openEdges(model: CreatureModel): number {
+  const index = model.mesh.geometry.index as THREE.BufferAttribute
+  const p = model.mesh.geometry.getAttribute('position').array
+  const spots = new Map<string, number>()
+  const spot = (i: number): number => {
+    const v = index.getX(i) * 3
+    const key = `${Math.round(p[v] * 1e5)},${Math.round(p[v + 1] * 1e5)},${Math.round(p[v + 2] * 1e5)}`
+    const id = spots.get(key) ?? spots.size
+    spots.set(key, id)
+    return id
+  }
+  const uses = new Map<number, number>()
+  for (let t = 0; t < model.skinTriangles * 3; t += 3) {
+    const ids = [spot(t), spot(t + 1), spot(t + 2)]
+    for (let e = 0; e < 3; e++) {
+      const [a, b] = [ids[e], ids[(e + 1) % 3]]
+      if (a === b) continue
+      const key = Math.min(a, b) * 1e6 + Math.max(a, b)
+      uses.set(key, (uses.get(key) ?? 0) + 1)
+    }
+  }
+  return [...uses.values()].filter((n) => n % 2 === 1).length
+}
+
+// Growing the sample is the slow part, so it isn't counted against the first test that looks
+beforeAll(() => {
+  for (const genome of SAMPLE) look(genome)
+}, 30_000)
+
 describe('creature model', () => {
   it('covers every body plan', () => {
     expect(PLANS.size).toBe(8)
@@ -84,7 +122,7 @@ describe('creature model', () => {
 
   it('grows one unbroken skin over the whole body', () => {
     for (const genome of SAMPLE) {
-      expect(pieces(build(genome)), `seed ${genome.seed} ${genome.bodyPlan}`).toBe(1)
+      expect(pieces(look(genome)), `seed ${genome.seed} ${genome.bodyPlan}`).toBe(1)
     }
   })
 
@@ -92,8 +130,8 @@ describe('creature model', () => {
     let triangles = 0
     for (const genome of SAMPLE) {
       const label = `seed ${genome.seed} ${genome.bodyPlan}`
-      const { mesh, bones } = build(genome)
-      const { index, attributes } = mesh.geometry
+      const { mesh, bones, detail } = look(genome)
+      const { index, attributes, groups } = mesh.geometry
       if (!index) throw new Error('no index')
       for (const name of ['position', 'normal', 'color', 'coat', 'lip', 'skinWeight']) {
         expect(attributes[name].array.every(Number.isFinite), `${label} ${name}`).toBe(true)
@@ -110,8 +148,11 @@ describe('creature model', () => {
         expect(Math.hypot(normal.getX(v), normal.getY(v), normal.getZ(v)), label).toBeCloseTo(1, 3)
       }
       expect(Math.max(...index.array.slice(0, 9999)), label).toBeLessThan(count)
-      expect(index.count / 3, label).toBeLessThan(26000)
-      triangles += index.count / 3
+      // Close up; the plainer body for far away is a run of the same index that isn't drawn then
+      const drawn = groups.reduce((sum, group) => sum + group.count, 0) / 3
+      expect(drawn, label).toBeLessThan(26000)
+      triangles += drawn
+      expect(detail.far.count, label).toBeLessThanOrEqual(detail.near.count)
       // One draw call for the body, one more for thin parts such as wing skin
       expect((mesh.material as THREE.Material[]).length).toBeLessThanOrEqual(2)
     }
@@ -172,7 +213,7 @@ describe('creature model', () => {
   it('holds creatures by the middle of the body, inside the skin', () => {
     const ray = new THREE.Raycaster(new THREE.Vector3(0, 0, 20), new THREE.Vector3(0, 0, -1))
     for (const genome of SAMPLE) {
-      const { mesh, floor } = build(genome)
+      const { mesh, floor } = look(genome)
       mesh.updateMatrixWorld(true)
       expect(floor).toBeLessThan(0)
       expect(ray.intersectObject(mesh), `seed ${genome.seed} ${genome.bodyPlan}`).toHaveLength(1)
@@ -183,7 +224,7 @@ describe('creature model', () => {
     let checked = 0
     for (const genome of SAMPLE) {
       if (!genome.head.present || genome.bodyPlan === 'hexapod') continue
-      const { rig } = build(genome)
+      const { rig } = look(genome)
       expect(rig.eyes, `seed ${genome.seed} ${genome.bodyPlan}`).toHaveLength(genome.head.eyeCount)
       checked++
     }
@@ -193,7 +234,7 @@ describe('creature model', () => {
   it("wears the genome's own colours", () => {
     const hsl = { h: 0, s: 0, l: 0 }
     for (const genome of [...(PLANS.get('quadruped') ?? []), ...(PLANS.get('swimmer') ?? [])]) {
-      const { mesh, skinTriangles } = build(genome)
+      const { mesh, skinTriangles } = look(genome)
       const { color } = mesh.geometry.attributes
       const index = mesh.geometry.index as THREE.BufferAttribute
       // The accent shows too, on limbs, so ask for a good share rather than all of it
@@ -205,6 +246,30 @@ describe('creature model', () => {
         if (Math.min(away, 1 - away) < 0.05) own++
       }
       expect(own / skinTriangles, `seed ${genome.seed}`).toBeGreaterThan(0.35)
+    }
+  })
+
+  it('never opens the skin, even where plates stand apart', () => {
+    const armoured = Array.from({ length: 260 }, (_, seed) => generateGenome(seed)).filter(
+      (g) => g.scales || (g.archetype === 'crystalline' && g.bodyPlan === 'quadruped')
+    )
+    expect(armoured.length).toBeGreaterThan(8)
+    const insects = (PLANS.get('hexapod') ?? []).slice(0, 3)
+    for (const genome of [...armoured.slice(0, 9), ...insects]) {
+      expect(openEdges(look(genome)), `seed ${genome.seed} ${genome.bodyPlan}`).toBe(0)
+    }
+  })
+
+  it('draws a plainer body far away, without the corners that show the relief', () => {
+    for (const plan of PLANS.values()) {
+      const model = look(plan[0])
+      const { near, far } = model.detail
+      const [body] = model.mesh.geometry.groups
+      if (plan[0].bodyPlan !== 'cluster') expect(far.count).toBeLessThan(near.count)
+      showDetail(model, false)
+      expect([body.start, body.count]).toEqual([far.start, far.count])
+      showDetail(model, true)
+      expect([body.start, body.count]).toEqual([near.start, near.count])
     }
   })
 

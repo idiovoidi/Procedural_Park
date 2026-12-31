@@ -1,5 +1,4 @@
 import type { SceneManager } from '@rendering/scene'
-import type { CameraController } from '@systems/camera'
 import { buildZoneFootprint } from '@systems/layout/park-sites'
 import type { GridBounds } from '@systems/park'
 import type { Railway, TrackPath } from '@systems/track'
@@ -10,7 +9,6 @@ import type { CreatureManager } from './CreatureManager'
 
 interface Dependencies {
   scene: SceneManager
-  camera: CameraController
   creatures: CreatureManager
   build: BuildModeManager
   ui: UIManager
@@ -18,7 +16,7 @@ interface Dependencies {
 
 /**
  * RailwayManager
- * Puts a railway on screen: the rails and halts, the tram's ride, the maps, and the wild creatures
+ * Puts a railway on screen: the rails and halts, the maps, and the wild creatures
  * that roam beside it. That is the player's own track (see Railway), except on a visit, when the
  * friend's park is shown with the friend's track.
  */
@@ -27,6 +25,8 @@ export class RailwayManager {
   private readonly own: Railway
   private readonly biomes: Map<string, string>
   private visiting = false
+  /** Where the player's own train was when they went visiting. */
+  private leftAt = 0
 
   constructor(own: Railway, deps: Dependencies) {
     this.own = own
@@ -46,16 +46,21 @@ export class RailwayManager {
     return this.own
   }
 
-  /** Show the track of the park being visited. An older game sends none: go round its land. */
-  public showFriend(railway: unknown, bounds: GridBounds): void {
+  /**
+   * Show the track of the park being visited. An older game sends none: go round its land.
+   * `trainAt` is where the friend's train is, a share of the way round, if they said.
+   */
+  public showFriend(railway: unknown, bounds: GridBounds, trainAt?: number): void {
+    if (!this.visiting) this.leftAt = this.deps.scene.train?.getProgress() ?? 0
     this.visiting = true
-    this.show(this.own.pathFor(railway, buildZoneFootprint(bounds)))
+    const at = trainAt !== undefined && trainAt >= 0 && trainAt <= 1 ? trainAt : 0
+    this.show(this.own.pathFor(railway, buildZoneFootprint(bounds)), at)
   }
 
   /** Back home. */
   public showOwn(): void {
     this.visiting = false
-    this.show(this.own.getPath())
+    this.show(this.own.getPath(), this.leftAt)
   }
 
   /** Put the park back on the mini-map after a trip. */
@@ -63,17 +68,18 @@ export class RailwayManager {
     this.deps.ui.drawMiniMapBackground(miniMapTrack(this.own.getPath().rideCurve), this.biomes)
   }
 
-  private show(path: TrackPath): void {
-    this.deps.scene.layRailway(path)
+  /** Whether the train on show is a friend's. */
+  public isVisiting(): boolean {
+    return this.visiting
+  }
+
+  private show(path: TrackPath, trainAt = 0): void {
+    this.deps.scene.layRailway(path, trainAt)
     this.follow(path)
   }
 
   private follow(path: TrackPath): void {
-    const { camera, ui } = this.deps
-    camera.setCurve(path.rideCurve)
-    camera.setStations(path.stations, (station) =>
-      ui.showToast(`🚉 ${station.name}: press C to hop off`)
-    )
+    const { ui } = this.deps
     ui.drawMiniMapBackground(miniMapTrack(path.rideCurve), this.biomes)
   }
 }

@@ -165,12 +165,23 @@ test('friends share a codex, trade, breed together, visit and duel', async ({ br
     const s = sys()
     const at = (curve: { getSpacedPoints(n: number): Array<{ x: number; z: number }> }) =>
       curve.getSpacedPoints(12).map((p) => [p.x, p.z])
-    return { shown: at(s.scene.trackCurve), ride: at(s.camera.curve), own: at(s.railway.getOwn().getPath().trackCurve) }
+    return { shown: at(s.scene.trackCurve), ride: at(s.scene.train.path.trackCurve), own: at(s.railway.getOwn().getPath().trackCurve) }
   }
   const [hostRails, guestRails] = [await host.evaluate(rails), await guest.evaluate(rails)]
   expect(guestRails.shown).toEqual(hostRails.shown)
   expect(guestRails.ride).toEqual(hostRails.ride)
   expect(guestRails.own).not.toEqual(hostRails.own)
+  // And so is the train on them: it keeps within a few metres of the one the host sees.
+  const train = () => sys().scene.train.getProgress() as number
+  await expect
+    .poll(
+      async () => {
+        const gap = Math.abs((await host.evaluate(train)) - (await guest.evaluate(train)))
+        return Math.min(gap, 1 - gap)
+      },
+      { timeout: 30_000 }
+    )
+    .toBeLessThan(0.03)
 
   // Leaving puts the guest's own park back.
   await click(guest, '#trade-panel .tp-row:has-text("Visiting") button')

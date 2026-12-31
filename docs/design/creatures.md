@@ -103,8 +103,9 @@ is the way in.
 | 1. Skeleton | The body plan lays out 14 to 60 bones: spine, neck, jaw, leg joints, wing fingers, tail | `vertebrate.ts` (quadruped, biped, winged biped), `insect.ts` (hexapod), `water.ts` (serpent, swimmer), `drifter.ts` (floater, cluster) |
 | 2. Flesh | Tapered, flattened capsules between points on the bones: ribcage, belly, haunches, muzzle, brow, toes | `head.ts`, `legs.ts`, `arms.ts`, `tail.ts` |
 | 3. Skin | The flesh is one distance field, melted together with a smooth union, and meshed once with surface nets on a mirrored grid that is finer at the head and feet | `field.ts` |
-| 4. Finishing | Things that aren't skin go on top, cast against the finished skin so they sit on it: eyes with lids, horns, claws, feathers, wing membranes, spines, fins, crystals | `surface.ts`, `ornaments.ts`, `wings.ts` |
-| 5. Coat | Each corner carries its colour and how far it is from the body's middle; the shader paints the pattern in 3D (so it has no seam) and adds fur, scale or feather grain | `coat.ts`, `material.ts` |
+| 4. Relief | A second distance field is taken off the first: scales, feathers, fur tufts, hide folds, whale grooves and cut stone facets, plus armour and insect shells pushed out in layers. The skin's triangles are split only where the relief needs them and moved onto it, so the outline changes too | `relief.ts`, `shell.ts`, `sculpt.ts` |
+| 5. Finishing | Things that aren't skin go on top, cast against the finished skin so they sit on it: eyes with lids, horns, claws, feathers, wing membranes, spines, fins, crystals | `surface.ts`, `ornaments.ts`, `wings.ts` |
+| 6. Coat | Each corner carries its colour and how far it is from the body's middle; the shader paints the pattern in 3D (so it has no seam) and draws the finest lines of the same scales and plates, on the edges the relief cut | `coat.ts`, `material.ts` |
 
 What the genome does to it:
 
@@ -119,27 +120,45 @@ What the genome does to it:
   body, for its owner, for a visitor online and after a reload. Genomes are unchanged: creatures
   saved before this keep their genes, name, species and colours and are drawn the new way.
 
+**Shells** grow out of the skin instead of lying on it. `shell.ts` picks one from the build: chubby
+and bulky bodies get a tortoise's carapace, compact ones an armadillo's hoops, the rest a
+crocodile's keeled rows. Insects get a chest shield and either ridged wing cases or overlapping
+rings. The mesh is cut exactly along the edge of each plate and the two sides are joined by a small
+wall, so edges are crisp and the skin stays closed.
+
+**Detail by distance.** The unsplit triangles are the same body without its relief, and share its
+corners, so a far creature draws those instead (`showDetail` in `model.ts`). The range comes from
+the graphics setting: 26 m on High, 14 m on Medium, none on Low, for a medium creature. On Low,
+bodies are grown without relief in the first place, which is quicker; turning graphics up grows them
+again.
+
 **Movement** (`pose.ts`) turns bones instead of parts. Feet are planted: each leg is solved
 backwards from where its foot should be, so walkers don't slide. Snakes and fish pass a wave down
 the spine, wings beat with folding fingers, bells pulse, eyes blink, and a creature looks at you
 within 15 m. Creatures turn to face the way they are going. Past 35 m joints move every other
 frame, past 80 m every eighth.
 
-**When it happens.** The generator is its own download (about 34 kB gzipped) that arrives while
+**When it happens.** The generator is its own download (about 43 kB gzipped) that arrives while
 the game starts. Creatures exist at once and grow their bodies as frames allow: 8 ms a frame, or
 a quarter of the frame on slow machines (`GAME_CONFIG.CREATURE_BODY`), so a park of creatures
 fills in over the first seconds instead of freezing.
 
 ### What it costs
 
-Average of 100 wild creatures, measured on the CPU in Node (2026-12-22):
+Average of 100 wild creatures, measured on the CPU in Node (2026-12-31). The two versions were
+run in turn on the same machine, which was slower that day than for earlier tables:
 
-| | Before (joined parts) | Now (one skin) |
-|---|---|---|
-| Draw calls per creature | 36 | 2 |
-| Triangles per creature | 7,200 | 9,500 (up to about 20,000 with fur and wings) |
-| Each frame, per creature | about 28 µs | about 22 µs |
-| Growing one, once | about 5 ms | about 16 ms (up to about 45 ms) |
+| | One skin, without relief | Now, close up | Now, on Low |
+|---|---|---|---|
+| Growing one, once | about 12 ms (up to about 40 ms) | about 19 ms (up to about 60 ms) | about 13 ms (up to about 28 ms) |
+| Triangles per creature | 9,500 (up to about 20,000) | 12,200 (up to about 25,000) | 9,400 |
+| Triangles when far away | 9,500 | 9,400 | 9,400 |
+| Draw calls per creature | 2 | 2 | 2 |
+| Mesh memory per creature | 560 kB | 740 kB | 550 kB |
+| Generator download, gzipped | 34 kB | 43 kB | the same file |
+
+So a creature takes about one and a half times as long to grow with its relief. The work is still
+spread over frames, so a park takes longer to fill in rather than freezing.
 
 Frame time on a real graphics card has not been measured: the cloud workspace has none.
 
@@ -149,6 +168,9 @@ Frame time on a real graphics card has not been measured: the cloud workspace ha
 - Ghostly creatures show faint inner lines where one part of the skin lies behind another.
 - Crystal clusters without a head are mostly a ball of shards.
 - Manes are chunky locks.
+- Crystal animals are cut stone on the trunk only; heads and legs are still smooth.
+- A snake's neck and body scales don't quite line up where they meet.
+- Some beetles show a small dark gap at the waist.
 
 ### Shell fur trial
 
@@ -174,6 +196,11 @@ Hand-test steps: `docs/playtest/shell-fur.md`.
 - **Smoothing over joined parts** (the first sculpted bodies and necks, #56 and #59) fixed the
   torso but left heads, legs and wings as separate shapes, which is what made creatures look
   stuck together.
+
+- **Finer grid everywhere** instead of splitting triangles: enough cells for scale edges would make
+  the whole body many times heavier, belly and all.
+- **Armour as separate plates** laid on the skin (until the relief): they floated on bends and read
+  as stickers.
 
 ## Species
 
