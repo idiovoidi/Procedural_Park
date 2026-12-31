@@ -114,6 +114,7 @@ Press **H** in game for the full list.
 - **Q** - Collect output from pens
 - **Z** - Breeding den
 - **U** - Market
+- **X** - Stats of the creature you're looking at: yours, a wild one or the one in the lab
 - **K** - Ranch Book: roster, codex and your park tier
 
 - **1 to 5** - Contracts, Keepers, Travel (expeditions), Friends (trading and visits), Arena
@@ -124,7 +125,7 @@ Hire the breeders' assistant in the Breeding den.
 
 ### Photos
 - **T** - Take photo
-- **E** - Export creature card
+- **E** - Use a globe or the shopkeeper's counter; anywhere else, export creature card
 - **G** - Photo gallery
 - **;** - Record video (30 s max)
 
@@ -135,7 +136,6 @@ Hire the breeders' assistant in the Breeding den.
 - **N** - The time of day (night falls at 20:00 on the park clock, when some founders come out)
 - **V** - Retro shader on or off (it starts off)
 - **[ ]** and **{ }** - Shader luminance and intensity
-- **X** - New random creature in the lab (at the hub)
 
 ### Menus
 - **I** - Player stats
