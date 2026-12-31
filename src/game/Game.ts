@@ -18,6 +18,7 @@ import {
   DisplaySettingsManager,
   ExpeditionManager,
   FoodSystemManager,
+  GlobeManager,
   HudManager,
   MapUIManager,
   MarketUIManager,
@@ -44,6 +45,7 @@ export class Game {
   private expeditions!: ExpeditionManager
   private mapsUI!: MapUIManager
   private social!: SocialManager
+  private globe!: GlobeManager
   private arenaUI!: ArenaUIManager
   private staffUI!: StaffUIManager
   private hud!: HudManager
@@ -92,6 +94,7 @@ export class Game {
       this.expeditions = new ExpeditionManager(this.systems)
       this.mapsUI = new MapUIManager(this.systems)
       this.social = new SocialManager(this.systems)
+      this.globe = new GlobeManager(this.systems, () => this.social.visit.isVisiting())
       this.arenaUI = new ArenaUIManager(this.systems, () => this.social)
       this.staffUI = new StaffUIManager(this.systems)
       this.toolBelt = new ToolBeltManager(this.systems, {
@@ -152,6 +155,7 @@ export class Game {
       this.expeditions.initialize()
       this.mapsUI.initialize()
       this.social.initialize()
+      this.globe.initialize()
       this.arenaUI.initialize()
       this.staffUI.initialize()
       this.touch = new TouchManager(this.systems, false)
@@ -173,7 +177,7 @@ export class Game {
       // Bring back the ranch from the last session, if there was one
       this.saveLoad.restoreOnStartup()
       this.applyTimeOfDay(this.systems.simClock.getTick(), false)
-      this.hud = new HudManager(this.systems)
+      this.hud = new HudManager(this.systems, this.globe)
       this.hud.initialize()
 
       // Hide loading screen and transition to playing state
@@ -250,7 +254,10 @@ export class Game {
   private setupInputHandler(): void {
     const callbacks: InputHandlerCallbacks = {
       onTakePhoto: () => this.photos.takePhoto(),
-      onExportCreatureCard: () => this.photos.exportCreatureCard(),
+      // E uses the globe when standing at it
+      onExportCreatureCard: () => {
+        if (!this.globe.use()) this.photos.exportCreatureCard()
+      },
       onToggleCamera: () => this.toggleCamera(),
       onRestartRide: () => this.restartRide(),
       onTogglePause: () => this.togglePause(),

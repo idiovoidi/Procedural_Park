@@ -276,6 +276,20 @@ body:has(#food-inventory[style*="block"]) #park-prompt,
 body.touch-mode #park-prompt .pp-actions {
   display: none;
 }
+#park-prompt.usable {
+  pointer-events: auto;
+  cursor: pointer;
+}
+#park-prompt .pp-use {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+  font-weight: 700;
+}
+body.touch-mode #park-prompt .pp-use kbd {
+  display: none;
+}
 #park-prompt .pp-title {
   font-size: 17px;
   font-weight: 700;

@@ -3,15 +3,22 @@
  * Handles all keyboard, mouse, and pointer input with priority system
  */
 
-import type { InputAction, InputBinding, InputCallback, InputContext, InputState } from './types'
+import type {
+  InputAction,
+  InputBinding,
+  InputCallback,
+  InputContext,
+  InputState,
+  PadLayout,
+} from './types'
 
 export class InputManager {
   private state: InputState
   private bindings: InputBinding[] = []
   private callbacks: Map<InputAction, Set<InputCallback>> = new Map()
   private canvas: HTMLCanvasElement | null = null
-  /** Build mode is on (in either view): a controller's buttons build instead of acting. */
-  private building = false
+  /** In build mode and at the globe a controller's buttons do other things. */
+  private padLayout: PadLayout = 'walk'
   private padConnected = false
   private lastMousePosition = { x: 0, y: 0 }
 
@@ -362,8 +369,16 @@ export class InputManager {
     this.state.currentContext = context
   }
 
+  public setPadLayout(layout: PadLayout) {
+    this.padLayout = layout
+  }
+
+  public getPadLayout(): PadLayout {
+    return this.padLayout
+  }
+
   public setBuilding(building: boolean) {
-    this.building = building
+    this.padLayout = building ? 'build' : 'walk'
   }
 
   public setPadConnected(connected: boolean) {
@@ -375,7 +390,7 @@ export class InputManager {
   }
 
   public isBuilding(): boolean {
-    return this.building
+    return this.padLayout === 'build'
   }
 
   public setUIBlocking(blocking: boolean) {
