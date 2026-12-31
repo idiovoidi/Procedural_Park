@@ -88,6 +88,24 @@ describe('creature builder', () => {
     setCreatureDetailRange(Number.POSITIVE_INFINITY)
   })
 
+  it('grows a plain body on low graphics, and a sculpted one if they are turned up', () => {
+    setCreatureDetailRange(0)
+    const creature = spawnCreatureAt(new THREE.Scene(), new THREE.Vector3(), generateGenome(1))
+    const camera = new THREE.PerspectiveCamera(GAME_CONFIG.CREATURE_BODY.DETAIL_FOV_DEG)
+    camera.position.copy(creature.group.position).add(new THREE.Vector3(0, 0, 4))
+    const corners = () => {
+      expect(creature.group.children).toHaveLength(1)
+      return (creature.group.children[0] as THREE.Mesh).geometry.getAttribute('position').count
+    }
+    const plain = corners()
+    creature.update(0.016, 5000, camera)
+    expect(corners()).toBe(plain)
+    setCreatureDetailRange(20)
+    creature.update(0.016, 5001, camera)
+    expect(corners()).toBeGreaterThan(plain * 1.3)
+    setCreatureDetailRange(Number.POSITIVE_INFINITY)
+  })
+
   it('faces the way it walks', () => {
     const genome = SEEDS.map(generateGenome).find(
       // Shy creatures don't wander off on their own

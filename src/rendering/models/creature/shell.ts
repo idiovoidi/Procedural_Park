@@ -94,9 +94,9 @@ function armour(print: Blueprint, long: number): ShellPatch[] {
           band: reach / 12,
           across: print.anatomy.bodyPlan === 'swimmer' ? 5 : 7,
           lap: 0.012,
-          keel: 0.024,
-          groove: 0.01,
-          rings: 1,
+          keel: 0.026,
+          groove: 0.014,
+          rings: 2,
           fade: 0.6,
         },
       ]

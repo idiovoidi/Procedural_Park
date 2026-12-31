@@ -92,7 +92,9 @@ function buildMaterial(
 export function buildCreatureModel(
   genome: Genome,
   anatomy: Anatomy,
-  roll: (family: PartFamily) => Random
+  roll: (family: PartFamily) => Random,
+  /** Off leaves the skin as coarse as it was grown: quicker, and all that low graphics shows. */
+  fine = true
 ): CreatureModel {
   const size = getSizeMultiplier(anatomy.size)
   const looks = roll('surface')
@@ -144,10 +146,10 @@ export function buildCreatureModel(
   let plain: readonly number[] = []
   print.relief = relief
   if (relief.carves) {
-    const fine = sculpt(surface, grid, relief, where, shellLook(print))
-    plain = body.indices
+    const sculpted = sculpt(surface, grid, relief, where, shellLook(print), fine)
+    if (fine) plain = body.indices
     surface.solid.length = 0
-    for (const i of fine) surface.solid.push(i)
+    for (const i of sculpted) surface.solid.push(i)
   }
   if (anatomy.furTufts) {
     for (let id = 0; id < where.far.length; id++) {

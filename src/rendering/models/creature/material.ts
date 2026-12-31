@@ -171,15 +171,20 @@ float cGrain(out float shade) {
     float fade = 1.0 - smoothstep(0.3, 1.1, length(fwidth(s)));
     float n = cNoise(s) * 0.6 + cNoise(s * vec3(2.3, 2.3, 1.7)) * 0.4 - 0.5;
     float far = 1.0 - smoothstep(0.35, 1.2, length(fwidth(q)));
+    shade = n * 0.5 * fade + (cNoise(p * 7.0) - 0.5) * 0.12;
+    if (far <= 0.0) return 0.0;
     // Strands of different lengths fray the ends of each tuft
     vec3 c = cPlates(q + vec3(0.0, 0.0, n * 1.1 * fade));
     float lie = clamp(0.5 + cToCell.z * 0.8, 0.0, 1.0);
     float whole = smoothstep(0.0, 0.3, c.y - c.x);
-    shade = n * 0.5 * fade + (lie - 0.5) * 0.3 * uShag * far + (cNoise(p * 7.0) - 0.5) * 0.12;
+    shade += (lie - 0.5) * 0.3 * uShag * far;
     return n * 0.4 * fade + lie * whole * 0.16 * uShag * far;
   }
   float soft = (cNoise(p * 5.0) - 0.5) * 0.12;
   float fade = 1.0 - smoothstep(0.35, 1.1, length(fwidth(q)));
+  // Too far away to tell one from the next
+  shade = soft;
+  if (fade <= 0.0) return 0.0;
   vec3 c = cPlates(q);
   float gap = c.y - c.x;
   if (uSkin == 3) {

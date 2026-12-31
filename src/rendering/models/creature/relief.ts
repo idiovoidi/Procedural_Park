@@ -404,8 +404,9 @@ export class Relief {
     const long = patch.to - patch.from
     const t = clamp((at.along - patch.from) / long)
     const cover = Math.max(0.1, patch.cover(t))
-    // Thinner at the sides, so it lies close instead of hanging
-    const sides = 1 - 0.55 * smoothstep(0.35, 1, Math.abs(at.around) / cover)
+    // Thinner all round the edge, so it lies close instead of hanging like a blanket
+    const inner = smoothstep(0, 0.12, room)
+    const sides = mix(0.4, 1, inner)
     let h = patch.thick * sides + patch.rim * Math.exp(-(((room - 0.012) / 0.011) ** 2))
     h += patch.dome * Math.sin(PI * clamp(t)) * Math.cos((at.around / cover) * PI * 0.5)
     let hollow = 0
@@ -449,7 +450,7 @@ export class Relief {
     out.hollow = hollow
     out.tone = tone
     // Plates take on some of the body's own colour toward the edge of the shell
-    out.shell = 1 - patch.fade * smoothstep(0.4, 1, Math.abs(at.around) / cover)
+    out.shell = 1 - patch.fade * (1 - inner)
     out.lean = lean
   }
 

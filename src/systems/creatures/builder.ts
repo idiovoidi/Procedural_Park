@@ -1,5 +1,5 @@
 import { GAME_CONFIG, TAU } from '@core/constants'
-import { log } from '@core/utils'
+import { disposeThreeObject, log } from '@core/utils'
 import type { CreatureModel, PoseInput, ShellFur } from '@rendering/models/creature'
 import { creatureDetailRange } from '@rendering/models/creature/detail-setting'
 import * as THREE from 'three'
@@ -126,16 +126,22 @@ function buildCreature(
 
   let model: CreatureModel | null = null
   let shellFur: ShellFur | null = null
+  // Whether the model has its sculpted detail, and whether that is being drawn
+  let fine = true
   let detailed = true
   const grow = () => {
     if (!models) return
-    model = models.buildCreatureModel(genome, anatomy, streamFor)
+    const before = model
+    fine = creatureDetailRange() > 0
+    detailed = true
+    if (before) disposeThreeObject(before.mesh)
+    model = models.buildCreatureModel(genome, anatomy, streamFor, fine)
     model.mesh.castShadow = true
     model.mesh.receiveShadow = true
     // Trial: shell fur on furry creatures, built on first use when the setting is on
     if (models.wantsShellFur(anatomy)) shellFur = models.createShellFur(model)
     group.add(model.mesh)
-    if (groundHeightAt) {
+    if (groundHeightAt && !before) {
       const feet = -model.floor * group.scale.y
       anchor.y += feet
       group.position.y += feet
@@ -334,7 +340,10 @@ function buildCreature(
     // A long lens brings far creatures close, so count what the camera sees
     const lens = camera instanceof THREE.PerspectiveCamera ? camera.fov / BODY.DETAIL_FOV_DEG : 1
     const close = (distance * lens) / model.size < creatureDetailRange()
-    if (close !== detailed) {
+    if (close && !fine) {
+      // It grew plain on low graphics, which have since been turned up
+      buildWithinBudget(tSec, grow)
+    } else if (close !== detailed) {
       detailed = close
       models.showDetail(model, close)
     }

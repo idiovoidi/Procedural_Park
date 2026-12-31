@@ -22,13 +22,17 @@ const _mark = newMark()
 
 export type ShellLook = { color: V3; gloss: number; grain: number; pattern: number }
 
-/** Sculpt `out`, which holds only the skin so far. Returns the finer triangles. */
+/**
+ * Sculpt `out`, which holds only the skin so far, and return its triangles: finer ones, or with
+ * `fine` off the ones it had, for slow computers that would never show the difference.
+ */
 export function sculpt(
   out: Surface,
   grid: FieldGrid,
   relief: Relief,
   where: BodyPlace,
-  look: ShellLook
+  look: ShellLook,
+  fine: boolean
 ): number[] {
   const place = (id: number): Place => {
     const at = id * 3
@@ -48,7 +52,7 @@ export function sculpt(
   }
 
   const want: number[] = []
-  for (let id = 0; id < out.count; id++) want.push(relief.detail(place(id)))
+  for (let id = 0; id < out.count; id++) want.push(fine ? relief.detail(place(id)) : Infinity)
   const triangles = refine(out, grid, out.solid, want, (id) => relief.detail(place(id)), where)
   const plates = new Plates({ out, grid, relief, where, want, place })
   plates.cut(triangles)
