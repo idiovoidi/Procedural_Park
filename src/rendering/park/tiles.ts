@@ -6,7 +6,7 @@ import * as THREE from 'three'
 
 const CELL = GAME_CONFIG.PARK.CELL_SIZE_M
 
-export type TileKind = Exclude<BiomeType, 'meadow'> | 'meadow' | Exclude<WaterLevel, 'none'>
+export type TileKind = Exclude<BiomeType, 'snowfield' | 'savanna'> | Exclude<WaterLevel, 'none'>
 
 interface TileLook {
   /** The two colours it is mottled from, sRGB. */

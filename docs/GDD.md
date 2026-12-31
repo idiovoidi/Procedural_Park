@@ -296,7 +296,7 @@ The *Slime Rancher* hook: start by hand-feeding and hand-collecting; progression
 | **2 — Assist** | Early | **Feeder hopper** (per-pen, holds N servings), **collector bin** (stores output), market cart | Refilling single feedings; carrying small output |
 | **3 — Logistics** | Mid | **Range-based** food silo and resource silo, **auto-sell** valve with price floor (conveyors/pipes are an optional later tier, see §17.1 Q8) | Carrying food between sites; manual selling |
 | **4 — Production** | Mid–late | **Food farms** (berry, fish, crystal, essence generators), processors that combine resources | Buying all food from the store |
-| **5 — Staff** | Late | **Keepers** (NPC workers assigned to pens), **Breeders' assistant** (queues breeding to a target trait) | Routine care and queueing |
+| **5 — Staff** | Late | **Employees** (keepers, groomers and vets who walk their rounds, with levels that never run out; see [design/employees.md](design/employees.md)), **Breeders' assistant** (queues breeding to a target trait) | Routine care and queueing |
 
 **Upgrade principle:** upgrades change **capacity, range, speed, or automation level**, not just flat numbers, so each purchase also changes *how the park is laid out and walked*.
 
@@ -525,7 +525,7 @@ Ambient layered soundscapes per biome, soft mechanical hum for facilities, disti
 
 ### 17.2 Still open
 
-9. **Staff:** NPC keepers visible in the world, or abstract "workers" in a menu? *(M5.)*
+9. **Staff:** NPC keepers visible in the world, or abstract "workers" in a menu? *(M5.)* The food store has a visible shopkeeper, made from a figure staff can share (design/people.md).
 10. **Mobile scope:** is mobile a first-class target for the vertical slice, or a later port? *(M7; affects performance budgets early.)*
 11. **Naming and branding** for the game and for the in-world park-owner role.
 

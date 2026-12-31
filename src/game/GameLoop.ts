@@ -88,6 +88,7 @@ export class GameLoop {
       build,
       capture,
       residents,
+      employees,
     } = this.systems
 
     for (const fn of this.alwaysUpdaters) fn(dt, now / 1000)
@@ -122,6 +123,7 @@ export class GameLoop {
 
       // Owned creatures wander inside their pens
       residents.update(dt, now / 1000)
+      employees.update(dt)
       for (const fn of this.updaters) fn(dt, now / 1000)
 
       // Update mini map

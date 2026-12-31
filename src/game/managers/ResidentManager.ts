@@ -20,6 +20,8 @@ interface Resident {
   instance: CreatureInstance
   penId: string
   stage: OwnedCreature['ageStage']
+  /** Seconds left of standing still for whoever is looking after it. */
+  held: number
 }
 
 interface Dependencies {
@@ -78,6 +80,12 @@ export class ResidentManager {
     this.sync()
   }
 
+  /** Ask a resident to stand still for a while, so someone can look after it. */
+  public hold(creatureId: string, seconds: number): void {
+    const resident = this.residents.get(creatureId)
+    if (resident) resident.held = seconds
+  }
+
   /** Number of creatures currently drawn in pens. */
   public count(): number {
     return this.residents.size
@@ -86,6 +94,11 @@ export class ResidentManager {
   /** Every drawn resident, e.g. so a card can be exported of one in view. */
   public getInstances(): CreatureInstance[] {
     return [...this.residents.values()].map((r) => r.instance)
+  }
+
+  /** Every drawn resident with the roster creature it is. */
+  public getDrawn(): Array<{ creatureId: string; instance: CreatureInstance }> {
+    return [...this.residents].map(([creatureId, r]) => ({ creatureId, instance: r.instance }))
   }
 
   /** The drawn instance of a roster creature, if it is currently in a closed pen. */
@@ -158,6 +171,7 @@ export class ResidentManager {
       instance,
       penId: creature.penId as string,
       stage: creature.ageStage,
+      held: 0,
     })
   }
 
@@ -180,7 +194,13 @@ export class ResidentManager {
       const pos = instance.group.position
       if (Math.hypot(pos.x - camPos.x, pos.z - camPos.z) > this.activeRange) continue
 
+      const [x, z] = [instance.anchor.x, instance.anchor.z]
       instance.update(dt, nowSeconds, cam, [])
+      if (resident.held > 0) {
+        resident.held -= dt
+        instance.anchor.x = x
+        instance.anchor.z = z
+      }
 
       const pen = grid.getPen(resident.penId)
       if (!pen) continue

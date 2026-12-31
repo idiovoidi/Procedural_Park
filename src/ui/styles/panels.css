@@ -128,6 +128,11 @@
   flex-direction: column;
   align-items: flex-end;
 }
+.rb-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
 .rb-fact {
   font-size: 14px;
 }
@@ -508,7 +513,13 @@
 }
 /* Placing by crosshair is for build mode; the rest is for walking about. */
 body:not(.building) .tc-btn[data-touch="place"],
-body.building .tc-btn:is([data-touch="crate"], [data-touch="feed"], [data-touch="photo"]) {
+body.building
+  .tc-btn:is(
+    [data-touch="crate"],
+    [data-touch="feed"],
+    [data-touch="stats"],
+    [data-touch="photo"]
+  ) {
   display: none;
 }
 body.building .tc-buttons {

@@ -63,6 +63,8 @@ export interface ParkTargets {
   contracts?: ContractBoard
   autoSell?: AutoSeller
   maps?: MapManager
+  /** The world whose creatures evolve: it knows how to read its own save. */
+  kinlands?: { serialize(): unknown; restore(data: unknown): boolean }
   arena?: ArenaSystem
   staff?: StaffSystem
   assistant?: BreedersAssistant
@@ -96,6 +98,8 @@ export interface ParkSave {
   autoSell?: AutoSellSnapshot
   /** Unlocked expeditions. Absent in older saves. */
   maps?: MapSnapshot
+  /** The Kinlands, once opened. Absent in older saves, where they begin when first visited. */
+  kinlands?: unknown
   /** Arena ladder progress. Absent in older saves. */
   arena?: ArenaSnapshot
   /** Keepers. Absent in older saves. */
@@ -126,6 +130,7 @@ export type ParkSection =
   | 'contracts'
   | 'autosell'
   | 'maps'
+  | 'kinlands'
   | 'arena'
   | 'staff'
   | 'assistant'
@@ -171,6 +176,7 @@ export function capturePark(
     contracts: t.contracts?.serialize(),
     autoSell: t.autoSell?.serialize(),
     maps: t.maps?.serialize(),
+    kinlands: t.kinlands?.serialize(),
     arena: t.arena?.serialize(),
     staff: t.staff?.serialize(),
     assistant: t.assistant?.serialize(),
@@ -273,6 +279,12 @@ export function restorePark(
   if (data.maps !== undefined && t.maps) {
     const maps = t.maps
     section('maps', () => maps.restore(data.maps))
+  }
+  // After the maps, which say whether it is open, and before the clock, which makes it catch up
+  if (t.kinlands) {
+    const { kinlands } = t
+    if (data.kinlands !== undefined) section('kinlands', () => kinlands.restore(data.kinlands))
+    else kinlands.restore(undefined)
   }
   if (data.autoSell !== undefined && t.autoSell) {
     const seller = t.autoSell

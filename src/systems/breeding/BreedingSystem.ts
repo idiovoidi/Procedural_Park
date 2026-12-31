@@ -28,7 +28,7 @@ import {
   type Roster,
   sanitizeAncestry,
 } from '@systems/roster'
-import { breedingCost, checkPairing, type PairingContext, rarityLift } from './pairing'
+import { breedingCost, checkPairing, checkParent, type PairingContext, rarityLift } from './pairing'
 
 const B = GAME_CONFIG.ECONOMY.BREEDING
 
@@ -150,6 +150,12 @@ export class BreedingSystem {
     const cost = breedingCost(a.genome, b.genome)
     if (!this.wallet.canAfford(cost)) problems.push(`Breeding costs ${cost} coins`)
     return problems
+  }
+
+  /** Reasons one creature can't be a parent right now, whoever the other is. */
+  public checkParent(id: string): string[] {
+    const c = this.roster.get(id)
+    return c ? checkParent(c, this.context()) : []
   }
 
   public getCost(aId: string, bId: string): number | null {

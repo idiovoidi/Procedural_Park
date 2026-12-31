@@ -172,6 +172,8 @@ export class SoundDirector {
     audio.update({
       atHome: maps.isAtHub(),
       biome,
+      // Its music is one, but each region of the Kinlands has its own wildlife
+      land: def?.evolving ? scene.terrainSystem.getBiomeAt(x, z) : undefined,
       hour: time.hour + time.minute / 60,
       night: time.night,
       waterNear: this.water.near,

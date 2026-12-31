@@ -15,6 +15,8 @@ export interface ParkSnapshotData {
   roster: unknown
   /** `Railway.serialize()` of the host's track. Absent from a friend on an older version. */
   railway?: unknown
+  /** `StaffSystem.serialize()` of the host's employees. Absent from an older version. */
+  staff?: unknown
   /** Where the host's train is on it, 0 to 1. Absent from a friend on an older version. */
   train?: number
 }

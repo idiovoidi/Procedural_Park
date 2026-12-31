@@ -25,11 +25,13 @@ import {
   PhotoManager,
   RanchBookManager,
   SaveLoadManager,
+  ShopkeeperManager,
   SocialManager,
   StaffUIManager,
   ToolBeltManager,
   TouchManager,
 } from './managers'
+import type { CreatureStatsManager } from './managers/CreatureStatsManager'
 import { type GameSystems, SystemsCoordinator } from './SystemsCoordinator'
 import { installSound } from './sound'
 
@@ -47,11 +49,13 @@ export class Game {
   private mapsUI!: MapUIManager
   private social!: SocialManager
   private globe!: GlobeManager
+  private shopkeeper!: ShopkeeperManager
   private arenaUI!: ArenaUIManager
   private staffUI!: StaffUIManager
   private hud!: HudManager
   private touch!: TouchManager
   private display!: DisplaySettingsManager
+  private creatureStats: Promise<CreatureStatsManager | null> | null = null
   private saveLoad!: SaveLoadManager
   private recordingIndicator: HTMLElement | null = null
   private container: HTMLElement
@@ -96,8 +100,9 @@ export class Game {
       this.mapsUI = new MapUIManager(this.systems)
       this.social = new SocialManager(this.systems)
       this.globe = new GlobeManager(this.systems, () => this.social.visit.isVisiting())
+      this.shopkeeper = new ShopkeeperManager(this.systems, () => this.food.openStore())
       this.arenaUI = new ArenaUIManager(this.systems, () => this.social)
-      this.staffUI = new StaffUIManager(this.systems)
+      this.staffUI = new StaffUIManager(this.systems, () => this.breedingUI.toggle())
       this.toolBelt = new ToolBeltManager(this.systems, {
         bag: () => this.food.toggleInventory(),
         feed: () => this.food.feedNearestCreature(),
@@ -145,17 +150,19 @@ export class Game {
 
       // Initialize food system
       this.food.initialize()
-      this.market.initialize()
       this.breedingUI.initialize()
       this.ranchBook.initialize()
+      this.ranchBook.onStats = (id) => void this.withStats((page) => page.showFromBook(id))
       this.systems.ui.onParkTierClick(() => this.ranchBook.openPark())
-      this.contractsUI.initialize()
       this.expeditions.initialize()
       this.mapsUI.initialize()
       this.social.initialize()
       this.globe.initialize()
+      this.systems.kinlands.initialize(this.systems)
+      this.shopkeeper.initialize()
+      this.gameLoop.addUpdater((dt) => this.shopkeeper.update(dt))
+      this.food.onBought = () => this.shopkeeper.thank()
       this.arenaUI.initialize()
-      this.staffUI.initialize()
       this.touch = new TouchManager(this.systems, false)
       this.touch.initialize() // wires the buttons; the display settings decide whether they show
       this.display = new DisplaySettingsManager(this.systems)
@@ -164,6 +171,7 @@ export class Game {
       this.photos.getVisitedInstances = () => this.social.visit.getInstances()
       this.gameLoop.addUpdater((dt, now) => this.social.visit.update(dt, now))
       installSound(this.systems, this.gameLoop, () => this.social.visit.getInstances())
+      this.gameLoop.addUpdater((dt) => this.systems.kinlands.update(dt))
       const gamepad = new GamepadInput(this.systems.input)
       gamepad.setOnConnectionChange((connected) =>
         this.systems.ui.showToast(
@@ -176,7 +184,9 @@ export class Game {
       // Bring back the ranch from the last session, if there was one
       this.saveLoad.restoreOnStartup()
       this.applyTimeOfDay(this.systems.simClock.getTick(), false)
-      this.hud = new HudManager(this.systems, this.globe)
+      this.hud = new HudManager(this.systems, this.globe, this.shopkeeper, () =>
+        this.social.visit.getCreatures()
+      )
       this.hud.initialize()
 
       // Hide loading screen and transition to playing state
@@ -253,9 +263,9 @@ export class Game {
   private setupInputHandler(): void {
     const callbacks: InputHandlerCallbacks = {
       onTakePhoto: () => this.photos.takePhoto(),
-      // E uses the globe when standing at it
+      // E uses what the player is standing at: a globe, a story stone or the shopkeeper's counter
       onExportCreatureCard: () => {
-        if (!this.globe.use()) this.photos.exportCreatureCard()
+        if (!this.globe.use() && !this.shopkeeper.use()) this.photos.exportCreatureCard()
       },
       onToggleCamera: () => this.toggleCamera(),
       onRestartRide: () => this.restartRide(),
@@ -284,7 +294,7 @@ export class Game {
       onFeedCreature: () => {
         if (!this.systems.capture.kitTakes('feed')) this.food.feedNearestCreature()
       },
-      onRandomizeCreature: () => this.randomizeCreature(),
+      onCreatureStats: () => void this.withStats((page) => page.toggle()),
       onToggleFoodStore: () => this.food.toggleStore(),
       onToggleMarket: () => this.market.toggle(),
       onToggleBuild: () => this.systems.build.toggle(),
@@ -295,6 +305,11 @@ export class Game {
         if (!this.systems.capture.kitTakes('collect')) this.toolBelt.collect()
       },
     }
+
+    // B on a controller: the globe or the shop's counter when at one, elsewhere the creature in view
+    this.systems.input.on('world.use', () => {
+      if (!this.globe.use() && !this.shopkeeper.use()) callbacks.onCreatureStats()
+    })
 
     new InputHandler(
       this.systems.input,
@@ -333,17 +348,26 @@ export class Game {
     this.systems.ui.showToast('🔄 Ride restarted')
   }
 
-  /**
-   * Swap the lab's experiment creature for a new random one (X). Only the lab creature changes.
-   */
-  private randomizeCreature(): void {
-    if (!this.systems.maps.isAtHub()) {
-      this.systems.ui.showToast('🧬 The lab is back at the hub')
-      return
-    }
-    this.systems.creatures.rerollExperimentCreature()
-    this.updateLabSign()
-    this.systems.ui.showToast('🧬 New lab creature')
+  /** Do something with the creature stats page, whose code loads on first use or once idle. */
+  private async withStats(use: (page: CreatureStatsManager) => void): Promise<void> {
+    this.creatureStats ??= import('./managers/CreatureStatsManager').then(
+      ({ CreatureStatsManager }) =>
+        new CreatureStatsManager(this.systems, {
+          visiting: () => this.social.visit.getCreatures(),
+          rerollLab: () => {
+            this.systems.creatures.rerollExperimentCreature()
+            this.updateLabSign()
+          },
+        }),
+      (error: unknown) => {
+        this.creatureStats = null // a later press tries again
+        console.error('Could not load the creature stats page:', error)
+        this.systems.ui.showToast('⚠️ Could not load the stats page. Reloading should fix it.')
+        return null
+      }
+    )
+    const page = await this.creatureStats
+    if (page) use(page)
   }
 
   /**
@@ -504,6 +528,7 @@ export class Game {
       this.systems.ui.preloadPanels()
       this.systems.multiplayer.preload()
       void this.systems.capture.preload()
+      void this.withStats(() => {})
     }
     const delay = GAME_CONFIG.LATE_LOAD_DELAY_MS
     if ('requestIdleCallback' in window) {

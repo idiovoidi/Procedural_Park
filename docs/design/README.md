@@ -19,14 +19,17 @@ Conventions used on every page:
 |---|---|
 | [overview.md](overview.md) | The pitch, pillars, core loop, how a session goes, and how the systems connect |
 | [world.md](world.md) | How the land, plants, water, light and buildings look and are drawn |
+| [people.md](people.md) | The shopkeeper, and the figure and movements people are made from |
+| [employees.md](employees.md) | Keepers, groomers and vets: jobs, pay, levels, and what they do in the park |
 | [creatures.md](creatures.md) | The genome: archetypes, body plans, size, temperament, rarity, species, needs |
 | [breeding.md](breeding.md) | Pairing rules, inheritance, mutation, the rarity ratchet, inbreeding, the assistant |
-| [care-and-food.md](care-and-food.md) | Foods, hunger, happiness, troughs, hoppers, farms and keepers |
+| [care-and-food.md](care-and-food.md) | Foods, hunger, happiness, troughs, hoppers and farms |
 | [pens-and-building.md](pens-and-building.md) | The build grid, pens, pen quality, every build piece, materials and land |
 | [economy.md](economy.md) | Output, resources, the market, creature prices, contracts, silos and auto-sell |
 | [progression.md](progression.md) | Park tiers, map unlocks, the codex and what a player works toward |
 | [expeditions-and-capture.md](expeditions-and-capture.md) | Maps, wild founders, trust, bait, crates and night-only founders |
 | [capture-and-combat.md](capture-and-combat.md) | Crate, net and sleep darts, fighting beside your own creature, how wild ones react, and what comes next |
+| [kinlands.md](kinlands.md) | The map whose creatures evolve by themselves: seasons, regions, camps, story stones |
 | [photos-and-codex.md](photos-and-codex.md) | Photo scoring and rewards, studying species, the codex |
 | [arena.md](arena.md) | Combat stats from the genome, the auto-battle and the ladder |
 | [online-play.md](online-play.md) | Peer-to-peer play: connecting, trades, visits, shared codex, joint breeding, duels |

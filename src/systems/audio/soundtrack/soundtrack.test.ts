@@ -69,6 +69,9 @@ describe('places', () => {
     expect(habitatFor(false, 'wetland').frogs).toBeGreaterThan(0)
     // Nothing sings over lava,
     expect(habitatFor(false, 'lava').birds).toBe(0)
+    // and in the Kinlands each region sounds like the land it is
+    expect(habitatFor(false, 'snowfield').birds).toBeLessThan(0.2)
+    expect(habitatFor(false, 'savanna').frogs).toBe(0)
     expect(habitatFor(false, 'floating_islands').birds).toBeGreaterThan(0.5)
   })
 

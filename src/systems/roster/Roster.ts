@@ -171,14 +171,21 @@ export class Roster {
    */
   public advanceTicks(ticks: number = 1): void {
     if (!isNonNegativeInt(ticks) || ticks === 0) return
-    for (const creature of this.creatures.values()) {
-      creature.ageTicks += ticks
-      const stage = stageForAge(creature.ageTicks)
-      if (stage !== creature.ageStage) {
-        creature.ageStage = stage
-        this.emit('stage', creature)
-      }
-    }
+    for (const creature of this.creatures.values()) this.grow(creature, ticks)
+  }
+
+  /** Age one creature by extra sim ticks (a vet's care helps the young grow up). */
+  public age(id: string, ticks: number): void {
+    const creature = this.creatures.get(id)
+    if (creature && isNonNegativeInt(ticks) && ticks > 0) this.grow(creature, ticks)
+  }
+
+  private grow(creature: OwnedCreature, ticks: number): void {
+    creature.ageTicks += ticks
+    const stage = stageForAge(creature.ageTicks)
+    if (stage === creature.ageStage) return
+    creature.ageStage = stage
+    this.emit('stage', creature)
   }
 
   public onChange(listener: RosterListener): () => void {

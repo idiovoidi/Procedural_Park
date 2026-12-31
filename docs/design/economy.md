@@ -98,7 +98,8 @@ These matter in the first minutes and fade after.
 | Breeding fees | 40 to 120 |
 | Crates | 25 each |
 | Map unlocks | 600 (Keeper tier) and 2,500 (Curator tier) |
-| Staff | keeper 250 + 3 a cycle (from Keeper); breeders' assistant 400 + 5 a cycle (from Director) |
+| Employees | hiring from 250, 600 and 1,500; wages from 3, 5 and 8 a cycle; training with no top level, the late-game sink ([employees.md](employees.md)) |
+| Breeders' assistant | 400 + 5 a cycle (from Director) |
 
 ## Guard rails
 
@@ -113,7 +114,7 @@ the park tiers arrive at a set pace. `npm run balance` prints the report.
   are an owner's call on the roadmap.
 - Creature prices ignore demand, so selling a line of bred creatures never floods anything.
   Fine now; it may need a cap if breeding gets faster.
-- Late game, coins mostly go to land, which ends when the zone is full. What keeps coins
-  meaningful at Legend?
+- ~~Late game, coins mostly go to land, which ends when the zone is full.~~ Training employees has no
+  end. Watch whether it stays interesting once a team is past level 20.
 - Contracts pay about 15x a creature's sale price. That is the design (breeding toward asks is
   the main goal), but it makes the market for creatures nearly pointless once contracts flow.

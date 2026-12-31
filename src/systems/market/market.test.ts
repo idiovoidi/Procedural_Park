@@ -268,3 +268,25 @@ describe('save and restore', () => {
     }
   })
 })
+
+describe('what employees add to prices', () => {
+  it('goods sell for more with a groomer, creatures for more with a vet', () => {
+    const { market, roster, inventory, currency } = setup()
+    const looked = roster.add(plain(), { ageStage: 'adult' })
+    const other = roster.add(plain(), { ageStage: 'adult' })
+    const before = market.quoteResource('fibre', 20).coins
+    const worth = market.priceOf(looked)
+    market.setBonuses({ goods: () => 0.5, creature: (id) => (id === looked.id ? 0.2 : 0) })
+
+    expect(market.quoteResource('fibre', 20).coins).toBeCloseTo(before * 1.5, -1)
+    expect(market.priceOf(looked)).toBe(Math.round(worth * 1.2))
+    expect(market.priceOf(other)).toBe(worth)
+
+    // The quote is what is paid
+    inventory.add('fibre', 20)
+    const quoted = market.quoteResource('fibre', 20).coins
+    market.sellResource('fibre', 20)
+    expect(currency.getBalance()).toBe(quoted)
+    expect(market.sellCreature(looked.id)?.coins).toBe(Math.round(worth * 1.2))
+  })
+})

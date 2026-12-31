@@ -16,6 +16,7 @@ import type { UIManager } from '@ui/managers'
 import * as THREE from 'three'
 import type { Encounter } from '../encounter'
 import type { CreatureManager } from './CreatureManager'
+import type { KinlandsManager } from './KinlandsManager'
 
 const { CAPTURE_RANGE_M, CRATE_COST, LURE } = GAME_CONFIG.ECONOMY.CAPTURE
 
@@ -28,6 +29,7 @@ interface Dependencies {
   roster: Roster
   park: PenGrid
   maps: MapManager
+  kinlands: KinlandsManager
   ui: UIManager
   input: InputManager
   audio: AudioManager
@@ -87,11 +89,14 @@ export class CaptureManager {
   /** A wild creature was just fed: tell the player how its trust is coming along. */
   public onFed(creature: CreatureInstance, foodId: string): void {
     const r = this.system.feed(creature, foodId)
-    const { ui } = this.deps
+    const { ui, kinlands } = this.deps
+    const helped = kinlands.onFed(creature)
     if (r.ready) {
       ui.showToast('🤝 It trusts you now! Press Y to crate it')
     } else {
-      ui.showToast(`🤝 Trust ${Math.round(r.trust)}/${r.required}`)
+      ui.showToast(
+        `🤝 Trust ${Math.round(r.trust)}/${r.required}${helped ? '. Well fed, it will raise more young' : ''}`
+      )
     }
   }
 
@@ -185,7 +190,7 @@ export class CaptureManager {
       return
     }
     if (encounter?.isBusy()) return
-    const { creatures, camera, currency, ui, maps } = this.deps
+    const { creatures, camera, currency, ui, maps, kinlands } = this.deps
     if (!maps.canCrate()) {
       ui.showToast('📦 Your crates are full: head home first (Maps)')
       return
@@ -203,6 +208,11 @@ export class CaptureManager {
       CAPTURE_RANGE_M
     )
     if (target && this.system.check(target, from).ok) {
+      const refusal = kinlands.refusal(target)
+      if (refusal) {
+        ui.showToast(`❌ ${refusal}`)
+        return
+      }
       currency.removeMoney(CRATE_COST, 'Transport crate')
       this.bringIn(target)
       creatures.removeCreature(target)
@@ -214,12 +224,13 @@ export class CaptureManager {
 
   /** It is in a crate: into the roster it goes, and to a pen that suits it. */
   private bringIn(target: CreatureInstance): void {
-    const { roster, park, ui, maps } = this.deps
+    const { roster, park, ui, maps, kinlands } = this.deps
     const owned = roster.add(target.genome, {
       stats: { trust: Math.round(this.system.getTrust(target)) },
     })
     this.system.release(target)
     this.captured.add(target.genome.seed)
+    kinlands.onCrated(target)
 
     // Away from home the crate travels with the player and is delivered on return
     if (!maps.isAtHub()) {
@@ -269,6 +280,7 @@ export class CaptureManager {
         return layout.overlapsFor({ type: 'circle', x, z, r: 0.5 }).every((f) => f.kind === 'track')
       },
       trust: (c) => this.system.getTrust(c) / this.system.getRequiredTrust(c),
+      refusal: (c) => this.deps.kinlands.refusal(c),
       loseTrust: (c, amount) => this.system.loseTrust(c, amount),
       coins: () => currency.getBalance(),
       pay: (coins, why) => currency.removeMoney(Math.min(coins, currency.getBalance()), why),
