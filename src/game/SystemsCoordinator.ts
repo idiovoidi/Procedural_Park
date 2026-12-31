@@ -11,6 +11,7 @@ import {
   CaptureManager,
   CreatureManager,
   MultiplayerManager,
+  RailwayManager,
   ResidentManager,
   ShaderService,
 } from '@game/managers'
@@ -45,7 +46,6 @@ import { Roster } from '@systems/roster'
 import { BreedersAssistant, StaffSystem } from '@systems/staff'
 import { createStateSyncHelpers, type GameStateType, IntegratedStateManager } from '@systems/state'
 import { MAP_SIZE, WATER_LEVEL } from '@systems/terrain/terrain-height'
-import { miniMapBiomes, miniMapTrack } from '@ui/components/mini-map'
 import { DebugPanel } from '@ui/debug'
 import { UIManager } from '@ui/managers'
 
@@ -100,6 +100,8 @@ export interface GameSystems {
   contracts: ContractBoard
   /** How far the park has come: Settler to Legend (GDD 15.1). */
   tier: ParkTierTracker
+  /** The park's one track, and whichever track is on show. */
+  railway: RailwayManager
   /** First-person building of fences, troughs and bins on the hub grid. */
   build: BuildModeManager
   /** Winning wild creatures' trust and crating them into the roster. */
@@ -146,10 +148,6 @@ export class SystemsCoordinator {
     cameraController.setGroundHeightSampler((x, z) =>
       sceneManager.terrainSystem.getFloorHeightAt(x, z)
     )
-    uiManager.drawMiniMapBackground(
-      miniMapTrack(sceneManager.curve),
-      miniMapBiomes((x, z) => sceneManager.terrainSystem.getBiomeAt(x, z))
-    )
     uiManager.setWorldMapSource({
       mapSize: MAP_SIZE,
       waterLevel: WATER_LEVEL,
@@ -167,9 +165,6 @@ export class SystemsCoordinator {
           .map((c) => ({ x: c.group.position.x, z: c.group.position.z })),
     })
     uiManager.onWorldMapToggle((open) => cameraController.setInputSuspended(open))
-    cameraController.setStations(sceneManager.stations, (station) =>
-      uiManager.showToast(`🚉 ${station.name}: press C to hop off`)
-    )
 
     // Connect shader service to scene manager
     shaderService.setShaderManager(sceneManager.getShaderManager())
@@ -310,6 +305,15 @@ export class SystemsCoordinator {
         tool === 'silo' || tool === 'valve' ? tierLockReason(tool, tier.getIndex()) : null
       )
 
+    // The railway: the park's own track, or a friend's while visiting
+    const railway = new RailwayManager(sceneManager.railway, {
+      scene: sceneManager,
+      camera: cameraController,
+      creatures: creatureManager,
+      build,
+      ui: uiManager,
+    })
+
     // Capture: trust from feeding and bait, then a crate into the roster and a pen
     const capture = new CaptureManager({
       scene: sceneManager.scene,
@@ -366,6 +370,7 @@ export class SystemsCoordinator {
       assistant,
       contracts,
       tier,
+      railway,
       build,
       capture,
       residents,

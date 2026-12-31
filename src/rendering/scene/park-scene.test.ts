@@ -71,6 +71,25 @@ describe('park garden', () => {
     }
   })
 
+  it('is planted again round another track, such as a friend’s on a visit', () => {
+    const { layout } = hub()
+    const parent = new THREE.Group()
+    new ParkGarden(parent, layout, heightAt)
+    const other = buildTrackPath(
+      heightAt,
+      400,
+      parkFootprints().filter((f) => f.kind !== 'boundary')
+    )
+    layout.add(...trackFootprints(other.trackCurve, other.stations))
+    const grown = plants(parent)
+    expect(grown.length).toBeGreaterThan(300)
+    for (const rail of layout.listByKind('track', 'station')) {
+      for (const { x, z, kind } of grown) {
+        expect(signedDistance(rail.shape, x, z), `${kind} / ${rail.label}`).toBeGreaterThan(-0.5)
+      }
+    }
+  })
+
   it('wears the ground where people and trains go', () => {
     const ground = new GroundMap(300)
     ground.fill(heightAt, () => ({ rock: 0, grass: 0.5 }))
@@ -112,5 +131,20 @@ describe('park structures', () => {
     expect(box.min.x).toBeLessThan(line.min.x)
     expect(box.max.z).toBeGreaterThan(line.max.z)
     expect(lamps.length).toBeGreaterThanOrEqual(path.stations.length)
+  })
+
+  it('takes the rails up without spoiling the paint they share with the buildings', () => {
+    const { path } = hub()
+    const scene = new THREE.Scene()
+    const { group, dispose } = buildTrainTrack(path.trackCurve, heightAt, path.stations)
+    scene.add(group)
+    const freed: string[] = []
+    const shared = scenery.surfaceMaterial()
+    shared.addEventListener('dispose', () => freed.push('shared paint'))
+    const bed = group.getObjectByName('RailBed') as THREE.Mesh
+    bed.geometry.addEventListener('dispose', () => freed.push('bed'))
+    dispose()
+    expect(scene.children).toHaveLength(0)
+    expect(freed).toEqual(['bed'])
   })
 })

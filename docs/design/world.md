@@ -53,6 +53,22 @@ land).
 - **Cheap by default.** Lamps that are off or out of reach are skipped, grass and leaves have no
   shine, and the ground, mountains and sky are drawn last so hidden parts cost nothing.
 
+## The railway
+
+Each park has one track and keeps it for good (`src/systems/track/Railway.ts`). A new park draws a
+random one that is clear of the buildings and has no sharp bends (`RAILWAY` in `game-config.ts`),
+and its line and stops are saved with the park, so the shape is the same on every load and land
+can't be bought under it.
+
+- A save from before tracks were kept gets one that goes round the land it owns: always the same
+  one for the same land. Land bought in play always leaves room for one. If an edited save owns
+  too much for any track to fit, the line that crosses the least of it is used and nothing the
+  player owns is removed.
+- On a visit the host's track is sent with the park, so host and guest see the same rails. An
+  older game sends none, and the guest sees one that goes round the friend's land.
+- `RailwayManager` puts a track on show: rails, halts, worn ground, garden, tram ride, mini-map and
+  the wild creatures that roam beside it. Expedition maps have no railway.
+
 ## Loading
 
 What stands on the land (`scenery.ts`) downloads on its own while the game starts, as the
@@ -61,6 +77,4 @@ creatures' bodies do, so the first download stays small. Import only types from 
 
 ## Open points
 
-- The railway's shape is random on every load, so land bought beside the rails in one session can
-  end up under them in the next. Keeping one track per save would fix it.
 - Frame rate on a real graphics card hasn't been measured.

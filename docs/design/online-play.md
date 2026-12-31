@@ -24,7 +24,7 @@ relay, so some home and most work or mobile networks can't connect.
 |---|---|---|
 | Presence | each player sees the other as an avatar walking the world, 10 updates a second | position and look direction |
 | Trade (tool belt, Trade) | offer one creature; if the friend accepts, it moves to their roster | the creature |
-| Visit | walk through a read-only copy of the friend's pens and residents | a snapshot of the park |
+| Visit | walk through a read-only copy of the friend's pens, residents and railway | a snapshot of the park |
 | Shared codex | species either friend has found are logged for both, marked as shared | the best genome of each species |
 | Joint breeding | each brings one parent; both get a child of the same pair | the two parent genomes |
 | Duel | teams of three fight a seeded battle that both run | the team genomes |

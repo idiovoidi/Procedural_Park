@@ -663,6 +663,15 @@ export const GAME_CONFIG = {
     STATUS_THRESHOLDS: { good: 0.9, warn: 0.5 },
   },
 
+  /** Choosing the one track a park keeps for good. */
+  RAILWAY: {
+    /** Random lines tried before settling for the best of them. About one in five is good. */
+    LINES_TO_TRY: 40,
+    /** The most a good line may turn within BEND_METRES, in degrees: no kinks or hairpins. */
+    GENTLE_BEND_DEG: 75,
+    BEND_METRES: 6,
+  },
+
   /**
    * Park tiers (GDD 15.1). A park reaches a tier once it meets every threshold of that tier:
    * net worth (coins plus what the creatures would sell for), species owned at some point
