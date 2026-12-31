@@ -8,7 +8,7 @@ import { buildZoneFootprint, parkFootprints } from '@systems/layout/park-sites'
 import { WorldLayout } from '@systems/layout/WorldLayout'
 import { HUB_ID } from '@systems/maps'
 import { TerrainSystem } from '@systems/terrain'
-import { Railway, type StationDef, type TrackPath, trackFootprints } from '@systems/track'
+import { Railway, type StationDef, type TrackPath, Train, trackFootprints } from '@systems/track'
 import * as THREE from 'three'
 import { EnvironmentInteractions } from './environment-interactions'
 import type { ParkGarden } from './park-garden'
@@ -28,11 +28,14 @@ export class SceneManager {
   public stations: StationDef[]
   /** The park's own track. What is on show can be a friend's (see `layRailway`). */
   public readonly railway: Railway
+  /** The train on the track that is on show. `TrainManager` runs it. */
+  public readonly train: Train
   public terrainSystem: TerrainSystem
   /** Highest pixel ratio the renderer may use (lowered by the quality governor). */
   private pixelRatioCap = 2
   /** The railway as built, hidden while away from the hub. */
   private track: ReturnType<Scenery['buildTrainTrack']> | null = null
+  private trainModel: ReturnType<Scenery['buildTrain']> | null = null
   private hubLamps: LampSpot[] = []
   /** The hub's ground, and how it was before anything was laid on it. */
   private hubGround: { map: GroundMap; bare: Uint8Array } | null = null
@@ -107,6 +110,7 @@ export class SceneManager {
     }
     this.trackCurve = path.trackCurve
     this.curve = path.rideCurve
+    this.train = new Train(path)
     this.parkStructures = new ParkStructures(this.scene)
     const map = this.terrainSystem.getGround()
     if (map) this.hubGround = { map, bare: map.keep() }
@@ -130,6 +134,9 @@ export class SceneManager {
   /** Put up the buildings, rails and garden, and wear the park into the ground round them. */
   private furnishHub(scenery: Scenery): void {
     this.parkStructures.buildAll(scenery, this.hubHeightAt)
+    this.trainModel = scenery.buildTrain()
+    this.trainModel.update(this.train, 0)
+    this.scene.add(this.trainModel.group)
     this.buildRailway(scenery)
     this.garden = new scenery.ParkGarden(
       this.parkStructures.getStructures(),
@@ -156,9 +163,11 @@ export class SceneManager {
   /**
    * Take up the rails and lay another park's: the one just loaded, or a friend's on a visit.
    * Whatever is built on the ground has to stamp itself in again (`ParkView.refreshGround`).
+   * The train starts from `trainAt`, a share of the way round.
    */
-  public layRailway(path: TrackPath): void {
+  public layRailway(path: TrackPath, trainAt = 0): void {
     if (path.trackCurve === this.trackCurve) return
+    this.train.setPath(path, trainAt)
     this.trackCurve = path.trackCurve
     this.curve = path.rideCurve
     this.stations = path.stations
@@ -176,7 +185,11 @@ export class SceneManager {
     this.hubVisible = visible
     this.parkStructures.getStructures().visible = visible
     if (this.track) this.track.group.visible = visible
-    this.world.lamps.set(visible ? this.hubLamps : [])
+    if (this.trainModel) this.trainModel.group.visible = visible
+    this.world.lamps.set(
+      visible ? this.hubLamps : [],
+      (visible && this.trainModel?.lamps) || undefined
+    )
   }
 
   /** Go to a map: the hub (seed 42, flat park) or an expedition's own land, light and air. */
@@ -212,6 +225,7 @@ export class SceneManager {
 
   public update(time: number, deltaSeconds = 0) {
     this.world.update(time, deltaSeconds)
+    if (this.hubVisible) this.trainModel?.update(this.train, deltaSeconds)
     // Update park structure animations
     if (this.parkStructures) {
       this.parkStructures.update(time)
@@ -356,6 +370,8 @@ export class SceneManager {
     if (this.terrainSystem) {
       this.terrainSystem.dispose()
     }
+
+    this.trainModel?.dispose()
 
     if (this.parkStructures) {
       this.parkStructures.dispose()

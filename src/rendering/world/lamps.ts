@@ -28,6 +28,8 @@ interface Lamp extends LampSpot {
 export class LampField {
   public readonly group = new THREE.Group()
   private readonly lamps: Lamp[] = []
+  /** Lamps on something that travels, after the fixed ones: whoever carries them moves the spots. */
+  private carried: readonly LampSpot[] = []
   private readonly lights: THREE.PointLight[]
   private halos: THREE.Points | null = null
   private readonly eye = new THREE.Vector3()
@@ -42,9 +44,10 @@ export class LampField {
     return this.lamps
   }
 
-  public set(spots: readonly LampSpot[]): void {
+  public set(spots: readonly LampSpot[], carried: readonly LampSpot[] = []): void {
     this.lamps.length = 0
-    for (const spot of spots) this.lamps.push({ ...spot, tint: new THREE.Color(spot.color) })
+    this.carried = carried
+    for (const spot of [...spots, ...carried]) this.lamps.push({ ...spot, tint: new THREE.Color(spot.color) })
     this.buildHalos()
   }
 
@@ -108,6 +111,22 @@ export class LampField {
     this.group.add(this.halos)
   }
 
+  /** Bring the carried lamps to where their spots are now. Returns whether any had moved. */
+  private carry(): boolean {
+    const first = this.lamps.length - this.carried.length
+    const at = this.halos?.geometry.attributes.position
+    let moved = false
+    this.carried.forEach(({ x, y, z }, i) => {
+      const lamp = this.lamps[first + i]
+      if (lamp.x === x && lamp.y === y && lamp.z === z) return
+      moved = true
+      Object.assign(lamp, { x, y, z })
+      at?.setXYZ(first + i, x, y, z)
+    })
+    if (moved && at) at.needsUpdate = true
+    return moved
+  }
+
   /** Real lights, or only the glow and the painted pools (for slow machines). */
   public setReal(on: boolean): void {
     for (const light of this.lights) light.visible = on
@@ -116,10 +135,12 @@ export class LampField {
   /** Move the real lights to the lamps nearest the camera. */
   public follow(eye: THREE.Vector3, viewportHeight: number): void {
     const night = worldUniforms.uNight.value
+    const moved = this.carry()
     if (this.halos) {
       ;(this.halos.material as THREE.ShaderMaterial).uniforms.uScale.value = viewportHeight / 2
     }
     if (
+      (moved && night > 0) ||
       this.eye.distanceToSquared(eye) > 0.04 ||
       this.lights.some((l) => l.userData.night !== night)
     ) {

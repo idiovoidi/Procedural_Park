@@ -15,4 +15,5 @@ export { buildExperimentLab, drawLabSignText } from './structures/experiment-lab
 export { buildFoodStore } from './structures/food-store'
 export { buildMainGate } from './structures/main-gate'
 export { buildRangerStation } from './structures/ranger-station'
+export { buildTrain } from './structures/train'
 export { buildTrainTrack } from './structures/train-track'
