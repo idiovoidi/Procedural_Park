@@ -114,6 +114,12 @@ together as #42.
   its time (`fight.test.ts`); old saves open (`ParkSave.test.ts`); the real keys work
   (`weapons.spec.ts`); hand test in `docs/playtest/weapons.md`.
 
+- [x] **Realistic light on creature skin.** (#75) Sun through ears and wings, shine along fur
+  and feathers, a glint on each scale, clear coats on shell, horn and wet skin, depth in cut stone,
+  and soft shade in folds. How it works and what it costs: `docs/design/creatures.md`, "Light on
+  the skin".
+  Verify: `skin-light.test.ts`; hand test in `docs/playtest/skin-light.md`.
+
 - [ ] **Shell fur on by default?** Needs a look on a real graphics card (`docs/playtest/shell-fur.md`):
   if the frame time holds with a few furry creatures close by, tie it to Graphics: High or turn
   it on for everyone; if not, drop it.
