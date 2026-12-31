@@ -1,9 +1,10 @@
 import { ENCOUNTER } from '@core/constants/encounter-config'
 import { disposeThreeObject } from '@core/utils'
 import { type CreatureInstance, spawnCreatureAt } from '@systems/creatures'
-import { type Foe, fightingWorth, Partner, type PartnerSenses, REACH_M } from '@systems/encounter'
+import { type Foe, fightingWorth, Partner, type PartnerSenses } from '@systems/encounter'
 import type { OwnedCreature } from '@systems/roster'
 import * as THREE from 'three'
+import { reachOf } from './body'
 
 const { PARTNER } = ENCOUNTER
 
@@ -134,7 +135,7 @@ export class Companion {
     const { out } = this
     if (!out || out.mind.getDoing() === 'wornOut') return null
     const { x, z } = out.body.anchor
-    return { x, z, reach: REACH_M[out.body.genome.size] }
+    return { x, z, reach: reachOf(out.body) }
   }
 
   public update(
@@ -151,6 +152,7 @@ export class Companion {
       ...around,
       self: body.anchor,
       facing: body.group.rotation.y,
+      reach: reachOf(body),
       canStand: (x, z) => this.deps.canStand(body, x, z),
     })
     const doing = mind.getDoing()

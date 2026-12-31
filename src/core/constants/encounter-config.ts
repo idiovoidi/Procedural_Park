@@ -116,6 +116,8 @@ export const ENCOUNTER = {
     /** From this near it goes round to the side, to leave you this much of a clear view. */
     FLANK_FROM_M: 7,
     CLEAR_RAD: 0.95,
+    /** The room it leaves round one that is down, for the crate. */
+    ASIDE_M: 1.3,
     /** Where it walks: beside and a little behind you. */
     HEEL_SIDE_M: 2,
     HEEL_BACK_M: 0.6,

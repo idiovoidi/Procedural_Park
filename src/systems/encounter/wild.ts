@@ -53,6 +53,8 @@ export interface Senses {
   threat: boolean
   /** The player's creature, if it is coming for this one. */
   foe: Foe | null
+  /** How far its own body reaches, if known better than by its size. */
+  reach?: number
   /** Whether it could stand there (not water, a fence or a wall). */
   canStand: (x: number, z: number) => boolean
 }
@@ -312,7 +314,7 @@ export class WildOne {
         face = angleTo(s.self, foe)
         this.heading = face
         crouch = 0.15
-        const gap = between(s.self, foe) - foe.reach - REACH_M[this.genome.size]
+        const gap = between(s.self, foe) - foe.reach - (s.reach ?? REACH_M[this.genome.size])
         this.lunge = Math.max(0, this.lunge - dt)
         this.pace =
           this.lunge > 0 ? FIGHT.LUNGE_SPEED : gap > FIGHT.REACH_M ? this.topPace() * 0.7 : 0

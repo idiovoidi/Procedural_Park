@@ -17,7 +17,6 @@ import {
   type Mood,
   partnerStrikes,
   predict,
-  REACH_M,
   type Senses,
   WildOne,
   wildStrikes,
@@ -26,7 +25,7 @@ import type { InputManager } from '@systems/input'
 import * as THREE from 'three'
 import { ThrowArc } from './arc'
 import { type BoardView, CrateBoard } from './board'
-import { bodyOf, middleOf, shapeOf } from './body'
+import { bodyOf, middleOf, reachOf, shapeOf } from './body'
 import { Companion, type CompanionDeps } from './Companion'
 import { CrateRound } from './catching'
 import { buildFoldedCrate } from './crate'
@@ -365,7 +364,7 @@ export class Encounter {
         ? {
             x: prey.anchor.x,
             z: prey.anchor.z,
-            reach: REACH_M[prey.genome.size],
+            reach: reachOf(prey),
             down: mood === 'wornOut' || mood === 'crated',
           }
         : null
@@ -519,6 +518,7 @@ export class Encounter {
         // One that trusts the player isn't bothered by a crate
         threat: this.out && this.deps.trust(creature) < 1,
         foe: creature === this.prey?.creature ? fighter : null,
+        reach: reachOf(creature),
         canStand: (x, z) => this.deps.canStand(creature, x, z),
       }
       const move = wild.step(dt, senses)

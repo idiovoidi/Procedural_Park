@@ -81,3 +81,9 @@ export function bodyOf(creature: CreatureInstance): Body {
     radius: Math.max(0.35, (shape.width + shape.depth) / 4),
   }
 }
+
+/** How far it reaches ahead of where it stands: what keeps two fighters from standing in each other. */
+export function reachOf(creature: CreatureInstance): number {
+  const { width, depth, ahead } = shapeOf(creature)
+  return Math.max(width / 2, depth / 2 + ahead) * 1.05
+}

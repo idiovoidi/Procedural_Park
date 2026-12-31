@@ -280,12 +280,37 @@ describe('the partner', () => {
     expect(partner.takeEvents()).toContain('lost')
   })
 
-  it('leaves one that is down alone', () => {
+  it('leaves one that is down alone, and makes room for the crate', () => {
     const partner = new Partner(plain(4))
-    const foe = { x: 0, z: 1.2, reach: 0.7, down: true }
-    for (let t = 0; t < 5; t += STEP) expect(partner.step(STEP, senses({ foe })).pace).toBe(0)
+    const foe = { x: 0, z: 0, reach: 0.7, down: true }
+    // Between the player and the creature: the worst place to be
+    const self = { x: 0.1, z: 1.2 }
+    const player = { x: 0, z: 7 }
+    let pace = 0
+    for (let t = 0; t < 5; t += STEP) {
+      const move = partner.step(STEP, senses({ foe, self, player }))
+      pace = move.pace
+      self.x += Math.sin(move.heading) * pace * STEP
+      self.z += Math.cos(move.heading) * pace * STEP
+    }
     expect(partner.takeEvents()).toEqual([])
     expect(partner.getDoing()).toBe('guard')
+    expect(pace).toBe(0)
+    expect(Math.hypot(self.x, self.z)).toBeGreaterThan(2)
+    expect(Math.abs(Math.atan2(self.x, self.z))).toBeGreaterThan(ENCOUNTER.PARTNER.CLEAR_RAD)
+  })
+
+  it('goes round to the side instead of standing in the line of a throw', () => {
+    const partner = new Partner(plain(4))
+    const foe = { x: 0, z: 0, reach: 0.7, down: false }
+    const self = { x: 0.3, z: 5 }
+    for (let t = 0; t < 4; t += STEP) {
+      const move = partner.step(STEP, senses({ foe, self, player: { x: 0, z: 7 } }))
+      self.x += Math.sin(move.heading) * move.pace * STEP
+      self.z += Math.cos(move.heading) * move.pace * STEP
+    }
+    expect(Math.abs(Math.atan2(self.x, self.z))).toBeGreaterThan(0.7)
+    expect(partner.takeEvents()).toContain('struck')
   })
 
   it('is worn out at worst, and rests once things are quiet', () => {

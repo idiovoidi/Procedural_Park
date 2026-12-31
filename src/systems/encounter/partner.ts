@@ -32,6 +32,8 @@ export interface PartnerSenses {
   playerFacing: number
   /** The wild creature it was sent at. `down` while there is nothing left to fight. */
   foe: (Foe & { down: boolean }) | null
+  /** How far its own body reaches, if known better than by its size. */
+  reach?: number
   canStand: Senses['canStand']
 }
 
@@ -113,9 +115,9 @@ export class Partner {
       // It has done its part: stand over it while you throw
       this.doing = 'guard'
       this.rest(dt)
-      return { ...still, face }
+      return { ...still, face, ...this.standAside(s, foe) }
     }
-    const gap = between(s.self, foe) - foe.reach - REACH_M[this.genome.size]
+    const gap = this.gap(s, foe)
     switch (this.doing) {
       case 'lunge':
         if (this.timer > 0) return { ...still, heading: face, face, pace: FIGHT.LUNGE_SPEED }
@@ -144,16 +146,39 @@ export class Partner {
     return { ...still, face, crouch: 0.2 }
   }
 
-  /** The way round to the foe's side while it stands between the player and the foe, else null. */
-  private flank(s: PartnerSenses, foe: Foe): number | null {
+  /** Clear ground between it and the foe. */
+  private gap(s: PartnerSenses, foe: Foe): number {
+    return between(s.self, foe) - foe.reach - (s.reach ?? REACH_M[this.genome.size])
+  }
+
+  /** Whether it is in front of the foe as the player sees it, and a place beside the foe if so. */
+  private besides(s: PartnerSenses, foe: Foe, room: number): { inTheWay: boolean; spot: Spot } {
     const toPlayer = angleTo(foe, s.player)
     const off = wrap(angleTo(foe, s.self) - toPlayer)
-    if (this.doing !== 'closing' || Math.abs(off) > PARTNER.CLEAR_RAD) return null
-    if (between(s.self, foe) > PARTNER.FLANK_FROM_M) return null
-    // Towards whichever side it is on already
+    // On whichever side it is already
     const at = toPlayer + (off < 0 ? -1 : 1) * (PARTNER.CLEAR_RAD + 0.35)
-    const out = foe.reach + REACH_M[this.genome.size] + FIGHT.REACH_M
-    return angleTo(s.self, { x: foe.x + Math.sin(at) * out, z: foe.z + Math.cos(at) * out })
+    const out = foe.reach + (s.reach ?? REACH_M[this.genome.size]) + room
+    return {
+      inTheWay: Math.abs(off) < PARTNER.CLEAR_RAD,
+      spot: { x: foe.x + Math.sin(at) * out, z: foe.z + Math.cos(at) * out },
+    }
+  }
+
+  /** The way round to the foe's side while it stands between the player and the foe, else null. */
+  private flank(s: PartnerSenses, foe: Foe): number | null {
+    if (this.doing !== 'closing' || between(s.self, foe) > PARTNER.FLANK_FROM_M) return null
+    const { inTheWay, spot } = this.besides(s, foe, FIGHT.REACH_M)
+    return inTheWay ? angleTo(s.self, spot) : null
+  }
+
+  /** Make room for the crate. */
+  private standAside(s: PartnerSenses, foe: Foe): Partial<Move> {
+    const { inTheWay, spot } = this.besides(s, foe, PARTNER.ASIDE_M)
+    const off = between(s.self, spot)
+    if (off < 0.5 || (!inTheWay && this.gap(s, foe) > PARTNER.ASIDE_M * 0.6)) return {}
+    const heading = clearWay(s.self, angleTo(s.self, spot), s.canStand)
+    if (heading === null) return {}
+    return { heading, face: heading, pace: Math.min(3.5, off * 2 + 0.5) }
   }
 
   private heel(s: PartnerSenses): Partial<Move> {
