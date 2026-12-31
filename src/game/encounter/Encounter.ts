@@ -73,6 +73,8 @@ export interface EncounterDeps {
   /** Creatures that belong to a park, the player's or a friend's, and are drawn right now. */
   tame: () => CreatureInstance[]
   arsenal: Arsenal
+  /** A weapon hit a wild creature that lives on. */
+  hurt: (creature: CreatureInstance) => void
   /** A wild creature has died. It is taken out of the world a little later. */
   died: (creature: CreatureInstance) => void
   owned: CompanionDeps['owned']
@@ -186,8 +188,10 @@ export class Encounter {
       targets: () => this.bodies(SHOT_M),
       tame: () => this.tameBodies(),
       wild: (creature) => this.wild(creature),
-      struck: (creature, wild, lost, strong) =>
-        this.weakened(creature, wild, lost, strong ? 'big' : 'plain', TRUST_LOST),
+      struck: (creature, wild, lost, strong) => {
+        this.weakened(creature, wild, lost, strong ? 'big' : 'plain', TRUST_LOST)
+        if (wild.getMood() !== 'dead') deps.hurt(creature)
+      },
     })
     this.rack = new WeaponRack({ ...deps, take: (id) => this.takeWeapon(id) })
     window.addEventListener('pointerdown', this.onPointerDown)

@@ -47,7 +47,8 @@ arrive after that. So the wild gets emptier for a while, but never for good.
 
 The net, darts, the crate and creatures (yours or wild) never kill.
 
-`CaptureManager.setOnDeath` tells a world that keeps its own herds about a death.
+`CaptureManager.setOnHurt` tells a world that keeps its own herds about every hit of a weapon, and
+whether the creature died of it.
 
 ## Who is safe
 

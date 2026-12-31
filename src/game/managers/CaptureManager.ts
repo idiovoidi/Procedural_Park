@@ -42,6 +42,9 @@ interface Dependencies {
   setAway: (creatureId: string | null) => void
 }
 
+/** A weapon hit this wild creature, and whether it died of it. Its death is told once. */
+type HurtListener = (creature: CreatureInstance, died: boolean) => void
+
 /**
  * CaptureManager
  * Connects capture rules to the world: feeding builds trust, bait pulls creatures in, and a
@@ -57,7 +60,7 @@ export class CaptureManager {
   /** Genome seeds of wild creatures that have been crated, so they never respawn. */
   private captured = new Set<number>()
   private readonly arsenal = new Arsenal()
-  private onDeath: ((creature: CreatureInstance) => void) | null = null
+  private onHurt: HurtListener | null = null
   private encounter: Encounter | null = null
   private loading: Promise<Encounter | null> | null = null
 
@@ -91,9 +94,9 @@ export class CaptureManager {
     return this.arsenal
   }
 
-  /** Hear of every wild creature that is killed: for a world that keeps count of its own herds. */
-  public setOnDeath(listener: ((creature: CreatureInstance) => void) | null): void {
-    this.onDeath = listener
+  /** Hear of every wild creature a weapon hits: for a world that looks after its own herds. */
+  public setOnHurt(listener: HurtListener | null): void {
+    this.onHurt = listener
   }
 
   /** Remove any wild creature that has been crated or has died (call after a respawn). */
@@ -299,10 +302,11 @@ export class CaptureManager {
       remove: (c) => creatures.removeCreature(c),
       tame: () => [...this.deps.tame(), ...this.getVisitedInstances()],
       arsenal: this.arsenal,
+      hurt: (c) => this.onHurt?.(c, false),
       died: (c) => {
         this.system.release(c)
         this.arsenal.lose(c.genome.seed, this.deps.now())
-        this.onDeath?.(c)
+        this.onHurt?.(c, true)
         ui.showToast('🕊️ It is gone. It will be a while before another lives here')
       },
       owned: () => roster.list(),

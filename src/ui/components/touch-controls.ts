@@ -30,6 +30,7 @@ const BUTTONS: TouchButton[] = [
   { id: 'sprint', icon: 'sprint', title: 'Sprint (hold)', hold: true },
   { id: 'crate', icon: 'crate', title: 'Catching kit: take it out, then throw' },
   { id: 'feed', icon: 'feed', title: 'Feed the creature in front of you' },
+  { id: 'stats', icon: 'paw', title: 'Stats of the creature in front of you' },
   { id: 'photo', icon: 'photo', title: 'Take a photo' },
   { id: 'place', icon: 'build', title: 'Build or remove at the crosshair (build mode)' },
 ]
