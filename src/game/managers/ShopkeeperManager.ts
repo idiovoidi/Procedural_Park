@@ -88,8 +88,13 @@ export class ShopkeeperManager {
     }
   }
 
-  /** Open the shop if the player is at the counter. Returns whether they were. */
+  /** Open the shop from its counter, or close it again. Returns whether it did either. */
   public use(): boolean {
+    const shop = this.systems.ui.getFoodStore()
+    if (shop.isOpen()) {
+      shop.close()
+      return true
+    }
     if (!this.isFaced()) return false
     this.openShop()
     return true

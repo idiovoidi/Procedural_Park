@@ -97,7 +97,7 @@ Park (SIL Open Font License, `src/ui/fonts/`). Pictures of food and output stay 
 - **Gamepad** (standard layout, `src/systems/input/gamepad.ts`): left stick moves, right stick
   looks, stick click sprints. A jump, X photo, Y build, LT feed, RT crate, LB bait, RB collect;
   D-pad up market, down breeding den, left Ranch Book, right camera mode; Start settings, Back
-  map; B uses the globe or the shopkeeper you are looking at. At the globe: A goes, B steps back, LB, RB or the D-pad
+  map; B uses the globe or the shopkeeper you are looking at, and closes the shop again. At the globe: A goes, B steps back, LB, RB or the D-pad
   change world, right stick turns it. In build mode: A place, B remove, X undo, Y leave, LB and RB change piece, D-pad right
   switches view.
 - **Touch** (`TouchManager`, shown on touch-first devices or with `?touch=1`): a move stick, drag

@@ -82,10 +82,10 @@ test('walk up to the shopkeeper, hear a line, open the shop and buy', async ({ p
   await page.keyboard.press('Escape')
   await expect.poll(() => shopOpen(page)).toBe(false)
 
-  // A controller's B button does the same, and O works from the other side of the park
+  // A controller's B button opens it and closes it, and O works from the other side of the park
   await page.evaluate(() => sys().input.pressAction('world.use'))
   await expect.poll(() => shopOpen(page)).toBe(true)
-  await page.keyboard.press('Escape')
+  await page.evaluate(() => sys().input.pressAction('world.use'))
   await expect.poll(() => shopOpen(page)).toBe(false)
   await page.evaluate(() => sys().camera.teleport(0, 20))
   await page.keyboard.press('o')
