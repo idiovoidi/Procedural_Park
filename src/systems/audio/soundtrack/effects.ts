@@ -287,6 +287,76 @@ const EFFECTS: Readonly<Record<SoundEffect, (kit: Kit) => void>> = {
       0.9
     )
   },
+
+  // The shop: the bell over the counter, a hummed hello, and paper round what was bought
+  shop_bell: ({ hit, rand }) => {
+    hit('bell', { gain: 0.07, rate: 1.32 * vary(rand, 0.02), echo: 0.3 })
+    hit('bell', { gain: 0.045, at: 0.16, rate: 1.48 * vary(rand, 0.02), echo: 0.3 })
+  },
+  greet: ({ hit, rand }) => {
+    // Two or three rising syllables behind closed lips
+    const count = rand() < 0.5 ? 2 : 3
+    for (let i = 0; i < count; i++) {
+      const rate = (0.72 + i * 0.09) * vary(rand, 0.03)
+      hit('voices:63', {
+        gain: 0.2,
+        at: i * 0.21,
+        offset: 0.4 + i * 0.5,
+        rate: rate * 0.94,
+        rateTo: rate * 1.05,
+        duration: 0.24,
+        fadeIn: 0.05,
+        fadeOut: 0.12,
+        lowpass: 900,
+      })
+    }
+  },
+  buy: ({ hit, rand }) => {
+    hit('coin-2', { gain: 0.24, rate: vary(rand, 0.05), duration: 0.4, fadeOut: 0.2 })
+    hit('step-2', { gain: 0.16, at: 0.16, rate: 1.6, lowpass: 5200 })
+    hit('till', { gain: 0.16, at: 0.24 })
+  },
+
+  // The globe: light gathering, a point of light touched, and setting off
+  globe_open: ({ tune }) =>
+    tune(
+      'glass',
+      [
+        [62, 0],
+        [69, 0.12],
+        [76, 0.24],
+        [81, 0.36],
+      ],
+      0.1,
+      0.8
+    ),
+  globe_choose: ({ tune, rand }) => tune('glass', [[rand() < 0.5 ? 78 : 81, 0]], 0.1, 0.7),
+  globe_leave: ({ hit, tune }) => {
+    hit('air:3', {
+      rate: 0.5,
+      rateTo: 2.2,
+      duration: 1.3,
+      fadeIn: 1.1,
+      fadeOut: 0.18,
+      gain: 0.32,
+      lowpass: 2600,
+      echo: 0.7,
+    })
+    tune(
+      'glass',
+      [
+        [62, 0],
+        [66, 0.22],
+        [69, 0.42],
+        [74, 0.6],
+        [78, 0.76],
+        [81, 0.9],
+      ],
+      0.1,
+      0.8
+    )
+  },
+
   nightfall: ({ tune }) =>
     tune(
       'glass',
