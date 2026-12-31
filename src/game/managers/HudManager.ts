@@ -72,7 +72,11 @@ export class HudManager {
       formatClock({ hour: time.hour, minute: Math.floor(time.minute / 10) * 10 }),
       time.night
     )
-    ui.showPrompt(build.isActive() ? null : (this.atGlobe() ?? this.creatureAhead() ?? this.hint()))
+    ui.showPrompt(
+      build.isActive()
+        ? null
+        : (this.atGlobe() ?? this.atStone() ?? this.creatureAhead() ?? this.hint())
+    )
   }
 
   /** Looking at a globe from close by: how to use it. */
@@ -84,6 +88,12 @@ export class HudManager {
       key: input.isPadConnected() ? 'B' : 'E',
       text: maps.isAtHub() ? 'Choose a world to explore' : 'Go home, or on to another world',
     }
+  }
+
+  /** Beside a story stone in the Kinlands. */
+  private atStone(): PromptView | null {
+    const text = this.systems.kinlands.prompt()
+    return text ? { kind: 'use', key: this.systems.input.isPadConnected() ? 'B' : 'E', text } : null
   }
 
   private hint(): PromptView | null {

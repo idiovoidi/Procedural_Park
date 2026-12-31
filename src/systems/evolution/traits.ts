@@ -56,7 +56,8 @@ const SIZE_STEPS = [0.14, 0.38, 0.64, 0.86]
 /** Builds from slight to heavy. */
 const BUILDS = ['lanky', 'sleek', 'compact', 'muscular', 'chubby', 'bulky'] as const
 
-const LIGHT = [0.26, 0.86] as const
+/** Coat lightness from the darkest to the palest a Kinlands creature can be. */
+export const EVOLVED_LIGHTNESS = [0.26, 0.86] as const
 const SATURATION = [0.08, 0.8] as const
 
 export const toByte = (share: number) => Math.round(Math.min(1, Math.max(0, share)) * 255)
@@ -83,7 +84,8 @@ export function readTraits(genome: Genome): Traits {
     build: (BUILDS.indexOf(genome.bodyType) + 0.5) / BUILDS.length,
     hue: palette.baseHue,
     saturation: (palette.saturation - SATURATION[0]) / (SATURATION[1] - SATURATION[0]),
-    lightness: (palette.lightness - LIGHT[0]) / (LIGHT[1] - LIGHT[0]),
+    lightness:
+      (palette.lightness - EVOLVED_LIGHTNESS[0]) / (EVOLVED_LIGHTNESS[1] - EVOLVED_LIGHTNESS[0]),
     marking: genome.pattern === 'solid' ? 0.25 : 0.6,
     fur: genome.furTufts ? 0.7 : 0.35,
     armour: genome.scales ? 0.7 : 0.3,
@@ -298,7 +300,7 @@ export function expressGenome(
       accentHue: wrap(traits[T.hue] / 256 + accents.accent),
       patternHue: wrap(traits[T.hue] / 256 + accents.pattern),
       saturation: lerp(SATURATION[0], SATURATION[1], at('saturation')),
-      lightness: lerp(LIGHT[0], LIGHT[1], at('lightness')),
+      lightness: lerp(EVOLVED_LIGHTNESS[0], EVOLVED_LIGHTNESS[1], at('lightness')),
     },
     partSeeds,
   }

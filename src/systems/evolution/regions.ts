@@ -4,9 +4,8 @@
  * carries the words that explain it to the player.
  */
 
+import type { RegionId } from './layout'
 import type { Trait } from './traits'
-
-export type RegionId = 'crossing' | 'frost' | 'plain' | 'fen' | 'wood'
 
 /** The value (0 to 1) a trait does best at, how much it matters, and why. */
 export type Want = { trait: Trait; best: number; weight: number; why: string }
@@ -26,16 +25,6 @@ export type Region = {
   livings: readonly Living[]
   /** Extra danger of being caught where there is nowhere to hide. */
   exposure: number
-}
-
-export type Site = {
-  id: number
-  name: string
-  region: RegionId
-  x: number
-  z: number
-  /** How much of its region's hardship is felt here: the edges are milder than the heart. */
-  depth: number
 }
 
 const want = (trait: Trait, best: number, weight: number, why: string): Want => ({
@@ -270,59 +259,6 @@ export const HUNTING: Living = {
     { trait: 'eye', best: 0.75, weight: 1, why: 'keen eyes find prey' },
   ],
 }
-
-/** Places a camp can stand, in metres from the middle of the map (north is -z). */
-export const SITES: readonly Site[] = (
-  [
-    ['Waymeet', 'crossing', 6, -14],
-    ['Fiddler Rise', 'crossing', -28, 8],
-    ['Goldgrass', 'crossing', 30, 12],
-    ['Old Well', 'crossing', -4, 34],
-    ['Lark Hollow', 'crossing', 24, -32],
-    ['Snowgate', 'frost', -8, -62],
-    ['Windshelf', 'frost', 34, -72],
-    ['Blue Ledge', 'frost', -44, -82],
-    ['High Cairn', 'frost', 10, -98],
-    ['Icetooth', 'frost', 58, -102],
-    ['Last Pine', 'frost', -28, -110],
-    ['Dry Ford', 'plain', 64, -10],
-    ['Lone Tree', 'plain', 88, 18],
-    ['Red Mound', 'plain', 102, -22],
-    ['Dustbowl', 'plain', 70, 42],
-    ['Far Kopje', 'plain', 112, 44],
-    ['Sunrest', 'plain', 98, -58],
-    ['Reedgate', 'fen', 12, 64],
-    ['Stilt Isle', 'fen', 42, 82],
-    ['Black Pool', 'fen', -18, 88],
-    ['Heron Bank', 'fen', 20, 106],
-    ['Sunken Log', 'fen', -52, 102],
-    ['Mirrormere', 'fen', 68, 104],
-    ['Fernmouth', 'wood', -62, 20],
-    ['Owl Stump', 'wood', -84, -10],
-    ['Mossroot', 'wood', -78, 50],
-    ['Green Door', 'wood', -60, -38],
-    ['Elder Hall', 'wood', -108, 22],
-    ['Nutfall', 'wood', -104, -44],
-    ['Low Boughs', 'wood', -100, 70],
-  ] as const
-).map(([name, region, x, z], id) => ({
-  id,
-  name,
-  region,
-  x,
-  z,
-  depth: region === 'crossing' ? 1 : Math.min(1, Math.max(0.35, (Math.hypot(x, z) - 40) / 60)),
-}))
-
-/** How far explorers walk to look for a new home. */
-const REACH = 56
-
-/** The sites near enough to settle from each site, closest first. */
-export const NEIGHBOURS: ReadonlyArray<readonly number[]> = SITES.map((from) =>
-  SITES.filter((to) => to !== from && Math.hypot(to.x - from.x, to.z - from.z) < REACH)
-    .sort((a, b) => Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z))
-    .map((to) => to.id)
-)
 
 export type AgeId = 'mild' | 'winter' | 'rains' | 'drought' | 'plenty'
 

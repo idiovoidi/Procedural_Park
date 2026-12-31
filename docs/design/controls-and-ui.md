@@ -34,7 +34,7 @@ panel lists every key; this page groups them by what the player is doing.
 | `1` `2` `3` `4` `5` | contracts, keepers, travel, friends, arena |
 | `T` | take a photo |
 | `G` | photo gallery |
-| `E` | at a globe: choose a world to travel to; anywhere else: export a creature card |
+| `E` | at a globe: choose a world to travel to; at a story stone in the Kinlands: read it; anywhere else: export a creature card |
 
 ## Building
 

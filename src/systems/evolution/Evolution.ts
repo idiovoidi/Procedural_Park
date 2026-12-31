@@ -13,18 +13,8 @@ import { EVOLUTION } from '@core/constants/evolution-config'
 import { computeSpeciesId, generateGenome } from '@systems/creatures/genome/genome'
 import { createSeededRandom, hashSeed } from '@systems/creatures/genome/random'
 import type { BodyPlanId, Genome } from '@systems/creatures/genome/types'
-import {
-  AGE_IDS,
-  AGES,
-  type AgeId,
-  HUNTING,
-  NEIGHBOURS,
-  REGION_IDS,
-  REGIONS,
-  type RegionId,
-  SITES,
-  type Want,
-} from './regions'
+import { NEIGHBOURS, type RegionId, SITES } from './layout'
+import { AGE_IDS, AGES, type AgeId, HUNTING, REGION_IDS, REGIONS, type Want } from './regions'
 import {
   averageTraits,
   expressGenome,
@@ -49,6 +39,10 @@ export type Member = {
   age: number
   /** How much of what it needed it found last season; 1 is enough. */
   fed: number
+  /** Seasons of plenty left after a player fed it. */
+  gift: number
+  /** How the foraging it was seen doing went, 1 as expected; only while a player is near. */
+  forage?: number
   traits: Traits
 }
 
@@ -105,6 +99,12 @@ export type SeasonReport = {
 
 export type Cause = 'age' | 'hunger' | 'misfit' | 'hunted'
 
+/** Who camped where at one moment: site, kind and members for each camp. */
+export type MapPicture = {
+  season: number
+  camps: Array<[site: number, kind: number, size: number]>
+}
+
 export type EvolutionState = {
   seed: number
   season: number
@@ -116,6 +116,12 @@ export type EvolutionState = {
   camps: Camp[]
   kinds: Kind[]
   story: StoryEvent[]
+  /** From the first season on, evenly spread, the newest last. */
+  history: MapPicture[]
+  /** Seasons between pictures: doubles each time they are thinned out. */
+  historyEvery: number
+  /** The season the player last left, or -1 if they have never been. */
+  seen: number
 }
 
 /** Founders looked through for a plain one, and the bodies this world begins with. */
@@ -143,8 +149,12 @@ export class Evolution {
       camps: [],
       kinds: [],
       story: [],
+      history: [],
+      historyEvery: EVOLUTION.HISTORY.EVERY,
+      seen: -1,
     })
-    FIRST_PLANS.forEach((plan, i) => world.arrive([0, 1, 3][i], i + 1, plan))
+    for (const [i, plan] of FIRST_PLANS.entries()) world.arrive([0, 1, 3][i], i + 1, plan)
+    world.record()
     return world
   }
 
@@ -209,14 +219,60 @@ export class Evolution {
     const report: SeasonReport = { born: [], died: [], moved: [] }
 
     this.turnAge(rand)
-    for (const region of REGION_IDS) this.live(region, rand, report)
+    const game = this.countGame()
+    for (const region of REGION_IDS) this.live(region, game, rand, report)
     for (const camp of [...state.camps]) this.breed(camp, rand, report)
-    this.settleCamps(report)
+    this.settleCamps()
     for (const camp of [...state.camps]) this.travel(camp, rand, report)
     for (const camp of state.camps) this.becomeKind(camp)
     this.countKinds()
     this.newcomers(rand)
+    if (state.season % state.historyEvery === 0) this.record()
     return report
+  }
+
+  /** Keep a picture of the map as it is, and every other old one once there are too many. */
+  private record(): void {
+    const { state } = this
+    state.history.push({
+      season: state.season,
+      camps: state.camps.map((c) => [c.site, c.kind, c.members.length]),
+    })
+    if (state.history.length <= EVOLUTION.HISTORY.PICTURES) return
+    state.historyEvery *= 2
+    state.history = state.history.filter((p) => p.season % state.historyEvery === 0)
+  }
+
+  // ---- What the player does -------------------------------------------------------------------
+
+  private find(seed: number): { camp: Camp; member: Member } | null {
+    for (const camp of this.state.camps) {
+      const member = camp.members.find((m) => m.seed === seed)
+      if (member) return { camp, member }
+    }
+    return null
+  }
+
+  /** A player fed this creature: it does well for a few seasons, and so do its young. */
+  public favour(seed: number): boolean {
+    const found = this.find(seed)
+    if (!found) return false
+    found.member.gift = EVOLUTION.GIFT.SEASONS
+    return true
+  }
+
+  /** Whether its camp can spare it. */
+  public canTake(seed: number): boolean {
+    const found = this.find(seed)
+    return found !== null && found.camp.members.length > EVOLUTION.LEAVE_ALONE
+  }
+
+  /** A player crated this creature: it is gone from its camp, and its traits with it. */
+  public take(seed: number): boolean {
+    const found = this.find(seed)
+    if (!found) return false
+    found.camp.members = found.camp.members.filter((m) => m !== found.member)
+    return true
   }
 
   private turnAge(rand: () => number): void {
@@ -233,8 +289,15 @@ export class Evolution {
     this.tell('age', -1, -1, null)
   }
 
+  /** Everyone in the world who can be hunted. */
+  private countGame(): number {
+    let count = 0
+    for (const camp of this.state.camps) for (const m of camp.members) if (!isHunter(m)) count++
+    return count
+  }
+
   /** Eat, and survive or not. Everyone in a region shares what grows there. */
-  private live(region: RegionId, rand: () => number, report: SeasonReport): void {
+  private live(region: RegionId, game: number, rand: () => number, report: SeasonReport): void {
     const here = this.state.camps.filter((camp) => SITES[camp.site].region === region)
     if (here.length === 0) return
     const members = here.flatMap((camp) => camp.members)
@@ -245,7 +308,9 @@ export class Evolution {
 
     let prey = 0
     for (const m of members) if (!isHunter(m)) prey++
-    const food = [...livings.map((l) => l.food * plenty), prey * HUNT.MEAT_PER_PREY]
+    // Hunters range further than anyone, so part of what they catch comes from other regions
+    const catchable = prey + (game - prey) * HUNT.ROAM
+    const food = [...livings.map((l) => l.food * plenty), catchable * HUNT.MEAT_PER_PREY]
 
     // How well each creature could live each way, and how it splits its days between them
     const eats = new Float64Array(members.length * ways)
@@ -254,7 +319,11 @@ export class Evolution {
       let total = 0
       const row = i * ways
       for (let w = 0; w < ways; w++) {
-        const skill = suits(m.traits, w < livings.length ? livings[w].wants : HUNTING.wants)
+        // Jaws made for meat are poor at everything else
+        const skill =
+          w < livings.length
+            ? suits(m.traits, livings[w].wants) * grinds(m)
+            : suits(m.traits, HUNTING.wants)
         eats[row + w] = skill
         total += skill * skill * skill
       }
@@ -274,8 +343,13 @@ export class Evolution {
         const row = (at.get(m) as number) * ways
         let fed = 0
         for (let w = 0; w < ways; w++) fed += eats[row + w] * share[w]
-        const fit = this.fit(m.traits, camp.site)
-        m.fed = Math.min(1.5, fed / upkeep(m, fit))
+        const fit = this.comfort(m.traits, camp.site)
+        m.fed = Math.min(1.5, (fed / upkeep(m, fit)) * (m.forage ?? 1))
+        m.forage = undefined
+        if (m.gift > 0) {
+          m.gift--
+          m.fed = 1.5
+        }
         m.age++
         const cause = this.fate(m, fit, chase * exposure, rand)
         if (cause) report.died.push({ camp, member: m, cause })
@@ -293,7 +367,7 @@ export class Evolution {
   }
 
   /** How well a body suits a camp site's weather and ground right now, 0 to 1. */
-  public fit(traits: Traits, site: number): number {
+  public comfort(traits: Traits, site: number): number {
     const { region, depth } = SITES[site]
     let miss = misses(traits, REGIONS[region].climate)
     const lean = AGES[this.state.age].lean[region]
@@ -307,7 +381,8 @@ export class Evolution {
     if (adults.length < 2) return
     for (const parent of adults) {
       if (camp.members.length >= room) return
-      if (rand() > LIFE.BIRTHS * Math.min(1.25, parent.fed)) continue
+      const luck = parent.gift > 0 ? EVOLUTION.GIFT.BIRTHS : 1
+      if (rand() > LIFE.BIRTHS * Math.min(1.25, parent.fed) * luck) continue
       // The better fed of two takes the other half
       const a = adults[Math.floor(rand() * adults.length)]
       const b = adults[Math.floor(rand() * adults.length)]
@@ -317,6 +392,7 @@ export class Evolution {
         kind: camp.kind,
         age: 0,
         fed: 1,
+        gift: 0,
         traits: inherit(parent.traits, other.traits, rand),
       }
       camp.members.push(child)
@@ -325,7 +401,7 @@ export class Evolution {
   }
 
   /** Camps grow when they stay full, shrink when they thin out, and end when nobody is left. */
-  private settleCamps(_report: SeasonReport): void {
+  private settleCamps(): void {
     const { state } = this
     for (const camp of state.camps) {
       const room = CAMP.ROOM[camp.level]
@@ -365,7 +441,7 @@ export class Evolution {
         if (party.length === CAMP.EXPLORERS) {
           // They like the look of places that suit them, but will try anywhere
           const appeal = free.map((site) => {
-            const fits = party.map((m) => this.fit(m.traits, site))
+            const fits = party.map((m) => this.comfort(m.traits, site))
             return 0.12 + fits.reduce((sum, f) => sum + f, 0) / fits.length
           })
           const site = free[pickIndex(appeal, rand)]
@@ -525,8 +601,10 @@ export class Evolution {
         ? NEWCOMERS.HUNTERS_CHANCE
         : NEWCOMERS.CHANCE
     if (luck > chance) return
-    const middle = SITES.filter((site) => site.region === 'crossing')
-    const free = middle.filter((site) => !state.camps.some((c) => c.site === site.id))
+    // Hunters come in wherever there is room; anyone else tries the mild middle first
+    const free = SITES.filter(
+      (site) => (hunt || site.region === 'crossing') && !state.camps.some((c) => c.site === site.id)
+    )
     if (free.length === 0) return
     this.arrive(free[Math.floor(rand() * free.length)].id, state.season + 100, undefined, hunt)
   }
@@ -542,7 +620,9 @@ export class Evolution {
     }
     if (hunter) {
       first[T.bite] = toByte(NEWCOMERS.HUNTER_BITE)
-      first[T.head] = Math.max(first[T.head], toByte(0.65))
+      for (const trait of ['head', 'limb', 'eye'] as const) {
+        first[T[trait]] = Math.max(first[T[trait]], toByte(0.72))
+      }
       founder.temperament = 'aggressive'
     }
     const kind = this.addKind({
@@ -562,6 +642,7 @@ export class Evolution {
         kind: kind.id,
         age: 2 + Math.floor(rand() * 3),
         fed: 1,
+        gift: 0,
         traits: inherit(first, first, rand),
       })
     )
@@ -623,6 +704,8 @@ function misses(traits: Traits, wants: readonly Want[]): number {
 export const suits = (traits: Traits, wants: readonly Want[]) => Math.exp(-misses(traits, wants))
 
 export const isHunter = (m: Member) => m.traits[T.bite] / 255 > HUNT.HUNTER
+
+const grinds = (m: Member) => 1 - Math.max(0, m.traits[T.bite] / 255 - 0.45) * 1.2
 
 /** Big bodies eat more. */
 const needs = (m: Member) => 0.55 + 0.9 * (m.traits[T.size] / 255)

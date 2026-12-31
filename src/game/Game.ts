@@ -154,6 +154,7 @@ export class Game {
       this.mapsUI.initialize()
       this.social.initialize()
       this.globe.initialize()
+      this.systems.kinlands.initialize(this.systems)
       this.arenaUI.initialize()
       this.staffUI.initialize()
       this.touch = new TouchManager(this.systems, false)
@@ -164,6 +165,7 @@ export class Game {
       this.photos.getVisitedInstances = () => this.social.visit.getInstances()
       this.gameLoop.addUpdater((dt, now) => this.social.visit.update(dt, now))
       installSound(this.systems, this.gameLoop, () => this.social.visit.getInstances())
+      this.gameLoop.addUpdater((dt) => this.systems.kinlands.update(dt))
       const gamepad = new GamepadInput(this.systems.input)
       gamepad.setOnConnectionChange((connected) =>
         this.systems.ui.showToast(
@@ -253,7 +255,7 @@ export class Game {
   private setupInputHandler(): void {
     const callbacks: InputHandlerCallbacks = {
       onTakePhoto: () => this.photos.takePhoto(),
-      // E uses the globe when standing at it
+      // E uses the globe or a story stone when standing at one
       onExportCreatureCard: () => {
         if (!this.globe.use()) this.photos.exportCreatureCard()
       },

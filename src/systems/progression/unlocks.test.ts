@@ -36,6 +36,7 @@ describe('tier unlocks', () => {
     expect(unlocksAt(KEEPER)).toEqual([
       'The Saltmarsh map',
       'The Cloudreach map',
+      'The Kinlands map',
       'Keepers for your pens',
     ])
     expect(unlocksAt(CURATOR)).toEqual([

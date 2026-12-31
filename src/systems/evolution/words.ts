@@ -4,7 +4,8 @@
  */
 
 import type { Kind } from './Evolution'
-import { REGIONS, type RegionId, type Want } from './regions'
+import type { RegionId } from './layout'
+import { REGIONS, type Want } from './regions'
 import { type Form, T, type Trait } from './traits'
 
 export type Change = {

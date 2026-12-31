@@ -1,6 +1,6 @@
 // Barrel export for UI components
 
-export { type CapturedCreature, CreatureCollection } from './creature-collection'
+export type { CapturedCreature, CreatureCollection } from './creature-collection'
 export { FoodInventory } from './food-inventory'
 export { Gallery } from './gallery'
 export { MiniMap } from './mini-map'

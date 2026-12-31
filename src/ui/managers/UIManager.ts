@@ -17,7 +17,7 @@ import type {
   ContractBoardPanel,
   ContractBoardView,
 } from '../components/contract-board'
-import { CreatureCollection } from '../components/creature-collection'
+import type { CreatureCollection } from '../components/creature-collection'
 import { CurrencyDisplay } from '../components/currency-display'
 import { FoodInventory } from '../components/food-inventory'
 import type { FoodStore } from '../components/food-store'
@@ -78,7 +78,7 @@ export class UIManager {
   private worldMapToggleCallback: ((open: boolean) => void) | null = null
   private saveLoadMenu: LazyDialog<SaveLoadMenu>
   private playerStats: LazyDialog<PlayerStats>
-  private creatureCollection: CreatureCollection
+  private creatureCollection: LazyDialog<CreatureCollection>
   private foodInventory: FoodInventory
   private currencyDisplay: CurrencyDisplay
   private foodStore: LazyDialog<FoodStore>
@@ -108,7 +108,6 @@ export class UIManager {
     this.settings = new Settings()
     this.toast = new Toast()
     this.miniMap = new MiniMap()
-    this.creatureCollection = new CreatureCollection()
     this.foodInventory = new FoodInventory()
     this.currencyDisplay = new CurrencyDisplay()
     // The bigger dialogs load on first open (or once the game is idle): see preloadPanels.
@@ -123,6 +122,10 @@ export class UIManager {
     this.saveLoadMenu = new LazyDialog(
       () => import('../components/save-load-menu').then((m) => new m.SaveLoadMenu()),
       failed('saves')
+    )
+    this.creatureCollection = new LazyDialog(
+      () => import('../components/creature-collection').then((m) => new m.CreatureCollection()),
+      failed('saved cards')
     )
     this.playerStats = new LazyDialog(
       () => import('../components/player-stats').then((m) => new m.PlayerStats()),
@@ -303,15 +306,13 @@ export class UIManager {
     else this.creatureCollection.toggle()
   }
 
-  public addCreatureToCollection(
+  /** Resolves to whether it was new to the collection. */
+  public async addCreatureToCollection(
     metadata: import('@systems/photo').CreatureCardMetadata,
     thumbnail: string
-  ): boolean {
-    return this.creatureCollection.addCreature(metadata, thumbnail)
-  }
-
-  public getCreatureCollection(): CreatureCollection {
-    return this.creatureCollection
+  ): Promise<boolean> {
+    const cards = await this.creatureCollection.ensure()
+    return cards?.addCreature(metadata, thumbnail) ?? false
   }
 
   // Food Inventory methods
@@ -468,6 +469,7 @@ export class UIManager {
       this.foodStore,
       this.saveLoadMenu,
       this.playerStats,
+      this.creatureCollection,
       this.shortcuts,
     ]) {
       void panel.ensure()

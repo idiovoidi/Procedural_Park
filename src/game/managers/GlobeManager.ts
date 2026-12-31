@@ -39,7 +39,7 @@ export class GlobeManager {
     input.on('world.use', () => this.use())
     // Clicking it with the crosshair on it works as the key does
     scene.getCanvas().addEventListener('mousedown', (e) => {
-      if (e.button === 0 && input.isPointerLocked()) this.use()
+      if (e.button === 0 && input.isPointerLocked() && this.getUsable()) this.use()
     })
   }
 
@@ -57,11 +57,11 @@ export class GlobeManager {
     return globe.isHit(this.ray) ? globe : null
   }
 
-  /** Open the world picker if the player is at a globe. Returns whether they were. */
+  /** Open the world picker at a globe, or the board at a story stone. Returns whether it did. */
   public use(): boolean {
-    if (this.session?.isOpen()) return true
+    if (this.session?.isOpen() || this.systems.kinlands.readNews()) return true
     const globe = this.getUsable()
-    if (!globe) return false
+    if (!globe) return this.systems.kinlands.use()
     if (this.isVisiting()) {
       this.systems.ui.showToast('🏡 Leave your friend’s park before you travel')
       return true

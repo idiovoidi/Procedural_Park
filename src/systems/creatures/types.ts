@@ -71,6 +71,23 @@ export type BehaviorState =
   | 'resting'
   | 'wandering'
 
+/**
+ * While a creature has one of these, something else moves it (a chase, a fight, a crate) and its
+ * own wandering stops.
+ */
+export type CreatureDrive = {
+  state: BehaviorState
+  /** Which way it goes (radians, 0 along +z) and how fast, in metres a second. */
+  heading: number
+  pace: number
+  /** Which way it turns to face. */
+  face: number
+  /** 0 upright, 1 lying low. */
+  crouch: number
+  /** 0 fresh, 1 worn out: head down, eyes half shut. */
+  tired: number
+}
+
 export type CreatureInstance = {
   group: THREE.Group
   anchor: THREE.Vector3
@@ -80,6 +97,7 @@ export type CreatureInstance = {
   genome: Genome
   behaviorState: BehaviorState
   behaviorTimer: number
+  drive?: CreatureDrive | null
   socialGroup?: CreatureInstance[]
   territoryCenter?: THREE.Vector3
   territoryRadius?: number

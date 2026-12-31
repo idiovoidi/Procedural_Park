@@ -45,7 +45,9 @@ export const EVOLUTION = {
 
   HUNT: {
     /** Food in a region's hunting, per creature that can be hunted. */
-    MEAT_PER_PREY: 0.12,
+    MEAT_PER_PREY: 0.18,
+    /** Share of the game in other regions that a region's hunters can reach. */
+    ROAM: 0.3,
     /** Chance a season that an easy catch is caught, when hunters are as many as they can be. */
     CATCH: 0.34,
     /** From this much bite a creature lives by hunting. */
@@ -87,6 +89,12 @@ export const EVOLUTION = {
   },
   /** Seasons a climate age lasts, from and to. */
   AGE_SEASONS: [60, 110],
+  /** Seasons a creature's luck lasts after a player has fed it, and how much more it breeds. */
+  GIFT: { SEASONS: 4, BIRTHS: 2.2 },
+  /** A camp this small is left alone: nobody may be taken from it. */
+  LEAVE_ALONE: 3,
+  /** The map's history: a picture every so many seasons, this many at most (then thinned out). */
+  HISTORY: { EVERY: 10, PICTURES: 60 },
   /** Events kept for the story. */
   STORY_LENGTH: 150,
   /** The most seasons worked out in one go after time away. */

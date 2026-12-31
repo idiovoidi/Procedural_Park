@@ -11,6 +11,7 @@ import type { Roster } from '@systems/roster'
 import type { UIManager } from '@ui/managers'
 import * as THREE from 'three'
 import type { CreatureManager } from './CreatureManager'
+import type { KinlandsManager } from './KinlandsManager'
 
 const { CAPTURE_RANGE_M, CRATE_COST, LURE } = GAME_CONFIG.ECONOMY.CAPTURE
 
@@ -23,6 +24,7 @@ interface Dependencies {
   roster: Roster
   park: PenGrid
   maps: MapManager
+  kinlands: KinlandsManager
   ui: UIManager
 }
 
@@ -72,11 +74,14 @@ export class CaptureManager {
   /** A wild creature was just fed: tell the player how its trust is coming along. */
   public onFed(creature: CreatureInstance, foodId: string): void {
     const r = this.system.feed(creature, foodId)
-    const { ui } = this.deps
+    const { ui, kinlands } = this.deps
+    const helped = kinlands.onFed(creature)
     if (r.ready) {
       ui.showToast('🤝 It trusts you now! Press Y to crate it')
     } else {
-      ui.showToast(`🤝 Trust ${Math.round(r.trust)}/${r.required}`)
+      ui.showToast(
+        `🤝 Trust ${Math.round(r.trust)}/${r.required}${helped ? '. Well fed, it will raise more young' : ''}`
+      )
     }
   }
 
@@ -112,7 +117,7 @@ export class CaptureManager {
 
   /** Try to crate the nearest creature. */
   public tryCapture(): void {
-    const { creatures, camera, currency, roster, park, ui, maps } = this.deps
+    const { creatures, camera, currency, roster, park, ui, maps, kinlands } = this.deps
     if (!maps.canCrate()) {
       ui.showToast('📦 Your crates are full: head home first (Maps)')
       return
@@ -145,12 +150,19 @@ export class CaptureManager {
       return
     }
 
+    const refusal = kinlands.refusal(target)
+    if (refusal) {
+      ui.showToast(`❌ ${refusal}`)
+      return
+    }
+
     currency.removeMoney(CRATE_COST, 'Transport crate')
     const owned = roster.add(target.genome, {
       stats: { trust: Math.round(check.trust) },
     })
     this.system.release(target)
     this.captured.add(target.genome.seed)
+    kinlands.onCrated(target)
     creatures.removeCreature(target)
 
     // Away from home the crate travels with the player and is delivered on return

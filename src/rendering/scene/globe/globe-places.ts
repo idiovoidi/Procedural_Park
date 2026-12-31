@@ -19,6 +19,7 @@ const SPOTS: Record<string, Omit<GlobeSpot, 'id' | 'name'>> = {
   'glimmer-caves': { lat: -20, lon: 200, color: 0xa97bff },
   cloudreach: { lat: 24, lon: 250, color: 0xffa9cf },
   cinderlands: { lat: -14, lon: 306, color: 0xff6a2c },
+  kinlands: { lat: -46, lon: 40, color: 0xe0b45a },
 }
 
 /** Every place on the globe, home first, in the order the maps are listed. */
