@@ -106,6 +106,33 @@ export class MapManager {
     return { ok: true }
   }
 
+  /** Everything a locked map asks for, each with whether it is met. */
+  public getUnlockSteps(
+    id: string,
+    wallet: MapWallet,
+    ctx: UnlockContext
+  ): Array<{ label: string; done: boolean }> {
+    const def = getMapDef(id)
+    if (!def || this.isUnlocked(id)) return []
+    const { coins, ownedSpecies } = def.unlock
+    const tier = mapTier(def)
+    const steps: Array<{ label: string; done: boolean }> = []
+    if (tier.index > 0) {
+      steps.push({ label: `${tier.name} park rank`, done: (ctx.tier ?? tier.index) >= tier.index })
+    }
+    if (ownedSpecies > 0) {
+      const have = Math.min(ctx.ownedSpecies, ownedSpecies)
+      steps.push({
+        label: `${ownedSpecies} species owned (${have} so far)`,
+        done: have >= ownedSpecies,
+      })
+    }
+    if (coins > 0) {
+      steps.push({ label: `🪙 ${coins.toLocaleString('en-US')}`, done: wallet.canAfford(coins) })
+    }
+    return steps
+  }
+
   public unlock(id: string, wallet: MapWallet, ctx: UnlockContext): UnlockCheck {
     const check = this.checkUnlock(id, wallet, ctx)
     if (!check.ok) return check

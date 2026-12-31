@@ -16,6 +16,8 @@ export interface WorldMapSource {
   waterLevel: number
   heightAt: (x: number, z: number) => number
   biomeAt: (x: number, z: number) => string
+  /** Set away from the park: the map being visited, and its own colours (0..255). */
+  getAway: () => { id: string; colorAt: (x: number, z: number) => [number, number, number] } | null
   layout: WorldLayout
   getPlayer: () => { x: number; z: number; heading: number }
   getCreatures: () => Point2[]
@@ -95,6 +97,8 @@ export class WorldMap {
   private warnEl: HTMLDivElement
   private source: WorldMapSource | null = null
   private terrainLayer: HTMLCanvasElement | null = null
+  /** The map `terrainLayer` shows: an expedition's id, or null for the park. */
+  private terrainOf: string | null = null
   private open = false
   private raf = 0
 
@@ -327,7 +331,8 @@ export class WorldMap {
     this.drawTerrain(ctx, source)
     this.drawGrid(ctx, w, h)
 
-    const footprints = source.layout.list()
+    // Nothing of the park stands in another world
+    const footprints = source.getAway() ? [] : source.layout.list()
     for (const kind of [
       'boundary',
       'build-zone',
@@ -349,7 +354,13 @@ export class WorldMap {
   }
 
   private drawTerrain(ctx: CanvasRenderingContext2D, source: WorldMapSource): void {
-    if (!this.terrainLayer) this.terrainLayer = this.renderTerrain(source)
+    const place = source.getAway()?.id ?? null
+    if (!this.terrainLayer || this.terrainOf !== place) {
+      this.terrainLayer = this.renderTerrain(source)
+      this.terrainOf = place
+      // The key is to the park's own things
+      this.root.querySelector('.wm-legend')?.classList.toggle('hidden', place !== null)
+    }
     const half = source.mapSize / 2
     const a = this.toScreen(-half, -half)
     const side = source.mapSize * this.scale
@@ -367,10 +378,13 @@ export class WorldMap {
     const img = lctx.createImageData(TERRAIN_RES, TERRAIN_RES)
     const half = source.mapSize / 2
     const step = source.mapSize / TERRAIN_RES
+    const away = source.getAway()
     const ground = blendGround(
-      (i, j) =>
-        BIOME_RGB[source.biomeAt(-half + (i + 0.5) * step, -half + (j + 0.5) * step)] ??
-        DEFAULT_RGB,
+      (i, j) => {
+        const x = -half + (i + 0.5) * step
+        const z = -half + (j + 0.5) * step
+        return away?.colorAt(x, z) ?? BIOME_RGB[source.biomeAt(x, z)] ?? DEFAULT_RGB
+      },
       TERRAIN_RES,
       GROUND_BLEND
     )
@@ -383,7 +397,9 @@ export class WorldMap {
         let r = ground[at]
         let g = ground[at + 1]
         let b = ground[at + 2]
-        if (height < source.waterLevel) {
+        if (away && height < source.waterLevel) {
+          // Ice, lava and cloud keep the colour they came with
+        } else if (height < source.waterLevel) {
           const depth = Math.min(1, (source.waterLevel - height) / 3)
           r = 92 - depth * 40
           g = 146 - depth * 44
@@ -592,8 +608,7 @@ export class WorldMap {
       return
     }
     const { x, z } = this.hover
-    const under = source.layout
-      .list()
+    const under = (source.getAway() ? [] : source.layout.list())
       .filter((f) => f.kind !== 'boundary' && signedDistance(f.shape, x, z) < 0)
       .sort((a, b) => Number(a.kind === 'build-zone') - Number(b.kind === 'build-zone'))[0]
     const here = `x ${x.toFixed(0)}, z ${z.toFixed(0)}`

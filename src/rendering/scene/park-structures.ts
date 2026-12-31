@@ -1,7 +1,9 @@
 import { disposeThreeObject } from '@core/utils'
 import type { LampSpot } from '@rendering/world/lamps'
-import { LAB_SITE, STORE_SITE } from '@systems/layout/park-sites'
+import { worldUniforms } from '@rendering/world/world-uniforms'
+import { LAB_SITE, PLAZA_SITE, STORE_SITE } from '@systems/layout/park-sites'
 import * as THREE from 'three'
+import type { HoloGlobe } from './globe/HoloGlobe'
 import type { Scenery } from './scenery-loader'
 import type { LabSign } from './structures/experiment-lab'
 import type { Structure } from './structures/structure'
@@ -15,6 +17,8 @@ export class ParkStructures {
   private labSign: LabSign | null = null
   private built: Structure[] = []
   private scenery: Scenery | null = null
+  private globe: HoloGlobe | null = null
+  private plain = false
   /** The creature last named on the lab's sign, kept in case the lab isn't up yet. */
   private labCreature: string | null = null
 
@@ -38,12 +42,32 @@ export class ParkStructures {
       scenery.buildFoodStore(),
       lab.structure,
     ]
+    this.globe = new scenery.HoloGlobe(worldUniforms.uTime, {
+      x: PLAZA_SITE.x,
+      y: 0,
+      z: PLAZA_SITE.z,
+      scale: 1,
+      onFountain: true,
+    })
+    this.globe.setPlain(this.plain)
+    this.structures.add(this.globe.group)
     this.structures.add(...this.built.map((s) => s.group), scenery.buildBoundaryFence(heightAt))
   }
 
   /** Every lamp on the buildings, in world space. */
   public getLamps(): LampSpot[] {
-    return this.built.flatMap((s) => s.lamps)
+    return [...this.built.flatMap((s) => s.lamps), ...(this.globe?.lamps ?? [])]
+  }
+
+  /** The globe on the plaza, once it is up. */
+  public getGlobe(): HoloGlobe | null {
+    return this.globe
+  }
+
+  /** Simpler drawing for slow machines. */
+  public setPlain(plain: boolean): void {
+    this.plain = plain
+    this.globe?.setPlain(plain)
   }
 
   public update(time: number) {
@@ -73,6 +97,8 @@ export class ParkStructures {
       this.labSign.texture.dispose()
       this.labSign = null
     }
+    this.globe?.dispose()
+    this.globe = null
     disposeThreeObject(this.structures)
     this.scene.remove(this.structures)
   }

@@ -57,11 +57,19 @@ const HABITATS: ReadonlyArray<readonly [RegExp, Partial<Habitat>]> = [
     },
   ],
   [
-    /snow|ice|tundra|frost|frozen|float|cloud|sky|rocky|mountain/,
+    /snow|ice|tundra|frost|frozen|rocky|mountain/,
     { wind: 0.95, bare: 0.9, birds: 0.12, exotic: 0, crickets: 0, frogs: 0, owls: 0.4 },
   ],
   [
-    /desert|dry|dune|ash|lava|volcan|ember|cinder/,
+    /float|cloud|sky/,
+    { wind: 0.7, bare: 0.7, birds: 0.9, exotic: 0.75, crickets: 0.25, frogs: 0, owls: 0.2 },
+  ],
+  [
+    /ash|lava|volcan|ember|cinder/,
+    { wind: 0.6, bare: 0.45, birds: 0, exotic: 0, crickets: 0, frogs: 0, owls: 0 },
+  ],
+  [
+    /desert|dry|dune/,
     { wind: 0.7, bare: 0.8, birds: 0.12, exotic: 0.8, crickets: 0.7, frogs: 0, owls: 0.3 },
   ],
 ]

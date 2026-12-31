@@ -117,7 +117,7 @@ export class MiniMap {
     if (!this.miniMapCtx || !ctx) return
     for (const [position, biome] of biomes) {
       const [x, z] = position.split(',').map(Number)
-      ctx.fillStyle = BIOME_COLORS[biome] || BIOME_COLORS.default
+      ctx.fillStyle = BIOME_COLORS[biome] ?? (biome.startsWith('#') ? biome : BIOME_COLORS.default)
       ctx.fillRect(Math.round((x - min) / step), Math.round((z - min) / step), 1, 1)
     }
     const from = toMiniMap({ x: min - step / 2, z: min - step / 2 }, bounds, mapSize)
@@ -164,7 +164,7 @@ export function miniMapTrack(curve: {
   return points
 }
 
-/** Biome samples on a grid, keyed "x,z", for the mini-map background. */
+/** Biomes (or #rrggbb colours) on a grid, keyed "x,z", for the mini-map background. */
 export function miniMapBiomes(biomeAt: (x: number, z: number) => string): Map<string, string> {
   const { min, max } = GAME_CONFIG.MINIMAP_BIOME_SAMPLE_RANGE
   const step = GAME_CONFIG.MINIMAP_BIOME_SAMPLE_STEP

@@ -23,6 +23,8 @@ export interface MapDef {
   wildCount: number
   archetypeLean: Readonly<Record<CreatureArchetype, number>>
   rarityBonus: number
+  /** The place's own colouring, which its founders share. */
+  coat?: { hue: number; saturation: number; lightness: number; share: number }
   /** `tier` is the park tier id (`GAME_CONFIG.PARK_TIERS`) the map opens at. */
   unlock: { coins: number; ownedSpecies: number; tier: string }
 }
@@ -56,8 +58,24 @@ export function generateWildForMap(map: MapDef, index: number): Genome {
   return {
     ...genome,
     rarity,
+    palette: map.coat ? wearCoat(genome.palette, map.coat) : genome.palette,
     // The same rule `crossover` uses, so very rare founders glow.
     genes: { ...genome.genes, glow: Math.max(0, (rarity - 0.75) / 0.25) },
+  }
+}
+
+/** Draw a creature's main colours toward its homeland's; its markings keep their own hue. */
+function wearCoat(
+  palette: Genome['palette'],
+  { hue, saturation, lightness, share }: NonNullable<MapDef['coat']>
+): Genome['palette'] {
+  // The short way round the colour wheel
+  const turn = ((((hue - palette.baseHue + 0.5) % 1) + 1) % 1) - 0.5
+  return {
+    ...palette,
+    baseHue: (palette.baseHue + turn * share + 1) % 1,
+    saturation: palette.saturation + (saturation - palette.saturation) * share,
+    lightness: palette.lightness + (lightness - palette.lightness) * share,
   }
 }
 

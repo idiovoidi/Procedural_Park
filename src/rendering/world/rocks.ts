@@ -9,6 +9,7 @@ export type RockShape = 'boulder' | 'slab' | 'spire' | 'cluster'
 
 const STONE = new THREE.Color(0x8b8579)
 const DARK_STONE = new THREE.Color(0x6a6480)
+const BASALT = new THREE.Color(0x5b5558)
 
 /**
  * A boulder: a ball cut by a few random planes, the way rock splits, then roughened and worn. The
@@ -86,7 +87,12 @@ export function buildRock(rand: Rand, shape: RockShape, dark = false): THREE.Buf
 }
 
 /** Six-sided crystals bursting from a rocky foot. */
-export function buildCrystals(rand: Rand, hue: number): THREE.BufferGeometry {
+export function buildCrystals(
+  rand: Rand,
+  hue: number,
+  saturation = 0.62,
+  lightness = 0.5
+): THREE.BufferGeometry {
   const mesh = new MeshBuilder()
   const count = 7 + Math.floor(rand() * 4)
   const spin = new THREE.Quaternion()
@@ -110,8 +116,8 @@ export function buildCrystals(rand: Rand, hue: number): THREE.BufferGeometry {
     }
     const color = new THREE.Color().setHSL(
       hue + (rand() - 0.5) * 0.05,
-      0.62,
-      0.5 + rand() * 0.14,
+      saturation,
+      lightness + rand() * 0.14,
       THREE.SRGBColorSpace
     )
     const root = color.clone().multiplyScalar(0.45)
@@ -148,6 +154,99 @@ export function buildCrystals(rand: Rand, hue: number): THREE.BufferGeometry {
         Surface.crystal
       )
     }
+  }
+  return mesh.build()
+}
+
+/** Basalt: a huddle of six-sided columns, broken off at different heights. */
+export function buildBasalt(rand: Rand): THREE.BufferGeometry {
+  const mesh = new MeshBuilder()
+  const size = 0.2
+  const peak = 1.5 + rand() * 1.3
+  const color = new THREE.Color()
+  const ring = (cx: number, cz: number, y: number, k: number): [number, number, number] => [
+    cx + Math.cos((k / 6) * TAU) * size * 0.98,
+    y,
+    cz + Math.sin((k / 6) * TAU) * size * 0.98,
+  ]
+  for (let q = -5; q <= 5; q++) {
+    for (let r = -6; r <= 6; r++) {
+      // Six-sided cells pack together with no gaps
+      const cx = size * 1.5 * q
+      const cz = size * Math.sqrt(3) * (r + q / 2)
+      const from = Math.hypot(cx, cz)
+      if (from > 1.5 || rand() < from * 0.16) continue
+      const top = Math.max(0.12, peak * (1 - (from / 1.7) ** 1.4) + (rand() - 0.5) * 0.85)
+      const tone = 0.62 + rand() * 0.3
+      const skirt = (y: number) => color.copy(BASALT).multiplyScalar(tone * (0.5 + 0.5 * y))
+      const foot = skirt(0).clone()
+      const head = skirt(1).clone()
+      for (let k = 0; k < 6; k++) {
+        const a = ((k + 0.5) / 6) * TAU
+        const n: [number, number, number] = [Math.cos(a), 0, Math.sin(a)]
+        const low1 = mesh.corner(ring(cx, cz, -0.4, k + 1), n, [0, 0], foot, Surface.rock)
+        const low0 = mesh.corner(ring(cx, cz, -0.4, k), n, [0, 0], foot, Surface.rock)
+        const up0 = mesh.corner(ring(cx, cz, top, k), n, [0, 0], head, Surface.rock)
+        const up1 = mesh.corner(ring(cx, cz, top, k + 1), n, [0, 0], head, Surface.rock)
+        mesh.tri(low1, low0, up0)
+        mesh.tri(low1, up0, up1)
+      }
+      const lid = [5, 4, 3, 2, 1, 0].map((k) => ring(cx, cz, top, k))
+      mesh.face(
+        lid,
+        lid.map(() => [0, 0]),
+        head,
+        Surface.rock
+      )
+    }
+  }
+  return mesh.build()
+}
+
+/** A little cone of cinders with fire down its throat. */
+export function buildVent(rand: Rand): THREE.BufferGeometry {
+  const mesh = new MeshBuilder()
+  const seed = rand() * 60
+  const height = 0.55 + rand() * 0.35
+  const sides = 18
+  // Out from the rim to the skirt, then a second sheet down into the throat
+  const wall: Array<[r: number, y: number]> = [
+    [1.25, -0.15],
+    [0.85, 0.16],
+    [0.55, 0.55],
+    [0.36, 0.92],
+    [0.27, 1],
+  ]
+  const color = new THREE.Color()
+  const bumpy = (r: number, y: number, a: number): [number, number, number] => {
+    const n = 1 + fbm3(Math.cos(a) * 1.6 + seed, y * 2, Math.sin(a) * 1.6, 3) * 0.32
+    return [Math.cos(a) * r * n, y * height * (0.9 + 0.2 * n), Math.sin(a) * r * n]
+  }
+  for (let i = 0; i < wall.length - 1; i++) {
+    for (let s = 0; s < sides; s++) {
+      const [a0, a1] = [(s / sides) * TAU, ((s + 1) / sides) * TAU]
+      const [[r0, y0], [r1, y1]] = [wall[i], wall[i + 1]]
+      const quad = [bumpy(r0, y0, a1), bumpy(r0, y0, a0), bumpy(r1, y1, a0), bumpy(r1, y1, a1)]
+      color.copy(BASALT).multiplyScalar(0.55 + 0.35 * y1 + (rand() - 0.5) * 0.12)
+      mesh.face(
+        quad,
+        quad.map(() => [0, 0]),
+        color,
+        Surface.rock
+      )
+    }
+  }
+  const fire = new THREE.Color(3.2, 0.62, 0.08)
+  const pit = new THREE.Color(5, 1.6, 0.25)
+  for (let s = 0; s < sides; s++) {
+    const [a0, a1] = [(s / sides) * TAU, ((s + 1) / sides) * TAU]
+    const lip0 = bumpy(0.27, 1, a0)
+    const lip1 = bumpy(0.27, 1, a1)
+    const up: [number, number, number] = [0, 1, 0]
+    const a = mesh.corner(lip0, up, [0, 0], fire, Surface.crystal)
+    const b = mesh.corner(lip1, up, [0, 0], fire, Surface.crystal)
+    const c = mesh.corner([0, height * 0.72, 0], up, [0, 0], pit, Surface.crystal)
+    mesh.tri(b, a, c)
   }
   return mesh.build()
 }
@@ -193,7 +292,7 @@ export function buildStoneArch(rand: Rand): THREE.BufferGeometry {
 }
 
 /** An island of rock hanging in the air: a grassy cap over a ragged root. */
-export function buildFloatingIsland(rand: Rand): THREE.BufferGeometry {
+export function buildFloatingIsland(rand: Rand, turf = 0x7d9a48): THREE.BufferGeometry {
   const mesh = new MeshBuilder()
   const radius = 3.4 + rand() * 1.8
   const seed = rand() * 80
@@ -221,7 +320,7 @@ export function buildFloatingIsland(rand: Rand): THREE.BufferGeometry {
     pos.setXYZ(i, x * radius * edge * taper, -drop, z * radius * edge * taper)
   }
   geometry.computeVertexNormals()
-  const grass = new THREE.Color(0x7d9a48)
+  const grass = new THREE.Color(turf)
   const color = new THREE.Color()
   mesh.add(
     geometry,

@@ -109,3 +109,65 @@ test('unlock a map, capture a founder, bring it home', async ({ page }) => {
 
   expect(errors.filter((e) => !/favicon|WebGL|GPU stall/i.test(e))).toEqual([])
 })
+
+test('choose a world at the globe, go there, and come home from the small globe', async ({ page }) => {
+  test.setTimeout(240_000)
+  const errors: string[] = []
+  await page.addInitScript(() => {
+    ;(window as unknown as { sys: () => unknown }).sys = () =>
+      (window as unknown as { game: { systems: unknown } }).game.systems
+  })
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto('./')
+  await page.waitForSelector('#tool-belt .tb-slot', { timeout: 120_000 })
+
+  const where = () => page.evaluate(() => sys().maps.getCurrentId())
+  /** Stand in front of a globe and look at it. */
+  const faceGlobe = (away: number) =>
+    page.evaluate((away) => {
+      const s = sys()
+      const ball = (s.maps.isAtHub() ? s.scene.parkStructures.getGlobe() : s.scene.fieldGlobe).getBall()
+      s.camera.teleport(ball.x, ball.z + away)
+      const eye = s.camera.getPlayerPosition()
+      s.camera.face(0, Math.atan2(ball.y - eye.y, away))
+    }, away)
+  await page.waitForFunction(() => sys().scene.parkStructures.getGlobe(), null, { timeout: 60_000 })
+
+  // A locked world says what it asks for; Frostveil is within reach.
+  await page.evaluate(() => {
+    const s = sys()
+    s.currency.addMoney(1000, 'test')
+    for (const i of [0, 1, 2, 3]) {
+      const { genome } = s.creatures.getCreatures()[i]
+      s.codex.recordOwned({ name: `Test ${i}`, genome, parentIds: null })
+    }
+  })
+  await faceGlobe(12)
+  await expect(page.locator('#park-prompt')).toContainText('Choose a world', { timeout: 30_000 })
+  await page.keyboard.press('e')
+  await page.click('#world-picker [data-world=cinderlands]', { timeout: 30_000 })
+  await expect(page.locator('#world-picker .wp-steps')).toContainText('Director')
+  await expect(page.locator('#world-picker .btn.main')).toBeDisabled()
+  await page.click('#world-picker [data-world=frostveil]')
+  await page.click('#world-picker .btn.main:has-text("Open this world")')
+  await page.click('#world-picker .btn.main:has-text("Travel to Frostveil")')
+  await expect.poll(where, { timeout: 60_000 }).toBe('frostveil')
+  await expect(page.locator('#world-picker')).toBeHidden()
+  await expect(page.locator('#world-veil')).toHaveCount(0, { timeout: 30_000 })
+
+  // Creatures walk on the ice, not under it.
+  const lowest = await page.evaluate(() =>
+    Math.min(...sys().creatures.getCreatures().map((c: { group: { position: { y: number } } }) => c.group.position.y))
+  )
+  expect(lowest).toBeGreaterThan(-1)
+
+  await faceGlobe(3)
+  await expect(page.locator('#park-prompt')).toContainText('Go home', { timeout: 30_000 })
+  await page.keyboard.press('e')
+  await page.click('#world-picker [data-world=hub]', { timeout: 30_000 })
+  await page.click('#world-picker .btn.main')
+  await expect.poll(where, { timeout: 60_000 }).toBe('hub')
+  expect(await page.evaluate(() => sys().scene.fieldGlobe)).toBeNull()
+
+  expect(errors.filter((e) => !/favicon|WebGL|GPU stall/i.test(e))).toEqual([])
+})
