@@ -306,7 +306,16 @@ export const GAME_CONFIG = {
       FROGS: 11,
       OWLS: 1.3,
       DRIPS: 26,
+      /** Lava: its low rumble, and how many bubbles and crackles a minute. */
+      LAVA: 0.22,
+      BUBBLES: 34,
+      CRACKLES: 80,
+      /** Chimes in the wind among the floating islands, and creaking ice, per minute. */
+      CHIMES: 5,
+      CREAKS: 2.2,
     },
+    /** The globe: how loud it hums, and from how far it is heard, in metres. */
+    HUM: { LEVEL: 0.07, REACH: 20 },
     TRAIN: {
       LOOKAHEAD: 0.4,
       RUMBLE: 0.26,
@@ -320,6 +329,12 @@ export const GAME_CONFIG = {
       JOINT_SECONDS: 1.1,
       BELL: 0.2,
       WHISTLE: 0.07,
+      BRAKE: 0.05,
+      /** Heard from this far away on foot, in metres, and how loud it is right beside you. */
+      REACH: 75,
+      BESIDE: 0.75,
+      /** Slowing down below this speed, in metres a second, the brakes squeal. */
+      BRAKES_AT: 2.4,
     },
     CREATURES: {
       /** Creatures further away than this are not heard, in metres. */

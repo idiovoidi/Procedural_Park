@@ -72,6 +72,8 @@ export class ShopkeeperManager {
       this.line = this.think()
       this.visits++
       keeper.speak(this.line)
+      this.systems.audio.playSoundEffect('shop_bell')
+      this.systems.audio.playSoundEffect('greet')
     } else if (this.visiting && away > FORGET_RANGE_M / 2) this.visiting = false
   }
 
@@ -99,8 +101,9 @@ export class ShopkeeperManager {
     return true
   }
 
-  /** Something was bought: thanks, if the player is there to see it. */
+  /** Something was bought, here or with the shop's key: thanks, if the player is there to see it. */
   public thank(): void {
+    this.systems.audio.playSoundEffect('buy')
     if (this.visiting) this.keeper?.thank()
   }
 

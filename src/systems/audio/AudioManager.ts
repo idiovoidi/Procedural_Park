@@ -106,12 +106,17 @@ export class AudioManager {
     if (this.canPlay()) this.soundtrack?.update(scene)
   }
 
-  public trainArrives(near: number): void {
-    if (this.canPlay()) this.soundtrack?.trainArrives(near)
+  /** The train, `near` 0 to 1 and `pan` -1 (left) to 1 (right). */
+  public trainArrives(near: number, pan = 0): void {
+    if (this.canPlay()) this.soundtrack?.trainArrives(near, pan)
   }
 
-  public trainWhistles(near: number): void {
-    if (this.canPlay()) this.soundtrack?.trainWhistles(near)
+  public trainWhistles(near: number, pan = 0): void {
+    if (this.canPlay()) this.soundtrack?.trainWhistles(near, pan)
+  }
+
+  public trainBrakes(near: number, pan = 0): void {
+    if (this.canPlay()) this.soundtrack?.trainBrakes(near, pan)
   }
 
   public setPaused(paused: boolean): void {

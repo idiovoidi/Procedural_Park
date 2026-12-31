@@ -230,6 +230,11 @@ export class SceneManager {
     if (!this.hubVisible) this.world.lamps.set([...(this.fieldGlobe?.lamps ?? []), ...lamps])
   }
 
+  /** The globe standing in this world, if there is one. */
+  public getGlobe(): HoloGlobe | null {
+    return this.hubVisible ? this.parkStructures.getGlobe() : this.fieldGlobe
+  }
+
   /** Go to a map: the hub (seed 42, flat park) or an expedition's own land, light and air. */
   public loadTerrain(seed: number, mapId: string): void {
     const theme = themeFor(mapId)
@@ -256,8 +261,7 @@ export class SceneManager {
     this.world.follow(camera)
     this.terrainSystem.follow(camera.position, this.plantRange)
     this.garden?.cull(camera.position, this.plantRange)
-    const globe = this.hubVisible ? this.parkStructures.getGlobe() : this.fieldGlobe
-    globe?.update(worldUniforms.uTime.value, camera.position)
+    this.getGlobe()?.update(worldUniforms.uTime.value, camera.position)
 
     // Use shader manager for rendering with post-processing
     this.shaderManager.render(deltaTime)

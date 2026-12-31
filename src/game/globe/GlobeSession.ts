@@ -3,6 +3,7 @@ import type { HoloGlobe } from '@rendering/scene/globe/HoloGlobe'
 import { WorldPicker } from '@ui/components/world-picker'
 import * as THREE from 'three'
 import type { GameSystems } from '../SystemsCoordinator'
+import { tellGlobe } from './globe-moments'
 import { worldCards } from './world-cards'
 
 const { PICKER } = GAME_CONFIG.MAPS.GLOBE
@@ -77,6 +78,7 @@ export class GlobeSession {
     window.addEventListener('keydown', this.swallowGameKeys, true)
     this.picker.open()
     this.refresh()
+    tellGlobe('globe_open')
   }
 
   /** The picker has closed: give the view and the controls back. */
@@ -106,6 +108,7 @@ export class GlobeSession {
 
   private choose(id: string): void {
     if (!this.globe || this.leaving) return
+    if (id !== this.chosen) tellGlobe('globe_choose')
     this.chosen = id
     this.globe.choose(id)
     this.refresh()
@@ -147,6 +150,7 @@ export class GlobeSession {
     )
     document.body.append(veil)
     this.leaving = { id, at: performance.now(), veil }
+    tellGlobe('globe_leave')
   }
 
   /** The globe has flared and the screen is covered: change worlds behind it, then uncover. */

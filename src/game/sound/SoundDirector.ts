@@ -1,13 +1,15 @@
 import { GAME_CONFIG } from '@core/constants'
-import type { Utterance } from '@systems/audio'
+import type { SoundScene, Utterance } from '@systems/audio'
 import { talkativeness } from '@systems/audio/soundtrack/voices'
 import type { BehaviorState, CreatureInstance } from '@systems/creatures'
 import { timeOfDay } from '@systems/economy'
+import { VEHICLES } from '@systems/track/Train'
 import { onDialogToggle } from '@ui/kit'
 import * as THREE from 'three'
+import { onGlobe } from '../globe/globe-moments'
 import type { GameSystems } from '../SystemsCoordinator'
 import { cueFor } from './cues'
-import { Footsteps, listenForWater } from './surroundings'
+import { Footsteps, hearFrom, listenForWater } from './surroundings'
 
 const S = GAME_CONFIG.SOUND
 /** Seconds between looks around: often enough to hear, seldom enough to cost nothing. */
@@ -16,6 +18,11 @@ const WATER_EVERY = 0.6
 /** The same effect is not repeated sooner than this, however many messages arrive at once. */
 const EFFECT_GAP = 0.12
 const EYE_HEIGHT = 1.6
+/** A journey that starts within this many seconds of the globe's own sound is the same one. */
+const GLOBE_TRIP = 6
+const ENGINE = VEHICLES[0]
+type TrainState = SoundScene['train']
+const NO_TRAIN: TrainState = { speed: 0, near: 0, pan: 0 }
 
 /** What a creature says when its mood changes, and how likely it is to say anything. */
 const ON_MOOD: Partial<Record<BehaviorState, readonly [Utterance, number]>> = {
@@ -47,8 +54,8 @@ export class SoundDirector {
   private waterAt = -1e9
   private quietUntil = 0
   private now = 0
-  private speed = 0
-  private wasDwelling = false
+  private trainWas: { halted: boolean; speed: number } | null = null
+  private readonly engine = new THREE.Matrix4()
   private airborne = false
 
   constructor(systems: GameSystems, extraCreatures: () => CreatureInstance[]) {
@@ -59,8 +66,11 @@ export class SoundDirector {
     onDialogToggle((open) => this.effect(open ? 'panel_open' : 'panel_close', 0.8))
     maps.onTravel(() => {
       this.steps.reset()
-      this.effect('travel')
+      // Setting off from a globe has already been heard
+      const left = this.played.get('globe_leave') ?? Number.NEGATIVE_INFINITY
+      if (this.now - left > GLOBE_TRIP) this.effect('travel')
     })
+    onGlobe((moment) => this.effect(moment))
     let pieces = countPieces(park)
     park.onEdit(() => {
       const before = pieces
@@ -71,8 +81,7 @@ export class SoundDirector {
 
   private hear(message: string): void {
     const cue = cueFor(message)
-    if (cue === 'train_arrives') this.systems.audio.trainArrives(1)
-    else if (cue) this.effect(cue)
+    if (cue) this.effect(cue)
   }
 
   private effect(name: Parameters<GameSystems['audio']['playSoundEffect']>[0], volume = 1): void {
@@ -96,10 +105,7 @@ export class SoundDirector {
       forwardY: forward.y,
       forwardZ: forward.z,
     })
-    if (!state.shouldPauseGameLoop()) {
-      this.walk()
-      this.ride()
-    }
+    if (!state.shouldPauseGameLoop()) this.walk()
     // By the clock on the wall, so a slow computer hears as much as a fast one
     const since = now - this.lookedAt
     if (since < LOOK_EVERY) return
@@ -133,19 +139,45 @@ export class SoundDirector {
     this.effect(path > 0.4 ? 'step_gravel' : 'step_grass', camera.isSprint() ? 1.25 : 1)
   }
 
-  /** How fast the train under the rider goes, and the whistle as it leaves a station. */
-  private ride(): void {
-    const { camera, audio, scene } = this.systems
+  /**
+   * The park train, on board or from across the park: its speed drives the chuffs, and it brakes
+   * and rings into a halt and whistles out of it.
+   */
+  private listenToTrain(right: { x: number; z: number }): TrainState {
+    const { camera, audio, scene, maps } = this.systems
     const { train } = scene
-    if (!train || camera.getMode() !== 'ride') {
-      this.speed = 0
-      this.wasDwelling = false
-      return
+    if (!train || !maps.isAtHub()) {
+      this.trainWas = null
+      return NO_TRAIN
     }
-    this.speed = Math.min(1, train.getSpeed() / GAME_CONFIG.TRAIN.CRUISE)
-    const dwelling = train.getStation() !== null
-    if (this.wasDwelling && !dwelling) audio.trainWhistles(1)
-    this.wasDwelling = dwelling
+    const halted = train.getStation() !== null
+    const speed = train.getSpeed()
+    let { near, pan } = { near: 1, pan: 0 }
+    if (camera.getMode() !== 'ride') {
+      train.place(ENGINE, this.engine)
+      const at = { x: this.engine.elements[12], z: this.engine.elements[14] }
+      const heard = hearFrom(camera.camera.position, right, at, S.TRAIN.REACH)
+      near = heard.near * S.TRAIN.BESIDE
+      pan = heard.pan
+    }
+    const was = this.trainWas
+    if (was && near > 0.02) {
+      if (halted && !was.halted) audio.trainArrives(near, pan)
+      if (was.halted && !halted) audio.trainWhistles(near, pan)
+      const slow = S.TRAIN.BRAKES_AT
+      if (!halted && was.speed >= slow && speed < slow) audio.trainBrakes(near, pan)
+    }
+    this.trainWas = { halted, speed }
+    return { speed: Math.min(1, speed / GAME_CONFIG.TRAIN.CRUISE), near, pan }
+  }
+
+  /** The globe's hum, from the one in the plaza or the one where you land. */
+  private listenToGlobe(right: { x: number; z: number }): SoundScene['hum'] {
+    const { camera, scene } = this.systems
+    const ball = scene.getGlobe()?.getBall()
+    if (!ball) return { near: 0, pan: 0 }
+    // From where the player stands: choosing a world, the view backs off to fit all of it in
+    return hearFrom(camera.getPlayerPosition(), right, ball, S.HUM.REACH)
   }
 
   private look(forward: THREE.Vector3): void {
@@ -153,10 +185,10 @@ export class SoundDirector {
     const { x, z } = camera.camera.position
     const def = maps.getCurrentDef()
     const biome = def?.biome ?? 'park'
+    const flat = Math.hypot(forward.x, forward.z) || 1
+    const right = { x: -forward.z / flat, z: forward.x / flat }
     if (this.now - this.waterAt >= WATER_EVERY) {
       this.waterAt = this.now
-      const flat = Math.hypot(forward.x, forward.z) || 1
-      const right = { x: -forward.z / flat, z: forward.x / flat }
       // What fills the hollows of a lava, ice or cloud world makes no sound of water
       this.water = /lava|volcan|ember|cinder|ash|snow|ice|frost|float|cloud|sky/.test(biome)
         ? { near: 0, pan: 0 }
@@ -178,7 +210,8 @@ export class SoundDirector {
       night: time.night,
       waterNear: this.water.near,
       waterPan: this.water.pan,
-      train: { speed: this.speed, near: camera.getMode() === 'ride' ? 1 : 0, pan: 0 },
+      train: this.listenToTrain(right),
+      hum: this.listenToGlobe(right),
     })
   }
 

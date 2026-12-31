@@ -303,6 +303,7 @@ These change the shape of the game or need an outside service, so they wait for 
 - [x] A stats page for the creature in view (`X`), and from the Ranch Book (#68)
 - [x] A holographic globe on the plaza for choosing worlds, and three new ones: Frostveil,
   Cloudreach and the Cinderlands (#71)
+- [x] More sounds: the train from across the park, the globe, the new worlds and the shop (#79)
 - [x] A soundtrack: music, background, creature voices, train and effects, with volumes and a mute
   key (#69)
 - [x] A park train that runs round the track by itself, with a seat in its cab (#70)

@@ -6,18 +6,17 @@ import type { SoundEffect } from '@systems/audio'
  * heard without anyone having to remember to play something.
  */
 
-export type Cue = SoundEffect | 'train_arrives' | null
+export type Cue = SoundEffect | null
 
 const CUES: ReadonlyArray<readonly [RegExp, Cue]> = [
   // Longer messages first: the first match wins
   [/hatched!/, 'hatch'],
   [/^📖 New species/, 'discovery'],
-  [/^🧭 Map unlocked/, 'discovery'],
+  [/^🧭 (Map unlocked|.* is open$)/, 'discovery'],
   [/^🏞/, 'milestone'],
   [/^📜/, 'contract'],
   [/^🌙 Night falls/, 'nightfall'],
   [/^☀️ Dawn/, 'dawn'],
-  [/^🚉/, 'train_arrives'],
   [/^🪙 .*sold /, 'sale'],
   [/^🪙|^\+\d+ 🪙/, 'coins'],
   [/^🤝 It trusts/, 'trust'],

@@ -8,6 +8,9 @@ import { expect, type Page, test } from '@playwright/test'
 // biome-ignore lint/suspicious/noExplicitAny: test pokes at the running game
 type Win = any
 
+// Small viewport: software-rendered WebGL on a CPU-only runner is slow.
+test.use({ viewport: { width: 640, height: 420 } })
+
 async function ready(page: Page) {
   const audio: string[] = []
   page.on('request', (r) => {

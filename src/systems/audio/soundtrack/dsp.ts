@@ -392,6 +392,31 @@ export function echo(sr: number, rand: Rand, seconds: number, bright: number): F
   })
 }
 
+/** Iron shoes on iron wheels: a few thin, unsteady squeals that sink as the wheels slow. */
+export function brake(sr: number, rand: Rand, seconds = 2.6): Float32Array {
+  const n = Math.floor(seconds * sr)
+  const out = new Float32Array(n)
+  const squeals = [1240, 1873, 2710].map((f, i) => ({
+    f: f * (0.98 + rand() * 0.04),
+    phase: rand() * TAU,
+    level: 1 / (1 + i * 0.7),
+    flutter: 5 + rand() * 6,
+  }))
+  let grit = 0
+  for (let i = 0; i < n; i++) {
+    const x = i / n
+    grit += (rand() * 2 - 1 - grit) * 0.02
+    const shape = Math.sin(Math.PI * x ** 0.7) ** 1.4
+    let v = 0
+    for (const s of squeals) {
+      s.phase += (TAU * s.f * (1 - 0.16 * x * x) * (1 + grit * 0.05)) / sr
+      v += Math.sin(s.phase) * s.level * (0.6 + 0.4 * Math.sin(TAU * s.flutter * (i / sr)))
+    }
+    out[i] = shape * v * (0.7 + grit * 2)
+  }
+  return finish(out, 0.6, sr)
+}
+
 // ---- Wildlife ----------------------------------------------------------------------------------
 
 /** One field cricket: three or four quick pulses per chirp, over and over, never quite even. */

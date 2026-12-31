@@ -80,7 +80,8 @@ and sound the game makes itself.
   - `composer.ts` writes the music bar by bar from a `Mood` (`moods.ts`, one per kind of world, by
     day and night); `MusicPlayer` plays it. All moods share seven notes, so nothing clashes.
   - `Ambience.ts` is wind, water, birds, insects, frogs, owls and drips, by hour and place.
-  - `Train.ts`, `voices.ts` and `effects.ts` are the train, the creatures and short sounds.
+  - `Train.ts`, `Hum.ts`, `voices.ts` and `effects.ts` are the train, the globe, the creatures and
+    short sounds.
   - `dsp.ts` and `made-sounds.ts` make the instruments, in a worker (`synth.worker.ts`).
 - **recordings/**: the stock sounds, all CC0, listed in `recordings/CREDITS.md`.
 

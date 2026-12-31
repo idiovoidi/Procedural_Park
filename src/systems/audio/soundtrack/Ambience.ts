@@ -1,6 +1,7 @@
 import { GAME_CONFIG } from '@core/constants'
 import type { Rand } from './dsp'
 import type { Mixer } from './Mixer'
+import { PITCH_STEP } from './made-sounds'
 import type { SampleBank } from './SampleBank'
 
 const A = GAME_CONFIG.SOUND.AMBIENCE
@@ -22,6 +23,12 @@ export interface Habitat {
   /** Water heard everywhere, on top of what is close by. */
   water: number
   cave: number
+  /** Lava: rumble, bubbles and crackling. */
+  lava: number
+  /** Chimes hung in the wind. */
+  chimes: number
+  /** Ice that creaks and ticks. */
+  ice: number
 }
 
 const PARK: Habitat = {
@@ -35,6 +42,9 @@ const PARK: Habitat = {
   drips: 0,
   water: 0,
   cave: 0,
+  lava: 0,
+  chimes: 0,
+  ice: 0,
 }
 const HABITATS: ReadonlyArray<readonly [RegExp, Partial<Habitat>]> = [
   [/forest|wood|jungle/, { wind: 0.5, bare: 0.1, birds: 1, exotic: 0.6, owls: 1 }],
@@ -57,16 +67,29 @@ const HABITATS: ReadonlyArray<readonly [RegExp, Partial<Habitat>]> = [
     },
   ],
   [
-    /snow|ice|tundra|frost|frozen|rocky|mountain/,
+    /snow|ice|tundra|frost|frozen/,
+    { wind: 0.95, bare: 0.9, birds: 0.12, exotic: 0, crickets: 0, frogs: 0, owls: 0.4, ice: 1 },
+  ],
+  [
+    /rocky|mountain/,
     { wind: 0.95, bare: 0.9, birds: 0.12, exotic: 0, crickets: 0, frogs: 0, owls: 0.4 },
   ],
   [
     /float|cloud|sky/,
-    { wind: 0.7, bare: 0.7, birds: 0.9, exotic: 0.75, crickets: 0.25, frogs: 0, owls: 0.2 },
+    {
+      wind: 0.7,
+      bare: 0.7,
+      birds: 0.9,
+      exotic: 0.75,
+      crickets: 0.25,
+      frogs: 0,
+      owls: 0.2,
+      chimes: 1,
+    },
   ],
   [
     /ash|lava|volcan|ember|cinder/,
-    { wind: 0.6, bare: 0.45, birds: 0, exotic: 0, crickets: 0, frogs: 0, owls: 0 },
+    { wind: 0.6, bare: 0.45, birds: 0, exotic: 0, crickets: 0, frogs: 0, owls: 0, lava: 1 },
   ],
   [
     /desert|dry|dune|savanna/,
@@ -107,7 +130,15 @@ class Bed {
   private nextAt = 0
   private level = 0
 
-  constructor(mixer: Mixer, name: string, cut: number, lap: number, echo = 0, drift = 0) {
+  constructor(
+    mixer: Mixer,
+    name: string,
+    cut: number,
+    lap: number,
+    echo = 0,
+    drift = 0,
+    lowpass?: number
+  ) {
     this.mixer = mixer
     this.name = name
     this.cut = cut
@@ -115,7 +146,15 @@ class Bed {
     this.drift = drift
     this.out = mixer.ctx.createGain()
     this.out.gain.value = 0
-    mixer.connect(this.out, 'ambient', echo)
+    if (lowpass === undefined) {
+      mixer.connect(this.out, 'ambient', echo)
+      return
+    }
+    const tone = mixer.ctx.createBiquadFilter()
+    tone.type = 'lowpass'
+    tone.frequency.value = lowpass
+    this.out.connect(tone)
+    mixer.connect(tone, 'ambient', echo)
   }
 
   public update(bank: SampleBank, rand: Rand, level: number, seconds: number): void {
@@ -244,6 +283,12 @@ const EXOTIC = [
   'birds-exotic-5',
 ]
 
+/** A set of chimes hung in the wind, on notes every mood has. */
+const CHIME_NOTES = [74, 76, 78, 81, 83, 86, 88] as const
+export const CHIME_SOUNDS: readonly string[] = [
+  ...new Set(CHIME_NOTES.map((n) => `glass:${Math.round(n / PITCH_STEP) * PITCH_STEP}`)),
+]
+
 /**
  * Ambience
  * The living background: wind, water, birds by day, crickets, frogs and owls by night, drips in
@@ -263,6 +308,11 @@ export class Ambience {
   private readonly frogs = new Chance()
   private readonly owls = new Chance()
   private readonly drips = new Chance()
+  private readonly lava: Bed
+  private readonly bubbles = new Chance()
+  private readonly crackles = new Chance()
+  private readonly chimes = new Chance()
+  private readonly creaks = new Chance()
 
   constructor(mixer: Mixer, bank: SampleBank, rand: Rand) {
     this.mixer = mixer
@@ -271,6 +321,7 @@ export class Ambience {
     this.wind = new Wind(mixer)
     this.stream = new Bed(mixer, 'stream', 9, 1.6, 0, 0.04)
     this.farBirds = new Bed(mixer, 'birds-far', 3.4, 0.9, 0.25, 0.1)
+    this.lava = new Bed(mixer, 'air:2', 6, 1.5, 0.1, 0.1, 95)
     this.crickets = [0, 1, 2, 3].map((n) => new Bed(mixer, `cricket:${n}`, 5.6, 0.25, 0.12))
   }
 
@@ -359,6 +410,58 @@ export class Ambience {
       const { near, ...place } = far()
       const rate = 1.3 + rand() * 1.5
       mixer.play('plop', { ...place, at, gain: near * 0.14, rate, rateTo: rate * 1.25, echo: 1 })
+    }
+    this.lava.update(bank, rand, h.lava * A.LAVA, 2)
+    for (const at of this.bubbles.due(now, until, h.lava * A.BUBBLES, rand)) {
+      // Thick and slow: the drop of water, far down in pitch
+      const { near, ...place } = far()
+      const rate = 0.28 + rand() * 0.22
+      mixer.play('plop', { ...place, at, gain: near * 0.3, rate, rateTo: rate * 1.5, lowpass: 700 })
+    }
+    for (const at of this.crackles.due(now, until, h.lava * A.CRACKLES, rand)) {
+      const { near, ...place } = far()
+      mixer.play(`step-${1 + Math.floor(rand() * 4)}`, {
+        ...place,
+        at,
+        offset: 0.02,
+        duration: 0.03 + rand() * 0.03,
+        fadeOut: 0.02,
+        gain: near * 0.07,
+        rate: 1.8 + rand(),
+        highpass: 1400,
+      })
+    }
+    for (const at of this.chimes.due(now, until, h.chimes * A.CHIMES, rand)) {
+      // A gust runs along them: neighbours ring one after another, softer as it passes
+      const { near, ...place } = far()
+      const from = Math.floor(rand() * CHIME_NOTES.length)
+      const way = rand() < 0.5 ? 1 : -1
+      const count = 2 + Math.floor(rand() * 4)
+      for (let i = 0; i < count; i++) {
+        const note = CHIME_NOTES[(from + way * i + CHIME_NOTES.length * 2) % CHIME_NOTES.length]
+        mixer.note('glass', note, {
+          ...place,
+          at: at + i * (0.12 + rand() * 0.16),
+          gain: near * 0.07 * (1 - i * 0.13),
+          echo: 0.8,
+        })
+      }
+    }
+    for (const at of this.creaks.due(now, until, h.ice * A.CREAKS, rand)) {
+      const { near, ...place } = far()
+      const rate = 0.3 + rand() * 0.15
+      mixer.play('door', {
+        ...place,
+        at,
+        duration: 1.4,
+        fadeIn: 0.05,
+        fadeOut: 0.8,
+        gain: near * 0.16,
+        rate,
+        rateTo: rate * 0.7,
+        lowpass: 1100,
+        echo: 0.9,
+      })
     }
   }
 }

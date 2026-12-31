@@ -67,12 +67,17 @@ describe('places', () => {
     expect(new Set(ids).size).toBe(ids.length)
     expect(habitatFor(false, 'crystal_cave').cave).toBe(1)
     expect(habitatFor(false, 'wetland').frogs).toBeGreaterThan(0)
-    // Nothing sings over lava,
+    // Nothing sings over lava
     expect(habitatFor(false, 'lava').birds).toBe(0)
     // and in the Kinlands each region sounds like the land it is
     expect(habitatFor(false, 'snowfield').birds).toBeLessThan(0.2)
     expect(habitatFor(false, 'savanna').frogs).toBe(0)
     expect(habitatFor(false, 'floating_islands').birds).toBeGreaterThan(0.5)
+    expect(habitatFor(false, 'lava').lava).toBe(1)
+    expect(habitatFor(false, 'floating_islands').chimes).toBe(1)
+    expect(habitatFor(false, 'snow').ice).toBe(1)
+    const home = habitatFor(true, 'park')
+    expect([home.lava, home.chimes, home.ice]).toEqual([0, 0, 0])
   })
 
   it('knows snow, sky and lava, and falls back to the park for anything else', () => {
@@ -108,7 +113,7 @@ describe('sounds', () => {
     for (const kind of MADE_KINDS) {
       const name = kind.startsWith('echo')
         ? kind
-        : `${kind}:${/air|cricket|bird|owl/.test(kind) ? 1 : 69}`
+        : `${kind}:${/air|brake|cricket|bird|owl/.test(kind) ? 1 : 69}`
       for (const channel of makeSound(name, 22050)) {
         let peak = 0
         let broken = 0
