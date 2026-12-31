@@ -1,4 +1,4 @@
-# Playtest: A train that runs by itself (#PRNUM)
+# Playtest: A train that runs by itself (#70)
 
 Before, "the train" was only a moving view and the rails were empty. Now a green tank engine pulls
 two open coaches and a wagon round your park all day, whether you ride it or not.
