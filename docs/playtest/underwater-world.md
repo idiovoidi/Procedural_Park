@@ -1,4 +1,4 @@
-# Playtest: Coraldeep, the underwater world (#PR)
+# Playtest: Coraldeep, the underwater world (#77)
 
 A new world at the globe: a sea to swim in, with twelve kinds of creature that live nowhere else.
 
