@@ -200,6 +200,12 @@ export const GAME_CONFIG = {
       JOINT_SECONDS: 1.1,
       BELL: 0.2,
       WHISTLE: 0.07,
+      BRAKE: 0.05,
+      /** Heard from this far away on foot, in metres, and how loud it is right beside you. */
+      REACH: 75,
+      BESIDE: 0.75,
+      /** Slowing down below this speed, in metres a second, the brakes squeal. */
+      BRAKES_AT: 2.4,
     },
     CREATURES: {
       /** Creatures further away than this are not heard, in metres. */

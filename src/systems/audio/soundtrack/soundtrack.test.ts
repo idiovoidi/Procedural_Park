@@ -101,7 +101,7 @@ describe('sounds', () => {
     for (const kind of MADE_KINDS) {
       const name = kind.startsWith('echo')
         ? kind
-        : `${kind}:${/air|cricket|bird|owl/.test(kind) ? 1 : 69}`
+        : `${kind}:${/air|brake|cricket|bird|owl/.test(kind) ? 1 : 69}`
       for (const channel of makeSound(name, 22050)) {
         let peak = 0
         let broken = 0

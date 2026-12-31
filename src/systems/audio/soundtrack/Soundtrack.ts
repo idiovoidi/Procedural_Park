@@ -100,6 +100,7 @@ export class Soundtrack {
       ...VOICES,
       ...DRIFTS,
       'air:2',
+      'brake:1',
       'steam',
       'bell',
       'clank-2',
@@ -201,6 +202,10 @@ export class Soundtrack {
 
   public trainWhistles(near: number, pan = 0): void {
     this.train.whistle(near, pan)
+  }
+
+  public trainBrakes(near: number, pan = 0): void {
+    this.train.brake(near, pan)
   }
 
   public getMoodId(): string | null {

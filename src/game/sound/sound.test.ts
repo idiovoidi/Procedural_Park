@@ -1,7 +1,7 @@
 import { WATER_LEVEL } from '@systems/terrain/terrain-height'
 import { describe, expect, it } from 'vitest'
 import { type Cue, cueFor } from './cues'
-import { Footsteps, listenForWater } from './surroundings'
+import { Footsteps, hearFrom, listenForWater } from './surroundings'
 
 describe('cueFor', () => {
   const heard: ReadonlyArray<readonly [string, Cue]> = [
@@ -23,7 +23,7 @@ describe('cueFor', () => {
     ['🤝 Trust 40/100', null],
     ['🌙 Night falls: elusive founders come out to roam', 'nightfall'],
     ['☀️ Dawn', 'dawn'],
-    ['🚉 Lakeside: press C to hop off', 'train_arrives'],
+    ['🚉 Lakeside: press C to hop off', null], // the train rings its own bell
     ['🔨 Fence removed', 'build_remove'],
     ['🎨 Shader ON', null],
     ['🔊 Sound on', null],
@@ -47,6 +47,24 @@ describe('listenForWater', () => {
   })
   it('hears nothing on dry land', () => {
     expect(listenForWater(() => WATER_LEVEL + 1, 0, 0, right, 22)).toEqual({ near: 0, pan: 0 })
+  })
+})
+
+describe('hearFrom', () => {
+  const ears = { x: 0, z: 0 }
+  const right = { x: 1, z: 0 }
+  it('fades with distance, to nothing at the edge of hearing', () => {
+    const at = (x: number) => hearFrom(ears, right, { x, z: 0 }, 50).near
+    expect(at(0)).toBe(1)
+    expect(at(10)).toBeGreaterThan(at(30))
+    expect(at(50)).toBe(0)
+    expect(at(90)).toBe(0)
+  })
+  it('comes from its own side, and from the middle when right beside you', () => {
+    expect(hearFrom(ears, right, { x: 20, z: 0 }, 50).pan).toBeCloseTo(0.8)
+    expect(hearFrom(ears, right, { x: -20, z: 0 }, 50).pan).toBeCloseTo(-0.8)
+    expect(hearFrom(ears, right, { x: 0, z: -20 }, 50).pan).toBeCloseTo(0)
+    expect(Math.abs(hearFrom(ears, right, { x: 1, z: 0 }, 50).pan)).toBeLessThan(0.2)
   })
 })
 

@@ -142,6 +142,18 @@ export class Train {
     })
   }
 
+  /** The brakes bite on the way into a halt. */
+  public brake(near: number, pan: number): void {
+    this.mixer.play('brake:1', {
+      bus: 'ambient',
+      gain: near * T.BRAKE,
+      rate: 0.9 + this.rand() * 0.15,
+      lowpass: 3200,
+      pan,
+      echo: 0.35,
+    })
+  }
+
   /** Two rings of the bell and a sigh of steam as it pulls in. */
   public arrive(near: number, pan: number): void {
     const at = this.mixer.ctx.currentTime

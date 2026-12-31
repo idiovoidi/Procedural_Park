@@ -36,6 +36,25 @@ export function listenForWater(
   return { near, pan: weight > 0 ? side / weight : 0 }
 }
 
+/**
+ * How loud something `distance` metres away is (1 = right here, 0 = out of `reach`) and on which
+ * side, from where the listener stands and what is on their right.
+ */
+export function hearFrom(
+  ears: { x: number; z: number },
+  right: { x: number; z: number },
+  at: { x: number; z: number },
+  reach: number
+): { near: number; pan: number } {
+  const dx = at.x - ears.x
+  const dz = at.z - ears.z
+  const distance = Math.hypot(dx, dz)
+  const near = Math.max(0, 1 - distance / reach) ** 2
+  // Right beside you a thing has no side; further off it does
+  const pan = ((dx * right.x + dz * right.z) / Math.max(distance, 6)) * 0.8
+  return { near, pan }
+}
+
 /** Counts out footsteps from how far the player has moved. */
 export class Footsteps {
   private walked = 0
