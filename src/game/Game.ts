@@ -32,6 +32,7 @@ import {
   TouchManager,
 } from './managers'
 import { type GameSystems, SystemsCoordinator } from './SystemsCoordinator'
+import { installSound } from './sound'
 
 export class Game {
   private systems!: GameSystems
@@ -139,9 +140,6 @@ export class Game {
       // Update lab sign with experiment creature name
       this.updateLabSign()
 
-      // Start ambient sounds
-      this.systems.audio.startAmbientSound('forest_ambient', 0.5)
-
       // Setup UI callbacks
       this.setupUICallbacks()
 
@@ -171,6 +169,7 @@ export class Game {
       this.gameLoop.addAlwaysUpdater(() => this.display.update())
       this.photos.getVisitedInstances = () => this.social.visit.getInstances()
       this.gameLoop.addUpdater((dt, now) => this.social.visit.update(dt, now))
+      installSound(this.systems, this.gameLoop, () => this.social.visit.getInstances())
       const gamepad = new GamepadInput(this.systems.input)
       gamepad.setOnConnectionChange((connected) =>
         this.systems.ui.showToast(
@@ -224,7 +223,7 @@ export class Game {
     const { ui } = this.systems
 
     ui.onRideSpeedChange = (speed) => {
-      this.systems.camera.setRideSpeed(speed)
+      this.systems.scene.train?.setPace(speed / GAME_CONFIG.CAMERA_SPEED_DEFAULT)
     }
 
     ui.onClearGallery = () => {
@@ -275,6 +274,10 @@ export class Game {
         this.systems.ui.showToast(`🚂 Ride speed: ${this.systems.ui.stepRideSpeed(direction)}`)
       },
       onTimeOfDay: () => this.systems.ui.showTimeOfDay(),
+      onToggleSound: () => {
+        const on = this.systems.audio.toggle()
+        this.systems.ui.showToast(on ? '🔊 Sound on' : '🔇 Sound off')
+      },
       onToggleGallery: () => this.systems.ui.toggleGallery(),
       onToggleMap: () => this.systems.ui.toggleWorldMap(),
       onToggleCollection: () => this.systems.ui.toggleCollection(),
@@ -308,9 +311,17 @@ export class Game {
    * Toggle camera mode
    */
   private toggleCamera(): void {
+    if (!this.trainIsHere()) return
     this.systems.camera.toggleMode()
     const mode = this.systems.camera.getMode()
     this.systems.ui.showToast(mode === 'freeroam' ? '🎮 Free Roam Mode' : '🎢 Ride Mode')
+  }
+
+  /** Expeditions have no railway: say so if the player asks for the train there. */
+  private trainIsHere(): boolean {
+    const here = this.systems.maps.isAtHub()
+    if (!here) this.systems.ui.showToast('🚂 The train only runs at the hub')
+    return here
   }
 
   /**
@@ -318,10 +329,8 @@ export class Game {
    * left alone, so founders already crated stay gone.
    */
   private restartRide(): void {
-    if (!this.systems.maps.isAtHub()) {
-      this.systems.ui.showToast('🚂 The train only runs at the hub')
-      return
-    }
+    if (!this.trainIsHere()) return
+    this.systems.scene.train?.restart()
     this.systems.camera.reset()
     this.systems.ui.showToast('🔄 Ride restarted')
   }
@@ -511,7 +520,7 @@ export class Game {
   public stop(): void {
     this.gameLoop.stop()
     this.systems.state.setFlowState('menu', true)
-    this.systems.audio.stopAllAmbientSounds()
+    this.systems.audio.stop()
   }
 
   /**

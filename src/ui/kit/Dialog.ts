@@ -26,6 +26,12 @@ export interface DialogOptions {
 let current: Dialog | null = null
 /** The mouse was steering the camera when the menus opened. */
 let returnMouse = false
+let toggleListener: ((open: boolean) => void) | null = null
+
+/** Hear every menu open and close (one listener: the sound). */
+export function onDialogToggle(listener: ((open: boolean) => void) | null): void {
+  toggleListener = listener
+}
 
 export class Dialog {
   protected readonly overlay: HTMLDivElement
@@ -85,6 +91,7 @@ export class Dialog {
     this.overlay.classList.remove('hidden')
     this.overlay.style.display = 'flex'
     this.onOpen()
+    toggleListener?.(true)
   }
 
   public close(): void {
@@ -92,6 +99,7 @@ export class Dialog {
     this.hide()
     if (current !== this) return
     current = null
+    toggleListener?.(false)
     if (returnMouse) {
       returnMouse = false
       recaptureMouse()

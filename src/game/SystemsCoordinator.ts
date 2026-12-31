@@ -16,7 +16,7 @@ import {
   ShaderService,
 } from '@game/managers'
 import { VideoRecorder } from '@game/VideoRecorder'
-import { SceneManager } from '@rendering/scene'
+import { SceneManager, sceneryReady } from '@rendering/scene'
 import type { ShaderConfig } from '@rendering/shaders'
 import { ArenaSystem } from '@systems/arena'
 import { AudioManager } from '@systems/audio'
@@ -48,6 +48,7 @@ import { createStateSyncHelpers, type GameStateType, IntegratedStateManager } fr
 import { MAP_SIZE, WATER_LEVEL } from '@systems/terrain/terrain-height'
 import { DebugPanel } from '@ui/debug'
 import { UIManager } from '@ui/managers'
+import type { TrainManager } from './managers/TrainManager'
 
 const mapDirection = new THREE.Vector3()
 
@@ -102,6 +103,8 @@ export interface GameSystems {
   tier: ParkTierTracker
   /** The park's one track, and whichever track is on show. */
   railway: RailwayManager
+  /** Runs the train on it, once the train has downloaded (just after the scenery). */
+  train?: TrainManager
   /** First-person building of fences, troughs and bins on the hub grid. */
   build: BuildModeManager
   /** Winning wild creatures' trust and crating them into the roster. */
@@ -136,10 +139,10 @@ export class SystemsCoordinator {
 
     // Initialize core systems
     const sceneManager = new SceneManager(this.container)
-    const cameraController = new CameraController(sceneManager.curve, inputManager)
+    const cameraController = new CameraController(inputManager)
     const uiManager = new UIManager()
     const photoSystem = new PhotoSystem()
-    const audioManager = new AudioManager(cameraController.camera)
+    const audioManager = new AudioManager()
     const videoRecorder = new VideoRecorder(sceneManager.getCanvas())
     const debugPanel = new DebugPanel()
 
@@ -197,7 +200,6 @@ export class SystemsCoordinator {
     const creatureManager = new CreatureManager(
       sceneManager.scene,
       sceneManager.curve,
-      audioManager,
       cameraController,
       stateManager,
       sceneManager.parkStructures,
@@ -316,7 +318,6 @@ export class SystemsCoordinator {
     // The railway: the park's own track, or a friend's while visiting
     const railway = new RailwayManager(sceneManager.railway, {
       scene: sceneManager,
-      camera: cameraController,
       creatures: creatureManager,
       build,
       ui: uiManager,
@@ -383,6 +384,19 @@ export class SystemsCoordinator {
       capture,
       residents,
     }
+
+    // The train runs by itself, minding whoever is on the line. Until it is here, the rider waits
+    // where it will start.
+    const [start, ahead] = [0.015, 0.03].map((t) => sceneManager.curve.getPointAt(t))
+    cameraController.camera.position.copy(start)
+    cameraController.camera.lookAt(ahead)
+    void Promise.all([import('./managers/TrainManager'), sceneryReady]).then(
+      ([{ TrainManager }]) => {
+        const { train } = sceneManager
+        if (train) this.systems.train = new TrainManager({ ...this.systems, train })
+      },
+      (error) => log.error('The train failed to download; the rails stay empty', error)
+    )
 
     // Setup system callbacks
     this.setupSystemCallbacks()
@@ -492,11 +506,7 @@ export class SystemsCoordinator {
     const { state, audio } = this.systems
     const config = state.getFlowStateManager().getCurrentConfig()
 
-    if (config.pauseAudio) {
-      audio.setAmbientVolume(0)
-    } else {
-      audio.setAmbientVolume(1)
-    }
+    audio.setPaused(config.pauseAudio ?? false)
   }
 
   /**

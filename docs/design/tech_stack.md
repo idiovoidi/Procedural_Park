@@ -32,9 +32,9 @@
 - **Error Handler** - Graceful fallbacks for WebGL failures
 
 #### **Audio System**
-- **Web Audio API** - Procedural audio generation
-- **Custom Sound Effects** - Algorithmically generated creature sounds, UI feedback
-- **Ambient Audio** - Forest sounds, wind, water, and creature vocalizations
+- **Web Audio API** - Music written and played by the game's own code
+- **Recordings** - Small CC0 files, credited in `src/systems/audio/recordings/CREDITS.md`
+- **Ambient Audio** - Wind, water, birds, insects and creature voices by place and hour
 
 #### **AI & Procedural Generation**
 - **Seeded Random Generation** - Deterministic creature and world generation

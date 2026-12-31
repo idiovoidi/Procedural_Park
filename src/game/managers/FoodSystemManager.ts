@@ -192,10 +192,7 @@ export class FoodSystemManager {
       ui.updateFoodInventory(food.getInventory())
       ui.setSelectedFood(food.getSelectedFood()?.id || null)
 
-      // Play sound effect
-      if (result.creatureReaction === 'loved' || result.creatureReaction === 'liked') {
-        this.systems.audio.playSoundEffect('creature_chirp')
-      }
+      this.playMeal(nearestCreature, result.creatureReaction)
     }
   }
 
@@ -225,9 +222,16 @@ export class FoodSystemManager {
     )
     ui.updateFoodInventory(food.getInventory())
     ui.setSelectedFood(food.getSelectedFood()?.id || null)
-    if (fed.result.reaction === 'loved' || fed.result.reaction === 'liked') {
-      this.systems.audio.playSoundEffect('creature_chirp')
-    }
+    this.playMeal(instance, fed.result.reaction)
+  }
+
+  /** Munching, then the eater's opinion of it. */
+  private playMeal(eater: CreatureInstance, reaction: keyof typeof REACTION_EMOJI): void {
+    const { audio } = this.systems
+    audio.playSoundEffect('eat')
+    if (reaction === 'neutral') return
+    const meaning = reaction === 'disliked' ? 'startled' : 'happy'
+    audio.speak(eater.genome, meaning, eater.group.position)
   }
 }
 

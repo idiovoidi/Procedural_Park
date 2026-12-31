@@ -1,4 +1,3 @@
-import { getScenery } from '@rendering/scene/scenery-loader'
 import type { BiomeType } from '@systems/terrain/types'
 import type { BiomeGrowth, Giant } from './wilds'
 
@@ -179,10 +178,4 @@ export const HUB: WorldTheme = {
   liquid: 'water',
   plants: { trees: 1, ferns: 1, flowers: 1, reeds: 1, crystals: 1 },
   backdrop: 'mountains',
-}
-
-/** The look of a map; places without one of their own share the hub's. */
-export function themeFor(mapId: string): WorldTheme {
-  // Other worlds' looks come with the scenery, which the first screen doesn't wait for
-  return getScenery()?.EXPEDITION_THEMES[mapId] ?? HUB
 }
