@@ -264,22 +264,52 @@ export function growField(
       const k0 = firstAtLeast(zs, f.min[2] - reach)
       const k1 = lastAtMost(zs, f.max[2] + reach)
       const blend = f.k
+      // Beyond this many radii out, the flesh is too far away to change the skin
+      const thin = Math.min(f.wa, f.ha, f.wb, f.hb, f.ca, f.cb)
+      const limit = (1 + (blend + 3 * step) / thin) ** 2
       for (let k = k0; k <= k1; k++) {
-        const z = zs[k]
+        const pz = zs[k] - f.az
         for (let j = j0; j <= j1; j++) {
-          const y = ys[j]
+          const py = ys[j] - f.ay
+          // The same sum as Flesh.distance, with what a whole row shares worked out once
+          const alongRow = py * f.fy + pz * f.fz - f.ax * f.fx
+          const sideRow = py * f.sy + pz * f.sz - f.ax * f.sx
+          const upRow = py * f.uy + pz * f.uz - f.ax * f.ux
           let at = i0 + nx * (j + ny * k)
           for (let i = i0; i <= i1; i++, at++) {
-            const d = f.distance(xs[i], y, z)
+            const x = xs[i]
+            const along = alongRow + x * f.fx
+            let t = 0
+            let over = 0
+            let cap = f.ca
+            if (along < 0) over = along
+            else if (along > f.len) {
+              t = 1
+              over = along - f.len
+              cap = f.cb
+            } else if (f.len > 0) t = along / f.len
+            const w = f.wa + (f.wb - f.wa) * t
+            const h = f.ha + (f.hb - f.ha) * t
+            const qs = (sideRow + x * f.sx) / w
+            const qu = (upRow + x * f.ux) / h
+            const qo = over / cap
+            const square = qs * qs + qu * qu + qo * qo
+            if (square > limit) continue
+            const k0 = Math.sqrt(square)
+            const gs = qs / w
+            const gu = qu / h
+            const go = qo / cap
+            const d =
+              k0 < 1e-5 ? -Math.min(w, h) : (k0 * (k0 - 1)) / Math.sqrt(gs * gs + gu * gu + go * go)
             const v = values[at]
             if (carving) {
               // Smooth intersection with the outside of the carved shape
               const c = -d
-              const h = Math.max(blend - Math.abs(v - c), 0) / blend
-              values[at] = Math.max(v, c) + h * h * blend * 0.25
+              const gap = Math.max(blend - Math.abs(v - c), 0) / blend
+              values[at] = Math.max(v, c) + gap * gap * blend * 0.25
             } else {
-              const h = Math.max(blend - Math.abs(v - d), 0) / blend
-              values[at] = Math.min(v, d) - h * h * blend * 0.25
+              const gap = Math.max(blend - Math.abs(v - d), 0) / blend
+              values[at] = Math.min(v, d) - gap * gap * blend * 0.25
             }
           }
         }

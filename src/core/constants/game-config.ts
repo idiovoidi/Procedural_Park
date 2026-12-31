@@ -82,6 +82,8 @@ export const GAME_CONFIG = {
     LOW_MOTION_M: 80,
     /** A creature turns its head to look at you from this close. */
     NOTICE_M: 15,
+    /** The field of view that the detail ranges of the quality presets are meant for. */
+    DETAIL_FOV_DEG: 60,
   },
 
   /**

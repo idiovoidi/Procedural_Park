@@ -1,6 +1,6 @@
 /**
  * What grows out of a finished skin: ears, horns, antlers, feelers, a ridge of spines, tufts and
- * manes, and armour plates. Each is placed by casting out of the body until the skin is reached,
+ * manes. (Armour is part of the skin itself: shell.ts.) Each is placed by casting out of the body until the skin is reached,
  * so it is rooted exactly there and moves with whatever is under it.
  */
 
@@ -8,7 +8,7 @@ import type { Blueprint, HeadFrame, Skin, Spot } from './blueprint'
 import { headDirection, inHead } from './blueprint'
 import { skinPaint } from './coat'
 import { mixColour } from './head'
-import { ball, crystal, type Surface, tube } from './surface'
+import { crystal, type Surface, tube } from './surface'
 import { add, addScaled, cross, mix, normalize, rotate, scale, sub, type V3 } from './vec'
 
 export function growOrnaments(print: Blueprint): void {
@@ -20,7 +20,6 @@ export function growOrnaments(print: Blueprint): void {
   }
   if (anatomy.spineCount > 0 && anatomy.spineType !== 'none') growSpines(print)
   if (anatomy.furTufts) growMane(print)
-  if (anatomy.hasScales) growPlates(print)
   if (anatomy.archetype === 'crystalline') growCrystals(print)
 }
 
@@ -587,66 +586,6 @@ function tailSpines(print: Blueprint, out: Surface): void {
       }
     }
   }
-}
-
-/** Armour: keeled plates in the accent colour, in staggered rows over the back. */
-function growPlates(print: Blueprint): void {
-  const swims = print.anatomy.bodyPlan === 'swimmer'
-  const rows = 12
-  print.finish((out, skin) => {
-    const { coat, bones, rig } = print
-    const line: V3[] = []
-    if (rig.wave) for (const b of rig.wave.bones) line.unshift(bones[b].at)
-    else {
-      for (let b = rig.chest; b > 0; b = bones[b].parent) line.unshift(bones[b].at)
-      if (line.length === 1) line.unshift(add(line[0], [0, 0, -0.3]))
-      if (rig.neck.length > 0) line.push(bones[rig.neck[0]].at)
-    }
-    const first = line[0]
-    // Reach past the hips, to the end of the back
-    if (!rig.wave) line.unshift(add(first, scale(normalize(sub(first, line[1])), 0.1)))
-    for (let r = 0; r < rows; r++) {
-      const t = (r + 0.4) / rows
-      const at = t * (line.length - 1)
-      const k = Math.min(line.length - 2, Math.floor(at))
-      const from = mixPoint(line[k], line[k + 1], at - k)
-      const along = normalize(sub(line[k + 1], line[k]))
-      let up: V3 = normalize([0, along[2], -along[1]])
-      if (up[1] < 0) up = scale(up, -1)
-      const size = mix(0.55, 1, Math.sin(Math.PI * mix(0.15, 0.95, t))) * (swims ? 0.045 : 0.05)
-      const across = r % 2 === 0 ? 5 : 4
-      for (let i = 0; i < across; i++) {
-        const a = (i - (across - 1) / 2) * 0.4
-        const spot = skin.cast([0, from[1], from[2]], rotate(up, along, a))
-        if (!spot) continue
-        const back = normalize(
-          addScaled(
-            scale(along, -1),
-            spot.n,
-            (along[0] * spot.n[0] + along[1] * spot.n[1] + along[2] * spot.n[2]) * 1 + 0.16
-          )
-        )
-        const wide = size * (1 - 0.1 * Math.abs(i - (across - 1) / 2))
-        ball(
-          out,
-          addScaled(spot.p, spot.n, -0.002),
-          [wide * 0.72, wide * 0.34, wide * 1.05],
-          back,
-          spot.n,
-          skin.pullAt(spot.p),
-          (_p, n) => ({
-            color: scale(
-              mixColour(coat.accent, coat.back, 0.1),
-              0.8 + 0.35 * Math.max(0, n[0] * spot.n[0] + n[1] * spot.n[1] + n[2] * spot.n[2])
-            ),
-            gloss: 0.3,
-            grain: 0.2,
-          }),
-          4
-        )
-      }
-    }
-  })
 }
 
 /** Long hair: a mane down the neck and shoulders and a ruff on the chest, in overlapping locks. */

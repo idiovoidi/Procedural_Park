@@ -13,6 +13,7 @@ import {
   rampAt,
   rotate,
   scale,
+  smoothstep,
   sub,
   type V3,
 } from './vec'
@@ -96,12 +97,16 @@ export function growTails(print: Blueprint, plan: TailPlan): void {
     print.rig.tails.push(bones)
     chain.unshift({ bone: plan.parent, from: 0 })
     const curve = Array.from({ length: 9 }, (_, i) => at(i / 8))
+    const scaly = anatomy.hasScales && anatomy.bodyPlan !== 'hexapod'
     print.finish((out) => {
       tube(out, {
         points: curve,
         radius,
-        rings: 22,
-        sides: 10,
+        rings: scaly ? 30 : 22,
+        sides: scaly ? 14 : 10,
+        relief: scaly
+          ? (p, t) => (print.relief?.scale(p) ?? 0) * smoothstep(0, 0.3, t) * (1 - t) ** 0.5
+          : undefined,
         chain,
         paint: (t, _a, _p, n) =>
           skinPaint(
