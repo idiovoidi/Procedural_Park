@@ -146,6 +146,11 @@ test('slice: build, house, earn, breed, read, reload', async ({ page }) => {
   })
   await expect(page.locator('#pen-inspector')).toContainText(penId.replace('pen-', 'Pen '), { timeout: 10_000 })
 
+  // --- The park train runs by itself while we are on foot ---------------------------------------
+  const trainAt = () => page.evaluate(() => sys().scene.train.getProgress() as number)
+  const wasAt = await trainAt()
+  await expect.poll(trainAt, { timeout: 30_000 }).not.toBe(wasAt)
+
   // --- Everything survives a reload -------------------------------------------------------------
   const saved = await page.evaluate(() => {
     const s = sys()

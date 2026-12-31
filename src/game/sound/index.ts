@@ -25,7 +25,7 @@ export function installSound(
 ): void {
   const { audio } = systems
   let director: SoundDirector | null = null
-  loop.addAlwaysUpdater((dt, now) => director?.update(dt, now))
+  loop.addAlwaysUpdater((_dt, now) => director?.update(now))
   audio.onReady(() => {
     if (director) return
     import('./SoundDirector')

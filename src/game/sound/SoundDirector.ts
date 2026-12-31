@@ -47,9 +47,7 @@ export class SoundDirector {
   private waterAt = -1e9
   private quietUntil = 0
   private now = 0
-  private rideAt = 0
   private speed = 0
-  private wasRiding = false
   private wasDwelling = false
   private airborne = false
 
@@ -84,7 +82,7 @@ export class SoundDirector {
   }
 
   /** Call every frame, paused or not. */
-  public update(dt: number, now: number): void {
+  public update(now: number): void {
     this.now = now
     const { audio, camera, state } = this.systems
     if (!audio.isReady()) return
@@ -100,7 +98,7 @@ export class SoundDirector {
     })
     if (!state.shouldPauseGameLoop()) {
       this.walk()
-      this.ride(dt)
+      this.ride()
     }
     // By the clock on the wall, so a slow computer hears as much as a fast one
     const since = now - this.lookedAt
@@ -135,26 +133,17 @@ export class SoundDirector {
     this.effect(path > 0.4 ? 'step_gravel' : 'step_grass', camera.isSprint() ? 1.25 : 1)
   }
 
-  /** The train's speed, read from how far along the line it has come. */
-  private ride(dt: number): void {
-    const { camera, audio } = this.systems
-    const riding = camera.getMode() === 'ride'
-    if (!riding) {
+  /** How fast the train under the rider goes, and the whistle as it leaves a station. */
+  private ride(): void {
+    const { camera, audio, scene } = this.systems
+    const { train } = scene
+    if (!train || camera.getMode() !== 'ride') {
       this.speed = 0
-      this.wasRiding = false
+      this.wasDwelling = false
       return
     }
-    const at = camera.getRideProgress()
-    const moved = (at - this.rideAt + 1) % 1
-    this.rideAt = at
-    if (!this.wasRiding || moved > 0.02 || dt <= 0) {
-      this.wasRiding = true
-      return
-    }
-    const loops = moved / dt
-    const full = Math.max(GAME_CONFIG.CAMERA_SPEED_NORMAL, camera.getRideSpeed())
-    this.speed += (Math.min(1, loops / full) - this.speed) * Math.min(1, dt * 3)
-    const dwelling = camera.getDwellingStation() !== null
+    this.speed = Math.min(1, train.getSpeed() / GAME_CONFIG.TRAIN.CRUISE)
+    const dwelling = train.getStation() !== null
     if (this.wasDwelling && !dwelling) audio.trainWhistles(1)
     this.wasDwelling = dwelling
   }
