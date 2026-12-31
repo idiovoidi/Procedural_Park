@@ -1,4 +1,4 @@
-# Playtest: One fixed railway for each park (#PRNUM)
+# Playtest: One fixed railway for each park (#66)
 
 Before, the railway changed shape every time the game loaded, and land you owned could end up under
 the rails. Now a park keeps one track for good.
