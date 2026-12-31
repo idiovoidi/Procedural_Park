@@ -25,6 +25,7 @@ import {
   PhotoManager,
   RanchBookManager,
   SaveLoadManager,
+  ShopkeeperManager,
   SocialManager,
   StaffUIManager,
   ToolBeltManager,
@@ -46,6 +47,7 @@ export class Game {
   private mapsUI!: MapUIManager
   private social!: SocialManager
   private globe!: GlobeManager
+  private shopkeeper!: ShopkeeperManager
   private arenaUI!: ArenaUIManager
   private staffUI!: StaffUIManager
   private hud!: HudManager
@@ -95,6 +97,7 @@ export class Game {
       this.mapsUI = new MapUIManager(this.systems)
       this.social = new SocialManager(this.systems)
       this.globe = new GlobeManager(this.systems, () => this.social.visit.isVisiting())
+      this.shopkeeper = new ShopkeeperManager(this.systems, () => this.food.openStore())
       this.arenaUI = new ArenaUIManager(this.systems, () => this.social)
       this.staffUI = new StaffUIManager(this.systems)
       this.toolBelt = new ToolBeltManager(this.systems, {
@@ -156,6 +159,9 @@ export class Game {
       this.mapsUI.initialize()
       this.social.initialize()
       this.globe.initialize()
+      this.shopkeeper.initialize()
+      this.gameLoop.addUpdater((dt) => this.shopkeeper.update(dt))
+      this.food.onBought = () => this.shopkeeper.thank()
       this.arenaUI.initialize()
       this.staffUI.initialize()
       this.touch = new TouchManager(this.systems, false)
@@ -177,7 +183,7 @@ export class Game {
       // Bring back the ranch from the last session, if there was one
       this.saveLoad.restoreOnStartup()
       this.applyTimeOfDay(this.systems.simClock.getTick(), false)
-      this.hud = new HudManager(this.systems, this.globe)
+      this.hud = new HudManager(this.systems, this.globe, this.shopkeeper)
       this.hud.initialize()
 
       // Hide loading screen and transition to playing state
@@ -254,9 +260,9 @@ export class Game {
   private setupInputHandler(): void {
     const callbacks: InputHandlerCallbacks = {
       onTakePhoto: () => this.photos.takePhoto(),
-      // E uses the globe when standing at it
+      // E uses what the player is standing at: a globe, or the shopkeeper's counter
       onExportCreatureCard: () => {
-        if (!this.globe.use()) this.photos.exportCreatureCard()
+        if (!this.globe.use() && !this.shopkeeper.use()) this.photos.exportCreatureCard()
       },
       onToggleCamera: () => this.toggleCamera(),
       onRestartRide: () => this.restartRide(),

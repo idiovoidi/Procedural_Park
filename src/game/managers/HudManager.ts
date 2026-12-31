@@ -5,6 +5,7 @@ import { formatClock, getRarityTier, timeOfDay } from '@systems/economy'
 import type { PromptView } from '@ui/components/park-prompt'
 import type { GameSystems } from '../SystemsCoordinator'
 import type { GlobeManager } from './GlobeManager'
+import type { ShopkeeperManager } from './ShopkeeperManager'
 
 const REFRESH_MS = 200
 const { CREATURE_INFO_DISTANCE, FEED_CREATURE_RANGE_M } = GAME_CONFIG
@@ -46,15 +47,17 @@ export function nextStep(s: GuideState): string | null {
 export class HudManager {
   private readonly systems: GameSystems
   private readonly globe: GlobeManager
+  private readonly shopkeeper: ShopkeeperManager
   private timer: ReturnType<typeof setInterval> | null = null
 
-  constructor(systems: GameSystems, globe: GlobeManager) {
+  constructor(systems: GameSystems, globe: GlobeManager, shopkeeper: ShopkeeperManager) {
     this.systems = systems
     this.globe = globe
+    this.shopkeeper = shopkeeper
   }
 
   public initialize(): void {
-    this.systems.ui.setOnPromptUse(() => this.globe.use())
+    this.systems.ui.setOnPromptUse(() => this.globe.use() || this.shopkeeper.use())
     this.refresh()
     this.timer = setInterval(() => this.refresh(), REFRESH_MS)
   }
@@ -72,7 +75,11 @@ export class HudManager {
       formatClock({ hour: time.hour, minute: Math.floor(time.minute / 10) * 10 }),
       time.night
     )
-    ui.showPrompt(build.isActive() ? null : (this.atGlobe() ?? this.creatureAhead() ?? this.hint()))
+    ui.showPrompt(
+      build.isActive()
+        ? null
+        : (this.atGlobe() ?? this.shopkeeper.getPrompt() ?? this.creatureAhead() ?? this.hint())
+    )
   }
 
   /** Looking at a globe from close by: how to use it. */

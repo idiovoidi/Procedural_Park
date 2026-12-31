@@ -4,6 +4,19 @@ export const GAME_CONFIG = {
   CREATURE_COUNT: 60,
   WORLD_SEED: 1337,
 
+  /** The shopkeeper at the food store. Distances from where they stand. */
+  SHOPKEEPER: {
+    NAME: 'Marlow',
+    /** How near before they look up and wave, and how far before they would wave again. */
+    NOTICE_RANGE_M: 11,
+    FORGET_RANGE_M: 22,
+    /** How near to be served. */
+    SERVE_RANGE_M: 4.8,
+    /** The close-up body is used this near, and nothing is drawn past the last. */
+    NEAR_RANGE_M: 8,
+    SEEN_RANGE_M: 110,
+  },
+
   /**
    * Expedition maps (GDD 10). The hub is the home map and is always open. Each expedition has
    * its own terrain seed and wild founders: `archetypeLean` is how likely each archetype is to

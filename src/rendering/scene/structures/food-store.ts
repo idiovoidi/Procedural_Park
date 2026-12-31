@@ -2,6 +2,7 @@ import { Kit, PAINT } from '@rendering/world/kit'
 import { buildSign } from '@rendering/world/sign'
 import { STORE_SITE } from '@systems/layout/park-sites'
 import * as THREE from 'three'
+import { COUNTER } from '../shopkeeper/site'
 import { type Structure, setDown } from './structure'
 
 const WIDTH = 11.4
@@ -147,7 +148,7 @@ export function buildFoodStore(): Structure {
   }
 
   // A hand cart waiting for a load
-  kit.group({ at: [2.2, 0, FRONT + 2.9], turn: [0, 0.5, 0] }, () => {
+  kit.group({ at: [4.9, 0, FRONT + 2.9], turn: [0, 0.5, 0] }, () => {
     kit.box([1.9, 0.08, 1], { at: [0, 0.62, 0] }, PAINT.oak, 'planks')
     for (const z of [-0.5, 0.5]) {
       kit.box([1.9, 0.22, 0.06], { at: [0, 0.78, z] }, PAINT.oak, 'planks')
@@ -176,6 +177,8 @@ export function buildFoodStore(): Structure {
     kit.crate({ at: [-0.35, 0.66, 0] }, Array(8).fill(APPLE))
   })
 
+  buildCounter(kit)
+
   for (const x of [-2, 2]) kit.lantern([x, FLOOR + 2.32, FRONT + 1.5], 0.95, 12)
 
   kit.box(
@@ -195,4 +198,98 @@ export function buildFoodStore(): Structure {
   const structure = setDown('FoodStore', kit, STORE_SITE, [sign])
   structure.group.userData.isFoodStore = true
   return structure
+}
+
+/** Where the shopkeeper serves: a panelled counter with the scales, a till and what sells. */
+function buildCounter(kit: Kit): void {
+  const { width, depth, top } = COUNTER
+  kit.group({ at: [COUNTER.x, 0, COUNTER.z] }, () => {
+    const front = depth / 2
+    kit.box([width, top - 0.05, depth], { at: [0, (top - 0.05) / 2, 0] }, PAINT.oak, 'planks', {
+      grain: 'y',
+    })
+    kit.box([width + 0.06, 0.12, depth + 0.06], { at: [0, 0.06, 0] }, PAINT.darkOak, 'planks')
+    kit.box([width + 0.06, 0.08, depth + 0.05], { at: [0, top - 0.13, 0] }, PAINT.darkOak, 'planks')
+    for (const x of [-1, -1 / 3, 1 / 3, 1]) {
+      kit.box(
+        [0.09, top - 0.2, 0.04],
+        { at: [x * (width / 2 - 0.03), top / 2, front + 0.01] },
+        PAINT.green
+      )
+    }
+    kit.box(
+      [width + 0.2, 0.06, depth + 0.16],
+      { at: [0, top - 0.03, 0] },
+      PAINT.darkOak,
+      'planks',
+      {
+        ease: 0.02,
+      }
+    )
+
+    // Scales: a brass beam with a pan at each end
+    kit.group({ at: [-0.72, top, 0.05] }, () => {
+      kit.box([0.26, 0.035, 0.15], { at: [0, 0.018, 0] }, PAINT.iron, 'metal')
+      kit.post([0.014, 0.01], 0.3, [0, 0.03, 0], PAINT.brass, 'metal')
+      kit.box([0.44, 0.016, 0.02], { at: [0, 0.33, 0], turn: [0, 0, 0.07] }, PAINT.brass, 'metal')
+      for (const side of [-1, 1]) {
+        const y = 0.13 + side * 0.015
+        kit.turned(
+          [
+            [0.001, y - 0.012],
+            [0.07, y],
+            [0.1, y + 0.022],
+            [0.094, y + 0.022],
+            [0.001, y + 0.004],
+          ],
+          [side * 0.215, 0, 0],
+          PAINT.brass,
+          'metal',
+          18
+        )
+        for (const z of [-0.07, 0.07]) {
+          kit.bent(
+            [
+              [side * 0.215, y + 0.02, z],
+              [side * 0.215, 0.33 + side * 0.015, 0],
+            ],
+            0.002,
+            PAINT.iron
+          )
+        }
+      }
+      for (const [x, z] of [
+        [0.19, 0.02],
+        [0.24, -0.03],
+      ]) {
+        kit.shape(new THREE.SphereGeometry(0.036, 12, 9), { at: [x, 0.185, z] }, APPLE)
+      }
+    })
+
+    // The till: a wooden cash box with a brass plate
+    kit.box([0.34, 0.15, 0.28], { at: [0.82, top + 0.075, -0.04] }, PAINT.darkOak, 'planks')
+    kit.box(
+      [0.3, 0.05, 0.2],
+      { at: [0.82, top + 0.17, -0.08], turn: [0.3, 0, 0] },
+      PAINT.oak,
+      'planks'
+    )
+    kit.box([0.12, 0.05, 0.012], { at: [0.82, top + 0.08, 0.105] }, PAINT.brass, 'metal')
+
+    // Jars of sweets for the creatures, and a stack of paper bags
+    for (const [x, z, sweet] of [
+      [0.5, 0.12, PEAR],
+      [0.36, 0.05, ORANGE],
+    ]) {
+      kit.post(0.052, 0.13, [x, top, z], sweet, 'paint', 16)
+      kit.post(0.056, 0.02, [x, top + 0.13, z], PAINT.brass, 'metal', 16)
+    }
+    for (let i = 0; i < 4; i++) {
+      kit.box(
+        [0.2, 0.008, 0.15],
+        { at: [-0.3 + 0.004 * i, top + 0.006 + 0.009 * i, 0.13], turn: [0, 0.2 - 0.12 * i, 0] },
+        0xbfa57a
+      )
+    }
+  })
 }
