@@ -208,7 +208,7 @@ export class Weapons {
   /** Someone who must not be hurt is in front: the weapon stays silent. */
   private isSafe(): boolean {
     if (!this.aimed?.safe) return false
-    if (this.noted <= 0) this.host.toast('🛡️ That one belongs to a park: your weapon stays down')
+    if (this.noted <= 0) this.host.toast('🐾 That one belongs to a park: your weapon stays down')
     this.noted = SAFE_NOTE_S
     return true
   }
@@ -350,7 +350,7 @@ export class Weapons {
       }
       case 'empty':
         this.host.toast(
-          id === 'bow' ? '🏹 No arrows left: pick some up' : 'Your spear is where you threw it'
+          id === 'bow' ? '❌ No arrows left: pick some up' : '❌ Your spear is where you threw it'
         )
         break
     }

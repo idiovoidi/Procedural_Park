@@ -41,6 +41,8 @@ const MARKS: ReadonlyArray<[string, IconName, Tone?]> = [
   ['🏞️', 'star', 'good'],
   ['🏞', 'star', 'good'],
   ['⚙️', 'settings'],
+  ['🌸', 'plant'],
+  ['🐾', 'paw'],
 ]
 
 /** Marks with no icon of their own: the words say enough. Faces stay, they are the message. */

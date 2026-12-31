@@ -307,7 +307,7 @@ export class CaptureManager {
         this.system.release(c)
         this.arsenal.lose(c.genome.seed, this.deps.now())
         this.onHurt?.(c, true)
-        ui.showToast('🕊️ It is gone. It will be a while before another lives here')
+        ui.showToast('🌸 It is gone. It will be a while before another lives here')
       },
       owned: () => roster.list(),
       away: this.deps.setAway,
