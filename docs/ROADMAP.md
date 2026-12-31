@@ -290,6 +290,10 @@ These change the shape of the game or need an outside service, so they wait for 
 
 - [x] The Kinlands: a world whose creatures camp, spread and evolve by natural selection (#74)
 - [x] Patrols and migration in the Kinlands: groups move between regions and grow apart (#PR)
+- [x] Park employees: keepers, groomers and vets who walk the park and work, with levels to train and no
+  top level at Legend (#73)
+- [x] A shopkeeper at the food store, and the figure other people in the park can be made from (#72)
+- [x] A stats page for the creature in view (`X`), and from the Ranch Book (#68)
 - [x] A holographic globe on the plaza for choosing worlds, and three new ones: Frostveil,
   Cloudreach and the Cinderlands (#71)
 - [x] A soundtrack: music, background, creature voices, train and effects, with volumes and a mute

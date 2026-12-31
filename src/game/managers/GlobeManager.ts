@@ -36,7 +36,6 @@ export class GlobeManager {
     whenScenery(() => this.lightPlaces())
     maps.onChange(() => this.lightPlaces())
     maps.onTravel((to) => this.pitchFieldGlobe(to))
-    input.on('world.use', () => this.use())
     // Clicking it with the crosshair on it works as the key does
     scene.getCanvas().addEventListener('mousedown', (e) => {
       if (e.button === 0 && input.isPointerLocked() && this.getUsable()) this.use()

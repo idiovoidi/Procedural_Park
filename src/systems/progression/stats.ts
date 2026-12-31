@@ -11,10 +11,14 @@ export function readParkStats(s: {
   roster: Pick<Roster, 'list'>
   codex: Pick<Codex, 'list'>
   grid: Pick<PenGrid, 'getPens'>
+  /** The park's employees: what they have learnt counts as worth. */
+  staff?: { getTeamValue(): number }
 }): ParkStats {
   return {
     netWorth:
-      s.currency.getBalance() + s.roster.list().reduce((sum, c) => sum + creatureValue(c), 0),
+      s.currency.getBalance() +
+      s.roster.list().reduce((sum, c) => sum + creatureValue(c), 0) +
+      (s.staff?.getTeamValue() ?? 0),
     species: s.codex.list().filter((e) => e.owned).length,
     pens: s.grid.getPens().length,
   }

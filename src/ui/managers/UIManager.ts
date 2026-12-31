@@ -172,7 +172,7 @@ export class UIManager {
     )
     this.staffPanel = new LazyPanel(
       () => import('../components/staff-panel').then((m) => new m.StaffPanel()),
-      failed('keepers')
+      failed('employees')
     )
     this.touchControls = new TouchControls()
 
@@ -202,6 +202,11 @@ export class UIManager {
     this.tradePanel.setAudioCallbacks(callbacks)
     this.arenaPanel.setAudioCallbacks(callbacks)
     this.staffPanel.setAudioCallbacks(callbacks)
+  }
+
+  /** For a dialog built outside this class. */
+  public getAudioCallbacks(): UICallbacks {
+    return this.audioCallbacks
   }
 
   private setupEventListeners() {
@@ -373,7 +378,7 @@ export class UIManager {
     this.prompt.show(view)
   }
 
-  public setOnPromptUse(use: () => void): void {
+  public setOnPromptUse(use: () => unknown): void {
     this.prompt.onUse = use
   }
 

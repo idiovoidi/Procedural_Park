@@ -23,15 +23,32 @@ export type PromptView =
       trust: number
       actions: PromptAction[]
     }
+  | {
+      kind: 'person'
+      name: string
+      /** "Level 4 vet" */
+      job: string
+      doing: string
+      /** They can't get on with their work. */
+      trouble: boolean
+      actions: PromptAction[]
+    }
   | { kind: 'hint'; text: string; keys: string[] }
   /** Something to use, by key or by pressing the line itself. */
-  | { kind: 'use'; key: string; text: string }
+  | {
+      kind: 'use'
+      key: string
+      text: string
+      /** Someone there to talk to, and what they say. */
+      who?: string
+      line?: string
+    }
 
 export class ParkPrompt {
   private readonly node: HTMLDivElement
   private last = ''
   /** The `use` line was pressed. */
-  public onUse: () => void = () => {}
+  public onUse: () => unknown = () => {}
 
   constructor() {
     this.node = el('div', 'hidden')
@@ -53,7 +70,12 @@ export class ParkPrompt {
     if (view.kind === 'use') {
       const line = el('div', 'pp-use')
       line.append(keyCap(view.key), view.text)
-      this.node.replaceChildren(line)
+      if (!view.who || !view.line) {
+        this.node.replaceChildren(line)
+        return
+      }
+      const said = el('p', 'pp-said', `“${view.line}”`)
+      this.node.replaceChildren(el('div', 'pp-title', view.who), said, line)
       return
     }
 
@@ -68,11 +90,16 @@ export class ParkPrompt {
     }
 
     const title = el('div', 'pp-title', view.name)
-    const sub = el('small', undefined, `${view.distance} m,`)
-    sub.append(' ', el('span', `rarity-${view.rarity}`, view.rarity))
-    title.append(sub)
     const nodes: HTMLElement[] = [title]
-    if (view.trust > 0) {
+    if (view.kind === 'person') {
+      title.append(el('small', undefined, view.job))
+      nodes.push(el('div', view.trouble ? 'pp-trouble' : undefined, view.doing))
+    } else {
+      const sub = el('small', undefined, `${view.distance} m,`)
+      sub.append(' ', el('span', `rarity-${view.rarity}`, view.rarity))
+      title.append(sub)
+    }
+    if (view.kind === 'creature' && view.trust > 0) {
       const trust = el('div', 'pp-trust')
       trust.append('Trust', meter(view.trust, view.trust >= 100 ? 'good' : 'plain'))
       if (view.trust >= 100) trust.append('ready to crate')

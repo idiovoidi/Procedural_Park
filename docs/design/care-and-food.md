@@ -2,7 +2,7 @@
 
 Food is the main running cost of the park, and happiness is the main lever on output. Code:
 `src/systems/care/` (hunger and mood), `src/systems/food/` (foods and the bag),
-`src/systems/staff/StaffSystem.ts` (keepers). Numbers: `GAME_CONFIG.ECONOMY.CARE`. Feeding by
+`src/systems/staff/StaffSystem.ts` (employees). Numbers: `GAME_CONFIG.ECONOMY.CARE`. Feeding by
 hand, step by step, is in [../FOOD-SYSTEM.md](../FOOD-SYSTEM.md).
 
 ## Foods
@@ -15,7 +15,7 @@ hand, step by step, is in [../FOOD-SYSTEM.md](../FOOD-SYSTEM.md).
 | Energy crystal | 50 | crystalline (100%) | +20 | +15 |
 | Pure energy | 100 | ethereal (100%) | +25 | +20 |
 
-Buy them at the store (`O`); the bag is `B`. The full match table is in
+Buy them from the shopkeeper at the food store ([people.md](people.md)) or with `O`; the bag is `B`. The full match table is in
 [../FOOD-SYSTEM.md](../FOOD-SYSTEM.md). For an owned creature the match is sharpened by rarity
 (see [creatures.md](creatures.md#rarity)).
 
@@ -61,18 +61,13 @@ Wild creatures gain trust from feeding and bait; see
 | Trough | 20 coins | 20 servings | creatures eat from troughs |
 | Feeder hopper | 45 coins | 80 servings | tops the troughs up every cycle |
 | Food farm | 150 coins | grows 1.5 servings a cycle | berry or fish only, the one the residents digest best (needs at least 50% match) |
-| Keeper | 250 coins + 3 a cycle | restocks for you | see below |
+| Keeper | 250 coins + 3 a cycle | restocks for you | see [employees.md](employees.md) |
 
 Meat, crystals and energy can't be farmed, so crystalline and ethereal pens always cost store
 money. One farm about feeds one small creature and pays for itself in about 10 minutes
 ([../BALANCE.md](../BALANCE.md), "Food farms").
 
-## Keepers
-
-A keeper is hired for one pen once the park is a Keeper park: 250 coins, then 3 coins a cycle. Each cycle, if paid, they top up
-the troughs (from your bag first, else they buy at the store), empty the bin into your
-inventory, and add 2 happiness to each resident. If the wage can't be paid they skip the cycle;
-nothing else happens.
+## Hands-off pens
 
 A pen with a trough, hopper, farms, auto-collector, bin and an auto-sell valve runs with no
 player at all: the hands-off test leaves one alone for 90 simulated minutes and nobody starves
