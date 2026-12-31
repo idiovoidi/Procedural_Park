@@ -33,6 +33,8 @@ interface Dependencies {
   audio: AudioManager
   layout: WorldLayout
   heightAt: (x: number, z: number) => number
+  /** One of the player's creatures has left its pen to come along, or null: it is back. */
+  setAway: (creatureId: string | null) => void
 }
 
 /**
@@ -151,6 +153,18 @@ export class CaptureManager {
     this.encounter?.clear()
   }
 
+  /**
+   * While the catching kit is out, some keys mean something else: feed sends the player's own
+   * creature in, collect takes the next tool. False if the kit isn't out.
+   */
+  public kitTakes(key: 'feed' | 'collect'): boolean {
+    const { encounter } = this
+    if (!encounter?.isOut()) return false
+    if (key === 'feed') encounter.send()
+    else encounter.next()
+    return true
+  }
+
   /** The belt's crate slot: take a crate out, or put it away again. */
   public toggleCrate(): void {
     if (this.encounter?.isOut()) this.encounter.putAway()
@@ -164,7 +178,7 @@ export class CaptureManager {
   public tryCapture(): void {
     const { encounter } = this
     if (encounter?.isOut()) {
-      encounter.throwCrate()
+      encounter.use()
       return
     }
     if (encounter?.isBusy()) return
@@ -223,8 +237,20 @@ export class CaptureManager {
   }
 
   private createEncounter(code: typeof import('../encounter')): Encounter {
-    const { scene, camera, input, audio, creatures, heightAt, layout, park, maps, currency, ui } =
-      this.deps
+    const {
+      scene,
+      camera,
+      input,
+      audio,
+      creatures,
+      heightAt,
+      layout,
+      park,
+      maps,
+      currency,
+      ui,
+      roster,
+    } = this.deps
     return new code.Encounter({
       scene,
       camera,
@@ -241,10 +267,13 @@ export class CaptureManager {
       },
       trust: (c) => this.system.getTrust(c) / this.system.getRequiredTrust(c),
       loseTrust: (c, amount) => this.system.loseTrust(c, amount),
+      coins: () => currency.getBalance(),
       pay: (coins, why) => currency.removeMoney(Math.min(coins, currency.getBalance()), why),
       toast: (message) => ui.showToast(message),
       caught: (c) => this.bringIn(c),
       remove: (c) => creatures.removeCreature(c),
+      owned: () => roster.list(),
+      away: this.deps.setAway,
     })
   }
 

@@ -274,7 +274,9 @@ export class Game {
       onTogglePlayerStats: () => this.togglePlayerStats(),
       onJump: () => this.systems.camera.jump(),
       onToggleFoodInventory: () => this.food.toggleInventory(),
-      onFeedCreature: () => this.food.feedNearestCreature(),
+      onFeedCreature: () => {
+        if (!this.systems.capture.kitTakes('feed')) this.food.feedNearestCreature()
+      },
       onRandomizeCreature: () => this.randomizeCreature(),
       onToggleFoodStore: () => this.food.toggleStore(),
       onToggleMarket: () => this.market.toggle(),
@@ -282,7 +284,9 @@ export class Game {
       onToggleBreeding: () => this.breedingUI.toggle(),
       onCrateCreature: () => this.systems.capture.tryCapture(),
       onPlaceLure: () => this.systems.capture.placeLure(),
-      onCollect: () => this.toolBelt.collect(),
+      onCollect: () => {
+        if (!this.systems.capture.kitTakes('collect')) this.toolBelt.collect()
+      },
     }
 
     new InputHandler(

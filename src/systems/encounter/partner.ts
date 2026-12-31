@@ -17,6 +17,7 @@ import {
   type Senses,
   type Spot,
   strikeEvery,
+  wrap,
 } from './wild'
 
 const { PARTNER, FIGHT } = ENCOUNTER
@@ -130,8 +131,9 @@ export class Partner {
       default:
         this.doing = 'closing'
     }
-    if (gap > FIGHT.REACH_M) {
-      const heading = clearWay(s.self, face, s.canStand) ?? face
+    const round = this.flank(s, foe)
+    if (gap > FIGHT.REACH_M || round !== null) {
+      const heading = clearWay(s.self, round ?? face, s.canStand) ?? face
       return { ...still, heading, face: heading, pace: this.chase() }
     }
     if (this.strikeIn <= 0 && this.doing === 'closing') {
@@ -140,6 +142,18 @@ export class Partner {
       this.timer = FIGHT.LUNGE_S
     }
     return { ...still, face, crouch: 0.2 }
+  }
+
+  /** The way round to the foe's side while it stands between the player and the foe, else null. */
+  private flank(s: PartnerSenses, foe: Foe): number | null {
+    const toPlayer = angleTo(foe, s.player)
+    const off = wrap(angleTo(foe, s.self) - toPlayer)
+    if (this.doing !== 'closing' || Math.abs(off) > PARTNER.CLEAR_RAD) return null
+    if (between(s.self, foe) > PARTNER.FLANK_FROM_M) return null
+    // Towards whichever side it is on already
+    const at = toPlayer + (off < 0 ? -1 : 1) * (PARTNER.CLEAR_RAD + 0.35)
+    const out = foe.reach + REACH_M[this.genome.size] + FIGHT.REACH_M
+    return angleTo(s.self, { x: foe.x + Math.sin(at) * out, z: foe.z + Math.cos(at) * out })
   }
 
   private heel(s: PartnerSenses): Partial<Move> {

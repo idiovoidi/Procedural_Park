@@ -122,6 +122,7 @@ export class ToolBeltManager {
   private onKeyDown = (e: KeyboardEvent): void => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || this.systems.build.isActive()) return
     if (e.target instanceof HTMLElement && e.target.matches('input, textarea, select')) return
+    if (/^[1-6]$/.test(e.key) && this.systems.capture.getEncounter()?.pressNumber(e.key)) return
     const id = NUMBER_KEYS.get(e.key)
     if (id) this.use(id)
   }

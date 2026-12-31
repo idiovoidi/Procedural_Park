@@ -70,6 +70,8 @@ export const ENCOUNTER = {
     NET_SIZE: { tiny: 1.4, small: 1.2, medium: 1, large: 0.75, huge: 0.5 },
     NET_TEMPERAMENT: { shy: 1.15, curious: 1, playful: 1, aggressive: 0.75, territorial: 0.85 },
     NET_AGAIN_S: 11,
+    /** A net that hit nothing only has to be picked up. */
+    NET_MISSED_S: 3,
     /** A sleep dart: coins, seconds to load, and the share of full strength it saps. */
     DART_COST: 4,
     DART_AGAIN_S: 2.2,
@@ -111,6 +113,9 @@ export const ENCOUNTER = {
   PARTNER: {
     CHASE_BASE: 4,
     CHASE_PER_SPEED: 0.4,
+    /** From this near it goes round to the side, to leave you this much of a clear view. */
+    FLANK_FROM_M: 7,
+    CLEAR_RAD: 0.95,
     /** Where it walks: beside and a little behind you. */
     HEEL_SIDE_M: 2,
     HEEL_BACK_M: 0.6,
@@ -124,6 +129,10 @@ export const ENCOUNTER = {
     READY_FROM: 0.35,
     /** How many of your strongest to choose from. */
     CHOICES: 6,
+    /** Worn out, it lies there this long before it goes home. */
+    LIES_S: 2.5,
+    /** It lets a creature go that has got this far from you. */
+    GIVE_UP_M: 42,
   },
 
   /** The crate once it has sprung open. */
@@ -172,6 +181,8 @@ export const ENCOUNTER = {
     BUMP_M: 1.3,
     SHOVE_M: 3.2,
     SHOVE_S: 0.35,
+    /** It takes you this long to get your kit in hand again. */
+    FUMBLE_S: 1.4,
     WINDED_S: 2.6,
     CHARGE_AGAIN_S: 4,
     FLEE_S: 3.6,
