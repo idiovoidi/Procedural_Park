@@ -114,7 +114,76 @@ export class Surface {
     }
     return id
   }
+
+  /** Another vertex just like `from`. */
+  copy(from: number): number {
+    const id = this.count++
+    for (const column of [
+      this.position,
+      this.normal,
+      this.color,
+      this.coat,
+      this.lip,
+      this.skinIndex,
+      this.skinWeight,
+    ]) {
+      const at = column.at(id)
+      column.data.copyWithin(at, from * column.width, (from + 1) * column.width)
+    }
+    return id
+  }
+
+  /** A new vertex half way between two others, sharing out their colour and bones. */
+  between(a: number, b: number): number {
+    const id = this.count++
+    for (const column of [this.position, this.normal, this.color, this.coat, this.lip]) {
+      const { width } = column
+      const at = column.at(id)
+      const { data } = column
+      for (let i = 0; i < width; i++) data[at + i] = (data[a * width + i] + data[b * width + i]) / 2
+    }
+    const n = this.normal.data
+    const long = Math.hypot(n[id * 3], n[id * 3 + 1], n[id * 3 + 2]) || 1
+    for (let i = 0; i < 3; i++) n[id * 3 + i] /= long
+    const at = this.skinWeight.at(id)
+    this.skinIndex.at(id)
+    const bones = this.skinIndex.data
+    const weights = this.skinWeight.data
+    let used = 0
+    for (const from of [a * 4, b * 4]) {
+      for (let i = from; i < from + 4; i++) {
+        const w = weights[i] / 2
+        if (w <= 0) continue
+        let slot = 0
+        while (slot < used && _bones[slot] !== bones[i]) slot++
+        if (slot === used) {
+          _bones[used] = bones[i]
+          _weights[used++] = 0
+        }
+        _weights[slot] += w
+      }
+    }
+    // The four that pull hardest
+    let total = 0
+    for (let i = 0; i < 4; i++) {
+      let best = i
+      for (let k = i + 1; k < used; k++) if (_weights[k] > _weights[best]) best = k
+      if (i >= used) break
+      const w = _weights[best]
+      const bone = _bones[best]
+      _weights[best] = _weights[i]
+      _bones[best] = _bones[i]
+      weights[at + i] = w
+      bones[at + i] = bone
+      total += w
+    }
+    for (let i = 0; i < 4; i++) weights[at + i] /= total
+    return id
+  }
 }
+
+const _bones = new Uint8Array(8)
+const _weights = new Float64Array(8)
 
 /** Bones spaced along a tube: each one takes over from the one before at its `from` (0..1). */
 export type Chain = ReadonlyArray<{ bone: number; from: number }>
@@ -160,6 +229,8 @@ export type TubeOptions = {
   faceted?: boolean
   /** Extra turn of the cross-section by the tip, in radians. */
   twist?: number
+  /** How far something sculpted into it stands out at a point. */
+  relief?: (p: V3, t: number) => number
 }
 
 /** A tapering tube swept along a curve: tails, horns, claws, wing arms, tendrils, serpents. */
@@ -180,8 +251,16 @@ export function tube(out: Surface, options: TubeOptions): void {
     const ring: V3[] = []
     for (let s = 0; s < sides; s++) {
       const angle = (s / sides) * Math.PI * 2
+      const p = addScaled(
+        addScaled(centres[r], side, Math.sin(angle) * w),
+        turned,
+        Math.cos(angle) * h
+      )
+      const out = options.relief?.(p, r / rings) ?? 0
       ring.push(
-        addScaled(addScaled(centres[r], side, Math.sin(angle) * w), turned, Math.cos(angle) * h)
+        out === 0
+          ? p
+          : addScaled(addScaled(p, side, Math.sin(angle) * out), turned, Math.cos(angle) * out)
       )
     }
     grid.push(ring)

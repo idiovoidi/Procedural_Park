@@ -5,6 +5,7 @@
 
 import type { Blueprint } from './blueprint'
 import { growHead, mixColour } from './head'
+import { oval, PLAIN_SHELL } from './shell'
 import { tube } from './surface'
 import { growTails } from './tail'
 import { addScaled, mix, scale, type V3 } from './vec'
@@ -47,6 +48,8 @@ export function growHexapod(print: Blueprint): void {
     flow: flow(0.75),
   })
   // Abdomen: rings that shrink to the tail, each overlapping the next
+  // Beetles carry wing cases over a smooth abdomen; the rest have theirs in overlapping rings
+  const beetle = isBeetle(print)
   const rings = 5
   for (let i = 0; i < rings; i++) {
     const t = i / (rings - 1)
@@ -55,12 +58,14 @@ export function growHexapod(print: Blueprint): void {
       a: [0, y + h * mix(0.18, 0.05, t), -long * mix(0.55, 2.15, t)],
       ra: [w * 1.02 * swell, h * 1.12 * swell],
       caps: [long * 0.34, long * 0.24],
-      k: 0.012,
+      k: beetle ? 0.09 : 0.03,
       bone: t < 0.5 ? waist : tip,
       tag: 'trunk',
       flow: flow(mix(0.45, -0.1, t)),
     })
   }
+  growShell(print, { y, h, long, rings, beetle })
+
   const R = 0.165 * b.head
   const neck = print.bone(thorax, [0, y + h * 0.1, long * 0.6])
   print.rig.neck.push(neck)
@@ -115,6 +120,56 @@ export function growHexapod(print: Blueprint): void {
     root: [w * 0.45, y + h * 0.95, -long * 0.05],
     row: long * 0.5,
   })
+}
+
+const isBeetle = ({ anatomy }: Blueprint): boolean =>
+  anatomy.hasScales || ['compact', 'bulky', 'chubby'].includes(anatomy.bodyType)
+
+type InsectBody = { y: number; h: number; long: number; rings: number; beetle: boolean }
+
+/** The hard outside of an insect: a shield over the chest, and wing cases or rings behind it. */
+function growShell(print: Blueprint, body: InsectBody): void {
+  const { y, h, long, rings, beetle } = body
+  const spine: V3[] = [
+    [0, y + h * 0.05, -long * 2.4],
+    [0, y + h * 0.15, -long * 0.5],
+    [0, y + h * 0.15, long * 0.7],
+  ]
+  print.spine = spine
+  const waist = Math.hypot(h * 0.1, long * 1.9)
+  const front = waist + long * 1.2
+  print.shells.push({
+    ...PLAIN_SHELL,
+    from: waist - long * 0.02,
+    to: front,
+    cover: oval(1.5, 0.25, 0.2),
+    thick: 0.02,
+    dome: 0.012,
+    rim: 0.01,
+  })
+  if (beetle) {
+    print.shells.push({
+      ...PLAIN_SHELL,
+      from: long * 0.02,
+      to: waist,
+      cover: oval(1.65, 0.12, 0.45),
+      thick: 0.024,
+      dome: 0.02,
+      ribs: 9,
+      seam: true,
+      rim: 0.007,
+    })
+  } else {
+    print.shells.push({
+      ...PLAIN_SHELL,
+      from: long * 0.02,
+      to: waist,
+      cover: oval(1.9, 0.12, 0.3),
+      thick: 0.012,
+      band: waist / (rings + 1),
+      lap: 0.022,
+    })
+  }
 }
 
 function archLeg(
