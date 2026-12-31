@@ -35,8 +35,12 @@ export class SocialManager {
     this.codexShare = new CodexShare(systems.codex, this.channel)
     this.visit = new VisitManager(systems)
     this.visitShare = new VisitShare(this.channel, {
-      // What a visitor may see: the pens and the creatures living in them, as data only.
-      getSnapshot: () => ({ grid: systems.park.serialize(), roster: systems.roster.serialize() }),
+      // What a visitor may see: the pens, the creatures living in them and the railway, as data.
+      getSnapshot: () => ({
+        grid: systems.park.serialize(),
+        roster: systems.roster.serialize(),
+        railway: systems.railway.getOwn().serialize(),
+      }),
       onVisitorArrived: () => systems.ui.showToast('🏡 Your friend is visiting your park', 4000),
       onVisitorLeft: () => systems.ui.showToast('🏡 Your friend left your park'),
       onSnapshot: (snapshot) => {

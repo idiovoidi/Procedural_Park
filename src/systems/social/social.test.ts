@@ -12,7 +12,7 @@ import {
   MAX_INCOMING_JOINT,
 } from './JointBreeding'
 import { MAX_INCOMING, type TradeEvent, TradeManager } from './TradeManager'
-import { VisitShare } from './VisitShare'
+import { type ParkSnapshotData, VisitShare } from './VisitShare'
 
 /**
  * Two channels wired back to back. `drop` lets a test lose frames in transit; `aDown` makes
@@ -402,6 +402,24 @@ describe('visiting a friend', () => {
     expect(log).toEqual(['arrived'])
     guest.leave()
     expect(log).toEqual(['arrived', 'left'])
+  })
+
+  it('sends the host’s railway along, so both see the same track', () => {
+    const { a, b } = link()
+    const railway = { version: 1, line: [[1, 2]], stations: [0.1] }
+    let got: ParkSnapshotData | null = null
+    new VisitShare(b, {
+      getSnapshot: () => ({ grid: {}, roster: {}, railway }),
+      onSnapshot: () => {},
+    })
+    const guest = new VisitShare(a, {
+      getSnapshot: () => ({ grid: null, roster: null }),
+      onSnapshot: (s) => {
+        got = s
+      },
+    })
+    guest.request()
+    expect(got).toEqual({ grid: {}, roster: {}, railway })
   })
 
   it('ignores a park nobody asked for', () => {

@@ -176,15 +176,16 @@ export class GroundMap {
     })
   }
 
-  /** Remember the ground as it is now, for `restore` to go back to. */
-  public keep(): void {
+  /** Remember the ground as it is now, for `restore` to go back to. Returns what it kept. */
+  public keep(): Uint8Array {
     this.kept = this.mask.slice()
     this.commit()
+    return this.kept
   }
 
-  /** Take back every stamp made since `keep`. */
-  public restore(): void {
-    if (this.kept) this.mask.set(this.kept)
+  /** Take back every stamp made since the last `keep`, or since an earlier one it returned. */
+  public restore(kept: Uint8Array | null = this.kept): void {
+    if (kept) this.mask.set(kept)
   }
 
   /** A channel's value (0..1) at a point, for placement rules and tests. */

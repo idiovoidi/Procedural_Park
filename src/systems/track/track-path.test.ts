@@ -12,6 +12,7 @@ import {
   nearestTrackT,
   STATIONS,
   type StationDef,
+  sharpestBend,
   trackFootprints,
 } from './track-path'
 
@@ -42,6 +43,22 @@ describe('nearestTrackT', () => {
     const p = rideCurve.getPointAt(t)
     const near = nearestTrackT(rideCurve, new THREE.Vector3(p.x + 1, p.y, p.z + 1))
     expect(forwardDistance(near, t) < 0.01 || forwardDistance(t, near) < 0.01).toBe(true)
+  })
+})
+
+describe('sharpestBend', () => {
+  it('measures how far a line turns within a few metres', () => {
+    const ring = (r: number) =>
+      new THREE.CatmullRomCurve3(
+        Array.from({ length: 60 }, (_, i) => {
+          const a = (i / 60) * Math.PI * 2
+          return new THREE.Vector3(Math.sin(a) * r, 0, Math.cos(a) * r)
+        }),
+        true
+      )
+    // 6 m along a circle of radius r turns 6 / r radians
+    expect(sharpestBend(ring(20), 6)).toBeCloseTo((6 / 20) * (180 / Math.PI), 0)
+    expect(sharpestBend(ring(5), 6)).toBeGreaterThan(sharpestBend(ring(20), 6))
   })
 })
 

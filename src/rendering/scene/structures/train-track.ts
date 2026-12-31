@@ -1,3 +1,4 @@
+import { disposeMaterial } from '@core/utils'
 import { Kit, PAINT } from '@rendering/world/kit'
 import type { LampSpot } from '@rendering/world/lamps'
 import { MeshBuilder, Surface } from '@rendering/world/mesh-builder'
@@ -175,7 +176,7 @@ export function buildTrainTrack(
   trackCurve: THREE.CatmullRomCurve3,
   heightAt: (x: number, z: number) => number,
   stations: readonly StationDef[]
-): { group: THREE.Group; lamps: LampSpot[] } {
+): { group: THREE.Group; lamps: LampSpot[]; dispose: () => void } {
   const group = new THREE.Group()
   group.name = 'TrainTrack'
 
@@ -308,5 +309,15 @@ export function buildTrainTrack(
     group.add(halt.group)
     lamps.push(...halt.lamps)
   }
-  return { group, lamps }
+  const dispose = () => {
+    group.removeFromParent()
+    group.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return
+      o.geometry.dispose()
+      if (o instanceof THREE.InstancedMesh) o.dispose()
+      // Only the name boards have paint of their own; everything else shares the park's material
+      if (o.material !== surfaceMaterial()) disposeMaterial(o.material)
+    })
+  }
+  return { group, lamps, dispose }
 }

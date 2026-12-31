@@ -13,6 +13,8 @@ export interface ParkSnapshotData {
   grid: unknown
   /** `Roster.serialize()` of the host's creatures. */
   roster: unknown
+  /** `Railway.serialize()` of the host's track. Absent from a friend on an older version. */
+  railway?: unknown
 }
 
 export interface VisitHandlers {
@@ -62,8 +64,8 @@ export class VisitShare {
 
   private onRequest(): void {
     this.handlers.onVisitorArrived?.()
-    const { grid, roster } = this.handlers.getSnapshot()
-    this.channel.send({ type: 'visit.snapshot', grid, roster })
+    const { grid, roster, railway } = this.handlers.getSnapshot()
+    this.channel.send({ type: 'visit.snapshot', grid, roster, railway })
   }
 
   private onSnapshot(m: SocialMessage): void {
@@ -71,6 +73,6 @@ export class VisitShare {
     if (!this.waiting) return
     this.waiting = false
     if (!m.grid || !m.roster) return
-    this.handlers.onSnapshot({ grid: m.grid, roster: m.roster })
+    this.handlers.onSnapshot({ grid: m.grid, roster: m.roster, railway: m.railway })
   }
 }

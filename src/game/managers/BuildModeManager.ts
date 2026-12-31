@@ -215,6 +215,11 @@ export class BuildModeManager {
     }
   }
 
+  /** Cut the grass under what is built again, after the park's ground was laid afresh. */
+  public refreshGround(): void {
+    this.view.refreshGround()
+  }
+
   public setTouchMode(on: boolean): void {
     this.touchMode = on
     this.deps.ui.getBuildHud().setTouch(on)
