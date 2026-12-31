@@ -6,6 +6,7 @@ import { timeOfDay } from '@systems/economy'
 import { VEHICLES } from '@systems/track/Train'
 import { onDialogToggle } from '@ui/kit'
 import * as THREE from 'three'
+import { onGlobe } from '../globe/globe-moments'
 import type { GameSystems } from '../SystemsCoordinator'
 import { cueFor } from './cues'
 import { Footsteps, hearFrom, listenForWater } from './surroundings'
@@ -17,6 +18,8 @@ const WATER_EVERY = 0.6
 /** The same effect is not repeated sooner than this, however many messages arrive at once. */
 const EFFECT_GAP = 0.12
 const EYE_HEIGHT = 1.6
+/** A journey that starts within this many seconds of the globe's own sound is the same one. */
+const GLOBE_TRIP = 6
 const ENGINE = VEHICLES[0]
 type TrainState = SoundScene['train']
 const NO_TRAIN: TrainState = { speed: 0, near: 0, pan: 0 }
@@ -63,8 +66,11 @@ export class SoundDirector {
     onDialogToggle((open) => this.effect(open ? 'panel_open' : 'panel_close', 0.8))
     maps.onTravel(() => {
       this.steps.reset()
-      this.effect('travel')
+      // Setting off from a globe has already been heard
+      const left = this.played.get('globe_leave') ?? Number.NEGATIVE_INFINITY
+      if (this.now - left > GLOBE_TRIP) this.effect('travel')
     })
+    onGlobe((moment) => this.effect(moment))
     let pieces = countPieces(park)
     park.onEdit(() => {
       const before = pieces
@@ -165,6 +171,14 @@ export class SoundDirector {
     return { speed: Math.min(1, speed / GAME_CONFIG.TRAIN.CRUISE), near, pan }
   }
 
+  /** The globe's hum, from the one in the plaza or the one where you land. */
+  private listenToGlobe(right: { x: number; z: number }): SoundScene['hum'] {
+    const { camera, scene } = this.systems
+    const ball = scene.getGlobe()?.getBall()
+    if (!ball) return { near: 0, pan: 0 }
+    return hearFrom(camera.camera.position, right, ball, S.HUM.REACH)
+  }
+
   private look(forward: THREE.Vector3): void {
     const { audio, camera, scene, simClock, maps } = this.systems
     const { x, z } = camera.camera.position
@@ -174,8 +188,8 @@ export class SoundDirector {
     const right = { x: -forward.z / flat, z: forward.x / flat }
     if (this.now - this.waterAt >= WATER_EVERY) {
       this.waterAt = this.now
-      // What fills the hollows of a lava world is not water
-      this.water = /lava|volcan|ember|cinder|ash/.test(biome)
+      // What fills the hollows of a lava, ice or cloud world makes no sound of water
+      this.water = /lava|volcan|ember|cinder|ash|snow|ice|frost|float|cloud|sky/.test(biome)
         ? { near: 0, pan: 0 }
         : listenForWater(
             (px, pz) => scene.terrainSystem.getHeightAt(px, pz),
@@ -194,6 +208,7 @@ export class SoundDirector {
       waterNear: this.water.near,
       waterPan: this.water.pan,
       train: this.listenToTrain(right),
+      hum: this.listenToGlobe(right),
     })
   }
 

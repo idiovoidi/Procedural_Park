@@ -1,8 +1,9 @@
 import { GAME_CONFIG } from '@core/constants'
 import type { AudioSettings, SoundEffect } from '../types'
-import { Ambience, habitatFor } from './Ambience'
+import { Ambience, CHIME_SOUNDS, habitatFor } from './Ambience'
 import type { Rand } from './dsp'
 import { playEffect, soundsInEffects } from './effects'
+import { Hum } from './Hum'
 import { type Ears, Mixer } from './Mixer'
 import { MusicPlayer, soundsFor } from './MusicPlayer'
 import { type Mood, moodFor } from './moods'
@@ -23,6 +24,8 @@ export interface SoundScene {
   waterNear: number
   waterPan: number
   train: TrainState
+  /** The globe's hum. */
+  hum: { near: number; pan: number }
 }
 
 const FIRST_EFFECTS: readonly SoundEffect[] = [
@@ -44,6 +47,7 @@ const LIVING = [
   'owl:0',
   'owl:1',
   'plop',
+  ...CHIME_SOUNDS,
 ]
 const VOICES = [
   'voice-grunt',
@@ -69,6 +73,7 @@ export class Soundtrack {
   private readonly rand: Rand
   private readonly ambience: Ambience
   private readonly train: Train
+  private readonly hum: Hum
   private music: MusicPlayer | null = null
   private mood: Mood | null = null
   private keepSounds: ReadonlySet<string>
@@ -86,6 +91,7 @@ export class Soundtrack {
     this.mixer = new Mixer(ctx, this.bank, settings)
     this.ambience = new Ambience(this.mixer, this.bank, rand)
     this.train = new Train(this.mixer, this.bank, rand)
+    this.hum = new Hum(this.mixer, this.bank)
     const effects = soundsInEffects()
     this.keepSounds = new Set([...effects, ...LIVING, ...VOICES])
     this.prepare(soundsInEffects(FIRST_EFFECTS))
@@ -130,6 +136,7 @@ export class Soundtrack {
     this.mixer.setCave(habitat.cave)
     this.ambience.update({ ...scene, habitat })
     this.train.update(scene.train)
+    this.hum.update(scene.hum.near, scene.hum.pan)
     this.music?.update()
   }
 

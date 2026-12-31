@@ -17,6 +17,8 @@ describe('cueFor', () => {
     ['📖 New species in the codex: Mossback', 'discovery'],
     ['📖 Mossback studied: its diet and habitat are now known', 'notice'],
     ['🧭 Map unlocked: Greenwood', 'discovery'],
+    ['🧭 Frostveil is open', 'discovery'],
+    ['🧭 Go home before visiting a friend', null],
     ['📦 Crated Cedar. No pen has room yet: build one (J)', 'crate'],
     ['📦 Cedar is settling into Pen 2', 'crate'],
     ['🤝 It trusts you now! Press Y to crate it', 'trust'],

@@ -12,7 +12,7 @@ const CUES: ReadonlyArray<readonly [RegExp, Cue]> = [
   // Longer messages first: the first match wins
   [/hatched!/, 'hatch'],
   [/^📖 New species/, 'discovery'],
-  [/^🧭 Map unlocked/, 'discovery'],
+  [/^🧭 (Map unlocked|.* is open$)/, 'discovery'],
   [/^🏞/, 'milestone'],
   [/^📜/, 'contract'],
   [/^🌙 Night falls/, 'nightfall'],

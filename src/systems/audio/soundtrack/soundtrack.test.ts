@@ -67,12 +67,21 @@ describe('places', () => {
     expect(new Set(ids).size).toBe(ids.length)
     expect(habitatFor(false, 'crystal_cave').cave).toBe(1)
     expect(habitatFor(false, 'wetland').frogs).toBeGreaterThan(0)
+    // Nothing sings over lava
+    expect(habitatFor(false, 'lava').birds).toBe(0)
+    expect(habitatFor(false, 'floating_islands').birds).toBeGreaterThan(0.5)
+    expect(habitatFor(false, 'lava').lava).toBe(1)
+    expect(habitatFor(false, 'floating_islands').chimes).toBe(1)
+    expect(habitatFor(false, 'snow').ice).toBe(1)
+    const home = habitatFor(true, 'park')
+    expect([home.lava, home.chimes, home.ice]).toEqual([0, 0, 0])
   })
 
   it('knows snow, sky and lava, and falls back to the park for anything else', () => {
     expect(moodFor(false, 'snow', false).id).toBe('open')
-    expect(moodFor(false, 'floating', false).id).toBe('open')
-    expect(moodFor(false, 'volcanic', true).id).toBe('dry-night')
+    expect(moodFor(false, 'floating', false).id).toBe('sky')
+    expect(moodFor(false, 'volcanic', true).id).toBe('fire-night')
+    expect(moodFor(false, 'desert', false).id).toBe('dry')
     expect(moodFor(false, 'candy', true).id).toBe('park-night')
     expect(moodFor(true, 'crystal_cave', false).id).toBe('park-day')
     expect(habitatFor(false, 'candy')).toEqual(habitatFor(true, 'park'))
