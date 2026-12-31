@@ -125,7 +125,7 @@ Hire the breeders' assistant in the Breeding den.
 
 ### Photos
 - **T** - Take photo
-- **E** - Export creature card
+- **E** - Use a globe or the shopkeeper's counter; anywhere else, export creature card
 - **G** - Photo gallery
 - **;** - Record video (30 s max)
 

@@ -8,6 +8,8 @@ import type { GameSystems } from '../SystemsCoordinator'
  */
 export class FoodSystemManager {
   private systems: GameSystems
+  /** Something was bought in the shop. */
+  public onBought: () => void = () => {}
 
   constructor(systems: GameSystems) {
     this.systems = systems
@@ -68,6 +70,7 @@ export class FoodSystemManager {
         food.addFood(itemId, 1)
         ui.showToast(result.message)
         ui.updateFoodInventory(food.getInventory())
+        this.onBought()
         return true
       } else {
         ui.showToast(result.message)
@@ -90,6 +93,11 @@ export class FoodSystemManager {
    */
   public toggleStore(): void {
     this.systems.ui.toggleFoodStore()
+  }
+
+  /** Open the store, as walking up to its counter does. */
+  public openStore(): void {
+    this.systems.ui.openFoodStore()
   }
 
   /**

@@ -25,13 +25,20 @@ export type PromptView =
     }
   | { kind: 'hint'; text: string; keys: string[] }
   /** Something to use, by key or by pressing the line itself. */
-  | { kind: 'use'; key: string; text: string }
+  | {
+      kind: 'use'
+      key: string
+      text: string
+      /** Someone there to talk to, and what they say. */
+      who?: string
+      line?: string
+    }
 
 export class ParkPrompt {
   private readonly node: HTMLDivElement
   private last = ''
   /** The `use` line was pressed. */
-  public onUse: () => void = () => {}
+  public onUse: () => unknown = () => {}
 
   constructor() {
     this.node = el('div', 'hidden')
@@ -53,7 +60,12 @@ export class ParkPrompt {
     if (view.kind === 'use') {
       const line = el('div', 'pp-use')
       line.append(keyCap(view.key), view.text)
-      this.node.replaceChildren(line)
+      if (!view.who || !view.line) {
+        this.node.replaceChildren(line)
+        return
+      }
+      const said = el('p', 'pp-said', `“${view.line}”`)
+      this.node.replaceChildren(el('div', 'pp-title', view.who), said, line)
       return
     }
 
