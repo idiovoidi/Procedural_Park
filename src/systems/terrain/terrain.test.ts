@@ -1,11 +1,12 @@
 import { getScenery, sceneryReady } from '@rendering/scene/scenery-loader'
 import { buildLand } from '@rendering/world/land'
 import type { Scatter } from '@rendering/world/scatter'
-import { themeFor } from '@rendering/world/themes'
+import { themeFor } from '@rendering/world/theme-for'
 import { buildLandmarks, growWilds, WILD_RADIUS } from '@rendering/world/wilds'
 import { EXPEDITION_MAPS } from '@systems/maps'
 import * as THREE from 'three'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { generateBiomeMap } from './biome-generator'
 import { TerrainSystem } from './TerrainSystem'
 import {
   createHeightSampler,
@@ -145,12 +146,17 @@ describe('worlds beyond the park', () => {
   })
 
   it('leaves dry land and hollows in every world', () => {
-    for (const { id } of EXPEDITION_MAPS) {
-      visit(id)
-      const dry = grid.filter(([x, z]) => world.getHeightAt(x, z) > WATER_LEVEL + 0.3).length
+    for (const { id, seed } of EXPEDITION_MAPS) {
+      const { land, biome } = themeFor(id)
+      const heightAt = createHeightSampler(seed, { flatPark: false, ...land })
+      const dry = grid.filter(([x, z]) => heightAt(x, z) > WATER_LEVEL + 0.3).length
       expect(dry / grid.length, id).toBeGreaterThan(0.3)
       expect(dry / grid.length, id).toBeLessThan(0.995)
-      expect(new Set(grid.map(([x, z]) => world.getBiomeAt(x, z))).size, id).toBeGreaterThan(1)
+      const heights = Array.from({ length: 60 }, (_, x) =>
+        Array.from({ length: 60 }, (_, z) => heightAt(x * 5 - 147.5, z * 5 - 147.5))
+      )
+      const biomes = generateBiomeMap(heights, 60, seed + 1000, biome)
+      expect(new Set(biomes.flat()).size, id).toBeGreaterThan(1)
     }
   })
 

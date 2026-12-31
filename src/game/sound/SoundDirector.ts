@@ -157,8 +157,8 @@ export class SoundDirector {
       this.waterAt = this.now
       const flat = Math.hypot(forward.x, forward.z) || 1
       const right = { x: -forward.z / flat, z: forward.x / flat }
-      // What fills the hollows of a lava world is not water
-      this.water = /lava|volcan|ember|cinder|ash/.test(biome)
+      // What fills the hollows of a lava, ice or cloud world makes no sound of water
+      this.water = /lava|volcan|ember|cinder|ash|snow|ice|frost|float|cloud|sky/.test(biome)
         ? { near: 0, pan: 0 }
         : listenForWater(
             (px, pz) => scene.terrainSystem.getHeightAt(px, pz),

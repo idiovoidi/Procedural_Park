@@ -75,7 +75,7 @@ export const GAME_CONFIG = {
         id: 'frostveil',
         name: 'Frostveil',
         description: 'Snowfields and frozen lakes, with northern lights after dark.',
-        biome: 'rocky',
+        biome: 'snow',
         seed: 7404,
         wildCount: 40,
         archetypeLean: {
@@ -145,7 +145,7 @@ export const GAME_CONFIG = {
         id: 'cinderlands',
         name: 'Cinderlands',
         description: 'Black sand and rivers of lava. The rarest founders of all.',
-        biome: 'rocky',
+        biome: 'lava',
         seed: 7606,
         wildCount: 40,
         archetypeLean: {
