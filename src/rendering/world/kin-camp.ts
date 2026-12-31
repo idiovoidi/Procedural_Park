@@ -22,6 +22,8 @@ export interface KinCampLook {
   color: number
   hunters: boolean
   seed: number
+  /** What its creatures are like, a byte for each trait in the order of `TRAITS`. */
+  traits: Uint8Array
 }
 
 const DENS = [3, 5, 8]

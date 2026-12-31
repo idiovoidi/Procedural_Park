@@ -12,9 +12,12 @@ import {
   T,
 } from '@systems/evolution'
 import * as THREE from 'three'
+import { Ways } from './ways'
 
 /** Seconds a new camp takes to rise. */
 const RISE_S = 1.6
+/** Seasons a way stays trodden after the last group went along it. */
+const TRODDEN_FOR = 90
 
 type Shown = { key: string; structure: Structure; age: number }
 
@@ -44,6 +47,7 @@ export class CampField {
   private readonly heightAt: (x: number, z: number) => number
   private readonly ground: GroundMap | null
   private readonly bare: Uint8Array | null
+  private readonly ways: Ways
   private worn = ''
   /** The simulation has moved on since what stands was last checked. */
   private stale = false
@@ -52,8 +56,10 @@ export class CampField {
   constructor(
     world: Evolution,
     heightAt: (x: number, z: number) => number,
-    ground: GroundMap | null
+    ground: GroundMap | null,
+    ways = new Ways(heightAt)
   ) {
+    this.ways = ways
     this.group.name = 'KinCamps'
     this.world = world
     this.heightAt = heightAt
@@ -114,6 +120,7 @@ export class CampField {
         color: kind ? kindColor(kind) : 0x9a958c,
         hunters: camp.members.filter(isHunter).length * 2 > camp.members.length,
         seed: camp.id,
+        traits: kind?.look ?? camp.members[0].traits,
       },
       { x: site.x, y: this.heightAt(site.x, site.z), z: site.z }
     )
@@ -123,8 +130,16 @@ export class CampField {
   private *wearGround(): Generator<void> {
     const { ground, bare } = this
     if (!ground) return
-    const { camps } = this.world.state
-    const state = camps.map((c) => `${c.site}.${c.level}`).join()
+    const { camps, journeys, season } = this.world.state
+    const trodden = new Set<number>()
+    for (const { route, set, ended } of journeys) {
+      if (season - Math.max(set, ended) > TRODDEN_FOR) continue
+      for (let i = 1; i < route.length; i++) {
+        const [a, b] = [Math.min(route[i - 1], route[i]), Math.max(route[i - 1], route[i])]
+        trodden.add(a * SITES.length + b)
+      }
+    }
+    const state = `${camps.map((c) => `${c.site}.${c.level}`)}/${[...trodden]}`
     if (state === this.worn) return
     this.worn = state
     ground.restore(bare)
@@ -136,17 +151,21 @@ export class CampField {
         const to = SITES[b.site]
         const apart = Math.hypot(from.x - to.x, from.z - to.z)
         if (apart > 46 || root(a) !== root(b)) continue
-        const bend = ((a.site * 7 + b.site * 3) % 9) - 4
-        const middle = {
-          x: (from.x + to.x) / 2 + ((to.z - from.z) / apart) * bend,
-          z: (from.z + to.z) / 2 - ((to.x - from.x) / apart) * bend,
-        }
-        ground.stampPath([from, middle, to], 0.7, 'grass', 0.18, 1.3)
-        ground.stampPath([from, middle, to], 0.3, 'earth', 0.7, 0.9)
+        trodden.delete(Math.min(a.site, b.site) * SITES.length + Math.max(a.site, b.site))
+        const way = this.ways.trace(a.site, b.site, 6)
+        ground.stampPath(way, 0.7, 'grass', 0.18, 1.3)
+        ground.stampPath(way, 0.3, 'earth', 0.7, 0.9)
       }
       const r = 3.4 + a.level * 0.9
       ground.stamp({ type: 'circle', x: from.x, z: from.z, r: r + 1.6 }, 'grass', 0.04, 4)
       ground.stamp({ type: 'circle', x: from.x, z: from.z, r }, 'earth', 0.86, 3.6)
+      yield
+    }
+    // The ways the travellers went: fainter, and gone again if nobody follows
+    for (const key of trodden) {
+      const way = this.ways.trace(Math.floor(key / SITES.length), key % SITES.length, 6)
+      ground.stampPath(way, 0.45, 'grass', 0.3, 1.1)
+      ground.stampPath(way, 0.12, 'earth', 0.5, 0.7)
       yield
     }
     ground.commit()

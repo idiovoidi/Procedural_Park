@@ -288,6 +288,7 @@ These change the shape of the game or need an outside service, so they wait for 
 
 ## Done since M7
 
+- [x] Patrols and migration in the Kinlands: groups move between regions and grow apart (#81)
 - [x] The Kinlands: a world whose creatures camp, spread and evolve by natural selection (#74)
 - [x] Park employees: keepers, groomers and vets who walk the park and work, with levels to train and no
   top level at Legend (#73)
