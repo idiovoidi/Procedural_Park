@@ -158,6 +158,7 @@ export class Game {
       this.mapsUI.initialize()
       this.social.initialize()
       this.globe.initialize()
+      this.systems.kinlands.initialize(this.systems)
       this.shopkeeper.initialize()
       this.gameLoop.addUpdater((dt) => this.shopkeeper.update(dt))
       this.food.onBought = () => this.shopkeeper.thank()
@@ -170,6 +171,7 @@ export class Game {
       this.photos.getVisitedInstances = () => this.social.visit.getInstances()
       this.gameLoop.addUpdater((dt, now) => this.social.visit.update(dt, now))
       installSound(this.systems, this.gameLoop, () => this.social.visit.getInstances())
+      this.gameLoop.addUpdater((dt) => this.systems.kinlands.update(dt))
       const gamepad = new GamepadInput(this.systems.input)
       gamepad.setOnConnectionChange((connected) =>
         this.systems.ui.showToast(
@@ -261,7 +263,7 @@ export class Game {
   private setupInputHandler(): void {
     const callbacks: InputHandlerCallbacks = {
       onTakePhoto: () => this.photos.takePhoto(),
-      // E uses what the player is standing at: a globe, or the shopkeeper's counter
+      // E uses what the player is standing at: a globe, a story stone or the shopkeeper's counter
       onExportCreatureCard: () => {
         if (!this.globe.use() && !this.shopkeeper.use()) this.photos.exportCreatureCard()
       },

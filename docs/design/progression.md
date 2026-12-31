@@ -52,6 +52,7 @@ rewards ([economy.md](economy.md#contracts)). Numbers: `GAME_CONFIG.TIER_UNLOCKS
 | Frostveil | 250 coins and 2 species | crystalline; pale winter coats | +0.08 |
 | Saltmarsh | Keeper tier, 600 coins and 4 species | aquatic, ethereal | +0.12 |
 | Cloudreach | Keeper tier, 1,400 coins and 6 species | aerial; blossom coats | +0.17 |
+| Kinlands | Keeper tier, 1,500 coins and 6 species | whatever has evolved there ([kinlands.md](kinlands.md)) | none |
 | Glimmer Caves | Curator tier, 2,500 coins and 8 species | crystalline, ethereal | +0.22 |
 | Cinderlands | Director tier, 8,000 coins and 20 species | terrestrial, crystalline; ember coats | +0.30 |
 

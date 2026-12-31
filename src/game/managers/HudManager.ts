@@ -87,6 +87,7 @@ export class HudManager {
         ? null
         : (this.atGlobe() ??
             this.shopkeeper.getPrompt() ??
+            this.atStone() ??
             this.systems.employees.getPrompt() ??
             this.creatureAhead() ??
             this.hint())
@@ -102,6 +103,12 @@ export class HudManager {
       key: input.isPadConnected() ? 'B' : 'E',
       text: maps.isAtHub() ? 'Choose a world to explore' : 'Go home, or on to another world',
     }
+  }
+
+  /** Beside a story stone in the Kinlands. */
+  private atStone(): PromptView | null {
+    const text = this.systems.kinlands.prompt()
+    return text ? { kind: 'use', key: this.systems.input.isPadConnected() ? 'B' : 'E', text } : null
   }
 
   private hint(): PromptView | null {

@@ -17,6 +17,8 @@ export interface SoundScene {
   atHome: boolean
   /** The biome of the world being visited; ignored at home, where the park has its own sound. */
   biome: string
+  /** The kind of land underfoot, in a world that holds several: its birds, frogs and wind. */
+  land?: string
   /** Hour of the park's day, 0 to 24. */
   hour: number
   night: boolean
@@ -125,7 +127,7 @@ export class Soundtrack {
   public update(scene: SoundScene): void {
     const mood = moodFor(scene.atHome, scene.biome, scene.night)
     if (mood.id !== this.mood?.id) this.changeMood(mood)
-    const habitat = habitatFor(scene.atHome, scene.biome)
+    const habitat = habitatFor(scene.atHome, scene.land ?? scene.biome)
     this.mixer.setCave(habitat.cave)
     this.ambience.update({ ...scene, habitat })
     this.train.update(scene.train)

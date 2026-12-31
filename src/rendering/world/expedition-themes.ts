@@ -1,3 +1,4 @@
+import { regionAt, regionShares, SITES } from '@systems/evolution/layout'
 import type { SkyLook, WorldTheme } from './themes'
 import { DAY, GROUND, HUB, NIGHT } from './themes'
 import type { BiomeGrowth } from './wilds'
@@ -394,6 +395,51 @@ const CINDERLANDS: WorldTheme = {
           : 'meadow',
 }
 
+/** Five regions in one world, each asking something else of the creatures that live there. */
+const REGION_BIOMES = {
+  crossing: 'meadow',
+  frost: 'snowfield',
+  plain: 'savanna',
+  fen: 'wetland',
+  wood: 'forest',
+} as const
+
+const KINLANDS: WorldTheme = {
+  ...HUB,
+  id: 'kinlands',
+  day: {
+    ...DAY,
+    zenith: 0x4584b8,
+    horizon: 0xcfdcd6,
+    sun: 0xffecc8,
+    clouds: 0.45,
+    fog: [45, 330],
+  },
+  night: { ...NIGHT, fog: [36, 300] },
+  ground: {
+    ...GROUND,
+    meadow: { tint: 0x86a044, grass: 0.85, rock: 0 },
+    forest: { tint: 0x3f5a28, grass: 0.4, rock: 0.05 },
+    wetland: { tint: 0x55713f, grass: 0.95, rock: 0 },
+  },
+  land: {
+    relief: 1,
+    lift: 0,
+    vary: (x, z) => {
+      const { crossing, frost, plain, fen, wood } = regionShares(x, z)
+      return {
+        relief: crossing * 0.4 + frost * 0.8 + plain * 0.28 + fen * 0.34 + wood * 0.5,
+        lift: crossing * 0.8 + frost * 3.9 + plain * 0.9 - fen * 0.55 + wood * 1.5,
+      }
+    },
+    clearings: SITES,
+  },
+  water: 0x3d6f72,
+  plants: { trees: 1.5, ferns: 2, flowers: 1, reeds: 2.6, crystals: 0 },
+  islands: { count: 0, trees: false },
+  biomeAt: (x, z) => REGION_BIOMES[regionAt(x, z)],
+}
+
 export const EXPEDITION_THEMES: Record<string, WorldTheme> = {
   greenwood: GREENWOOD,
   frostveil: FROSTVEIL,
@@ -401,4 +447,5 @@ export const EXPEDITION_THEMES: Record<string, WorldTheme> = {
   cloudreach: CLOUDREACH,
   'glimmer-caves': GLIMMER_CAVES,
   cinderlands: CINDERLANDS,
+  kinlands: KINLANDS,
 }

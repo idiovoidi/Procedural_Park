@@ -22,6 +22,10 @@ const GATEWAY_HALF_WIDTH = 13
 
 /** The least height of the ground where an expedition arrives. */
 const DRY_LANDING_Y = 0.35
+/** How low a camp may stand, and how wide its level ground is, in metres. */
+const DRY_CAMP_Y = -0.1
+const CLEARING_RADIUS = 6
+const CLEARING_EDGE = 17
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
 
@@ -61,6 +65,10 @@ export interface LandShape {
   steps?: number
   /** Lifts the finished steps, so the lowest stands clear of what fills the hollows. */
   raise?: number
+  /** Relief and lift that change from place to place, on top of the two above. */
+  vary?: (x: number, z: number) => { relief: number; lift: number }
+  /** Spots kept level and dry, for camps to stand on. */
+  clearings?: ReadonlyArray<{ x: number; z: number }>
 }
 
 /**
@@ -70,13 +78,13 @@ export interface LandShape {
  */
 export function createHeightSampler(
   seed: number,
-  { flatPark = true, relief = 1, lift = 0, steps = 0, raise = 0 }: LandShape = {}
+  { flatPark = true, relief = 1, lift = 0, steps = 0, raise = 0, vary, clearings }: LandShape = {}
 ): (x: number, z: number) => number {
   const ox = ((seed * 0.6180339) % 97) + 11.3
   const oz = ((seed * 0.7548776) % 89) + 5.7
   const half = MAP_SIZE / 2
 
-  return (x, z) => {
+  const rolling = (x: number, z: number) => {
     const r = Math.hypot(x, z)
     if (flatPark && r <= PARK_FLAT_RADIUS) return PARK_FLOOR_Y
 
@@ -88,7 +96,8 @@ export function createHeightSampler(
     const ridge = Math.abs(noise2D(x * 0.017 + oz, z * 0.017 + ox))
     h += ridge * ridge * 3
 
-    h = h * relief + lift
+    const local = vary?.(x, z)
+    h = h * relief * (local?.relief ?? 1) + lift + (local?.lift ?? 0)
 
     // Soften the extremes instead of clipping them into plateaus
     if (h > 5) h = 5 + (h - 5) * 0.5
@@ -118,5 +127,19 @@ export function createHeightSampler(
     const into = lakeDepth(x, z)
     const shore = PARK_FLOOR_Y - 0.6 - Math.min(2.2, Math.max(0, into) * 0.28)
     return ground + (shore - ground) * smoothstep(-5, 1, into) * smoothstep(59, 61.5, r)
+  }
+  if (!clearings) return rolling
+
+  const levels = clearings.map((c) => ({ ...c, y: Math.max(DRY_CAMP_Y, rolling(c.x, c.z)) }))
+  return (x, z) => {
+    let h = rolling(x, z)
+    for (const c of levels) {
+      const flat = Math.hypot(x - c.x, z - c.z)
+      if (flat > CLEARING_EDGE + 5) continue
+      // An uneven edge, so it doesn't read as a stamped circle
+      const d = flat + noise2D(x * 0.16 + c.x, z * 0.16 + c.z) * 4
+      if (d < CLEARING_EDGE) h += (c.y - h) * (1 - smoothstep(CLEARING_RADIUS, CLEARING_EDGE, d))
+    }
+    return h
   }
 }

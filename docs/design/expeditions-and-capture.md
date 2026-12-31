@@ -11,6 +11,8 @@ Every owned creature starts as a wild founder that the player won over and crate
 - **Expedition maps** have 40 founders each, from the map's own seed, leaning toward some
   archetypes and with a rarity bonus ([progression.md](progression.md#maps)). The same seed
   always gives the same founders, so friends see the same ones.
+- **The Kinlands** are the exception: their creatures live and evolve by themselves, so they are never
+  the same ones twice ([kinlands.md](kinlands.md)).
 - Travel from the globe on the plaza ([world.md](world.md#the-globe)) or the Travel menu (`3`). A
   small globe where you land takes you home or on to another world. The park keeps running while you are away.
 

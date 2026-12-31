@@ -85,6 +85,8 @@ export class ExpeditionManager {
     camera.teleport(ARRIVAL.x, ARRIVAL.z)
     camera.face(0)
     ui.drawMiniMapBackground([], miniMapBiomes(this.mapColor))
+    // Who lives there, and what it says on arrival, is that world's own business
+    if (def.evolving) return
     const hidden = creatures.countHidden()
     ui.showToast(
       hidden > 0

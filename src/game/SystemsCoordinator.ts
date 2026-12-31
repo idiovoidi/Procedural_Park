@@ -11,6 +11,7 @@ import {
   CaptureManager,
   CreatureManager,
   EmployeeManager,
+  KinlandsManager,
   MultiplayerManager,
   RailwayManager,
   ResidentManager,
@@ -98,6 +99,8 @@ export interface GameSystems {
   arena: ArenaSystem
   /** Which map the player is on and which expeditions are unlocked. */
   maps: MapManager
+  /** The world whose creatures evolve by themselves. */
+  kinlands: KinlandsManager
   /** Buyers who pay a premium for specific traits (GDD 7.3). */
   contracts: ContractBoard
   /** How far the park has come: Settler to Legend (GDD 15.1). */
@@ -266,6 +269,9 @@ export class SystemsCoordinator {
 
     // The Contract Board posts and expires requests on the same clock
     const maps = new MapManager()
+    // The Kinlands live on by the same clock, wherever the player is
+    const kinlands = new KinlandsManager(maps)
+    simClock.onTick(() => kinlands.tick())
     const arena = new ArenaSystem(roster, currencyManager)
     // Keepers work after production in each feeding cycle, so food is in place for the next one
     const staff = new StaffSystem({
@@ -341,6 +347,7 @@ export class SystemsCoordinator {
       roster,
       park,
       maps,
+      kinlands,
       ui: uiManager,
     })
 
@@ -392,6 +399,7 @@ export class SystemsCoordinator {
       market,
       autoSell,
       maps,
+      kinlands,
       arena,
       staff,
       assistant,

@@ -20,9 +20,11 @@ uniform float uWet;
 vec3 turfColor(vec3 tint, float broad, float mid) {
   vec3 c = tint * tint;
   c *= 0.66 + 0.62 * mid;
-  // Grass yellows and greens in patches; snow, sand and ash only lighten and darken
-  vec3 dry = c * mix(vec3(1.42, 1.14, 0.72), vec3(1.1), uCrust.x);
-  vec3 lush = c * mix(vec3(0.72, 0.98, 0.7), vec3(0.86, 0.88, 0.92), uCrust.x);
+  // Grass yellows and greens in patches; snow, sand and ash only lighten and darken. Snow can lie
+  // on part of a green world, so ground this pale counts as snow wherever it is
+  float bare = max(uCrust.x, smoothstep(0.55, 0.78, min(tint.r, min(tint.g, tint.b))));
+  vec3 dry = c * mix(vec3(1.42, 1.14, 0.72), vec3(1.1), bare);
+  vec3 lush = c * mix(vec3(0.72, 0.98, 0.7), vec3(0.86, 0.88, 0.92), bare);
   return mix(mix(lush, c, smoothstep(0.25, 0.5, broad)), dry, smoothstep(0.52, 0.8, broad) * 0.75);
 }
 `

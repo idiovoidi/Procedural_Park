@@ -328,6 +328,38 @@ const FIRE: Mood = {
   centre: 64,
 }
 
+/** The Kinlands: camps, kin and long journeys, on wood and hand drum with a steady step. */
+const KIN: Mood = {
+  ...FOREST,
+  id: 'kin',
+  bpm: 82,
+  beats: 4,
+  progressions: [
+    [
+      [D, A, E, Fs],
+      [A, E, B, Cs],
+      [G, D, A, B],
+      [D, Fs, A, E],
+    ],
+    [
+      [B, Fs, D, E],
+      [G, B, D, A],
+      [D, A, Fs, E],
+      [A, D, E, B],
+    ],
+  ],
+  melody: [D, E, Fs, A, B],
+  lead: 'marimba',
+  answer: 'flute',
+  figure: 'kalimba',
+  melodyDensity: 0.5,
+  figureDensity: 0.55,
+  brightness: 0.5,
+  drum: 0.65,
+  drift: 0.3,
+  centre: 71,
+}
+
 /** At night every other place keeps its notes but slows, darkens and thins out. */
 function byNight(mood: Mood): Mood {
   return {
@@ -348,6 +380,7 @@ const pair = (day: Mood, night = byNight(day)) => ({ day, night })
 
 const PARK = pair(DAY, NIGHT)
 const BY_BIOME: ReadonlyArray<readonly [RegExp, { day: Mood; night: Mood }]> = [
+  [/kin/, pair(KIN)],
   [/forest|wood|jungle/, pair(FOREST)],
   [/wet|marsh|swamp|coast|reef|sea/, pair(WETLAND)],
   [/cave|crystal/, pair(CAVE)],

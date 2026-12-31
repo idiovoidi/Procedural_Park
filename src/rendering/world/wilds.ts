@@ -24,6 +24,10 @@ export const WILD_RADIUS = 61
 const FENCE_RADIUS = 70
 /** Landmarks keep further off, so they are seen over the trees and not walked into. */
 const LANDMARK_RADIUS = 84
+/** Nothing grows this near the middle of a camp. */
+const CLEARING = 7.5
+/** Bigger things keep further off, so crowns don't hang over the dens: metres per metre across. */
+const CROWN = 4.5
 
 /** A prop grown to landmark size: its name, kind, the biome it stands in, how many, how big. */
 export type Giant = [name: string, kind: PropKind, biome: BiomeType, count: number, size: number]
@@ -57,6 +61,38 @@ const DARK_STONES: Mix = [
 ]
 
 const GROWTH: Record<BiomeType, BiomeGrowth> = {
+  snowfield: {
+    trees: 0.24,
+    treeMix: [
+      ['snow-pine', 0.92],
+      ['dead', 0.08],
+    ],
+    rocks: 0.3,
+    rockMix: [
+      ['ice', 0.3],
+      ['boulder', 0.4],
+      ['spire', 0.3],
+    ],
+    bushes: 0.08,
+    bush: 'snow-bush',
+    ferns: 0,
+    flowers: 0,
+    flowerMix: [['daisy', 1]],
+  },
+  savanna: {
+    trees: 0.09,
+    treeMix: [
+      ['acacia', 0.88],
+      ['dead', 0.12],
+    ],
+    rocks: 0.12,
+    rockMix: STONES,
+    bushes: 0.16,
+    bush: 'dry-bush',
+    ferns: 0,
+    flowers: 0.05,
+    flowerMix: [['buttercup', 1]],
+  },
   forest: {
     trees: 0.85,
     treeMix: [
@@ -220,6 +256,10 @@ export function growWilds(ctx: WildsContext): Scatter {
   /** Whether something of this radius may stand here at all. */
   const open = (x: number, z: number, radius: number): boolean => {
     const r = Math.hypot(x, z)
+    const clear = CLEARING + radius * CROWN
+    if (theme.land.clearings?.some((c) => Math.hypot(x - c.x, z - c.z) < clear)) {
+      return false
+    }
     if (!ctx.hub) return r > 4 + radius
     if (r < WILD_RADIUS + radius) return false
     if (Math.abs(r - FENCE_RADIUS) < 0.4 + radius) return false
@@ -383,6 +423,7 @@ export function buildLandmarks(ctx: WildsContext): THREE.Group {
       const x = (rand() * 2 - 1) * range
       const z = (rand() * 2 - 1) * range
       const h = ctx.heightAt(x, z)
+      if (theme.land.clearings?.some((c) => Math.hypot(x - c.x, z - c.z) < CLEARING + 4)) continue
       if (Math.hypot(x, z) < from || h < WATER_LEVEL + 0.4 || gatewayBlocks(ctx, x, z)) continue
       if (wants(ctx.biomeAt(x, z), h) || tries > 250) return { x, z, h }
     }
