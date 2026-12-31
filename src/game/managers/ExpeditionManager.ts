@@ -56,6 +56,7 @@ export class ExpeditionManager {
   private arrive(mapId: string): void {
     const { scene, build, residents, creatures, capture, camera, ui, maps, railway } = this.systems
     const experiment = creatures.getExperimentCreature()
+    capture.leave()
 
     if (mapId === HUB_ID) {
       scene.loadTerrain(HUB_TERRAIN_SEED, HUB_ID)

@@ -6,9 +6,10 @@
  * controller. The layout follows the standard mapping:
  *
  *   left stick move · right stick look · stick click sprint · A jump · B use the globe or the shop
- *   counter, or creature stats away from both · X photo · Y build · LT feed · RT crate · LB bait ·
- *   RB collect · D-pad up market · down breeding den · left Ranch Book · right camera mode ·
- *   Start settings · Back map
+ *   counter, or creature stats away from both · X photo · Y build · LT feed · RT catching kit, then
+ *   throw · LB bait · RB collect · D-pad up market · down breeding den · left Ranch Book · right
+ *   camera mode · Start settings · Back map. With the kit out: RB next tool · LT send your
+ *   creature · LB put it away
  *
  * Build mode and choosing a world have buttons of their own (BUILD_BUTTON_ACTIONS,
  * GLOBE_BUTTON_ACTIONS).

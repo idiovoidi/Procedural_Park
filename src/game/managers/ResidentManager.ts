@@ -47,6 +47,8 @@ export class ResidentManager {
   private readonly residents = new Map<string, Resident>()
   private readonly unsubscribe: Array<() => void> = []
   private visible = true
+  /** Out of its pen with the player. */
+  private away: string | null = null
   private activeRange = DEFAULT_ACTIVE_RANGE_M
 
   constructor(deps: Dependencies) {
@@ -70,6 +72,12 @@ export class ResidentManager {
   public setVisible(visible: boolean): void {
     this.visible = visible
     for (const r of this.residents.values()) r.instance.group.visible = visible
+  }
+
+  /** This one is out with the player and not in its pen; null once it is back. */
+  public setAway(creatureId: string | null): void {
+    this.away = creatureId
+    this.sync()
   }
 
   /** Ask a resident to stand still for a while, so someone can look after it. */
@@ -120,6 +128,7 @@ export class ResidentManager {
 
     const wanted = new Map<string, OwnedCreature>()
     for (const creature of roster.list()) {
+      if (creature.id === this.away) continue
       if (creature.penId && grid.getPen(creature.penId)) wanted.set(creature.id, creature)
     }
 

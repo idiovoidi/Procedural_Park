@@ -28,7 +28,7 @@ export interface TouchCallbacks {
 const BUTTONS: TouchButton[] = [
   { id: 'jump', icon: 'jump', title: 'Jump' },
   { id: 'sprint', icon: 'sprint', title: 'Sprint (hold)', hold: true },
-  { id: 'crate', icon: 'crate', title: 'Crate the creature in front of you' },
+  { id: 'crate', icon: 'crate', title: 'Catching kit: take it out, then throw' },
   { id: 'feed', icon: 'feed', title: 'Feed the creature in front of you' },
   { id: 'stats', icon: 'paw', title: 'Stats of the creature in front of you' },
   { id: 'photo', icon: 'photo', title: 'Take a photo' },

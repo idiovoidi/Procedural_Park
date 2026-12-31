@@ -398,7 +398,9 @@ export class KinlandsSession {
   /** Why a creature can't be crated, or null if it can. */
   public refusal(creature: CreatureInstance): string | null {
     const body = this.herd?.bodyOf(creature)
-    if (!body || this.world.canTake(creature.genome.seed)) return null
+    if (!body) return null
+    if (this.herd?.isDying(creature)) return 'This one is near its end. Leave it in peace'
+    if (this.world.canTake(creature.genome.seed)) return null
     const travels = this.world.state.treks.some((t) => t.id === body.campId)
     return travels
       ? 'They need everyone they have left on the way. Wait until they settle'

@@ -36,7 +36,7 @@ const ACTIONS: ToolBeltSlot[] = [
     icon: 'crate',
     label: 'Crate',
     key: 'Y',
-    about: 'Crate a creature that trusts you',
+    about: 'Crate, net and darts to catch with',
   },
   { id: 'photo', icon: 'photo', label: 'Photo', key: 'T', about: 'Take a photo' },
   {
@@ -128,6 +128,7 @@ export class ToolBeltManager {
   private onKeyDown = (e: KeyboardEvent): void => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || this.systems.build.isActive()) return
     if (e.target instanceof HTMLElement && e.target.matches('input, textarea, select')) return
+    if (/^[1-9]$/.test(e.key) && this.systems.capture.getEncounter()?.pressNumber(e.key)) return
     const id = NUMBER_KEYS.get(e.key)
     if (id) this.use(id)
   }
@@ -137,6 +138,7 @@ export class ToolBeltManager {
     const belt = ui.getToolBelt()
     const active = new Set<string>()
     if (build.isActive()) active.add('build')
+    if (this.systems.capture.getEncounter()?.isOut()) active.add('crate')
     if (ui.getFoodInventory().isOpen()) active.add('bag')
     if (ui.getFoodStore().isOpen()) active.add('shop')
     if (ui.getMarketPanel().isOpen()) active.add('market')

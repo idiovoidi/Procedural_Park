@@ -130,6 +130,11 @@ export class Herd {
     return body?.creature === creature ? body : null
   }
 
+  /** It has died in the simulation, and is only still on its way to the den or running from a hunter. */
+  public isDying(creature: CreatureInstance): boolean {
+    return this.bodyOf(creature)?.leaving ?? false
+  }
+
   /** How much of the season has passed (0 to 1): groups on the move are that far along. */
   public setClock(progress: number): void {
     this.clock = progress

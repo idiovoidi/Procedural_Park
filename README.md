@@ -47,7 +47,7 @@ Newer work is tracked in [docs/ROADMAP.md](docs/ROADMAP.md).
 | Temperament | Playful, curious, shy and territorial creatures earn more or less depending on their pen |
 | Production | Each archetype makes its own resource; collector bins, silos and auto-sell valves |
 | Market | Sell resources and creatures |
-| Capture | Trust from feeding, bait, transport crates; some founders only roam at night |
+| Capture | Trust from feeding and bait, or by hand: one of your creatures wears a wild one down while you use a net, sleep darts and a crate you aim and throw; some founders only roam at night |
 | Breeding | Breeding Den, pedigree, a codex of species, and a breeders' assistant who breeds toward a target |
 | Park tiers | Settler, Keeper, Curator, Director, Legend, reached by net worth, species and pens; each opens something (maps, keepers, groomers, vets, silos and valves, assistants, a fifth contract) and the top tiers post harder contracts |
 | Automation | Feeder hoppers, auto-collectors, silos, auto-sell, food farms |
@@ -111,7 +111,9 @@ Press **H** in game for the full list.
 - **B** - Food inventory
 - **O** - Food shop
 - **L** - Put down bait
-- **Y** - Crate a trusting creature
+- **Y** - Catching kit: **1** crate, **2** net, **3** sleep dart, click (or **Y**) throws, **F** sends
+  one of your own creatures in, right-click puts it away. A creature that trusts you and stands close
+  walks into a crate by itself
 - **Q** - Collect output from pens
 - **Z** - Breeding den
 - **U** - Market

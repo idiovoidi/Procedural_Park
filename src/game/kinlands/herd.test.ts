@@ -137,6 +137,22 @@ describe('the herd near the player', () => {
     for (const { anchor } of dry) expect(anchor.x).toBeLessThan(shore + 3)
   })
 
+  it('knows which creatures are dying', () => {
+    const { world, herd, at, live } = setUp()
+    herd.arrive(at)
+    let dying = 0
+    for (let i = 0; i < 12; i++) {
+      herd.play(world.step())
+      const alive = new Set(world.groups().flatMap((g) => g.members.map((m) => m.seed)))
+      for (const { creature, member } of herd.list()) {
+        expect(herd.isDying(creature)).toBe(!alive.has(member.seed))
+        if (herd.isDying(creature)) dying++
+      }
+      live(3, 0.2)
+    }
+    expect(dying).toBeGreaterThan(0)
+  })
+
   it('forgets a crated creature without removing it', () => {
     const { herd, alive, at } = setUp()
     herd.arrive(at)

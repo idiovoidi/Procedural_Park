@@ -26,6 +26,8 @@ export interface QualityPreset {
   residentRange: number
   /** Creatures nearer than this show the detail sculpted into their skin (metres). */
   creatureDetail: number
+  /** How fully light on creature skin is worked out: 0 plain, 1 most of it, 2 all of it. */
+  creatureLight: 0 | 1 | 2
 }
 
 export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
@@ -38,6 +40,7 @@ export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
     plain: true,
     residentRange: 35,
     creatureDetail: 0,
+    creatureLight: 0,
   },
   1: {
     pixelRatio: 1.5,
@@ -48,6 +51,7 @@ export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
     plain: false,
     residentRange: 50,
     creatureDetail: 14,
+    creatureLight: 1,
   },
   2: {
     pixelRatio: 2,
@@ -58,6 +62,7 @@ export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
     plain: false,
     residentRange: 70,
     creatureDetail: 26,
+    creatureLight: 2,
   },
 }
 

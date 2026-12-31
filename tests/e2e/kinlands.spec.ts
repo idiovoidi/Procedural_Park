@@ -62,9 +62,17 @@ test('visit the Kinlands, read a story stone, crate a creature, and come back to
   const spared = await page.evaluate(async () => {
     const s = sys()
     const session = s.kinlands.getSession()
-    for (const { creature, campId } of session.getHerd().list()) {
-      const camp = session.getWorld().state.camps.find((c: { id: number }) => c.id === campId)
-      if (camp.members.length < 5) continue
+    const { camps } = session.getWorld().state
+    const size = (id: number) =>
+      camps.find((c: { id: number }) => c.id === id)?.members.length ?? 0
+    // From the biggest camp, and in its prime. A season may turn at any moment: the old die then,
+    // and one on its way to its den for the last time can't be crated any more
+    type Body = { campId: number; leaving: boolean; member: { age: number } }
+    const [body] = [...session.getHerd().list()]
+      .filter(({ leaving, member }: Body) => !leaving && member.age >= 2 && member.age <= 6)
+      .sort((a: Body, b: Body) => size(b.campId) - size(a.campId))
+    if (body && size(body.campId) >= 5) {
+      const { creature } = body
       const system = s.capture.getSystem()
       for (let i = 0; i < 80; i++) system.feed(creature, 'berry')
       // Right beside it, and as soon as we are there: the herd is on the move
@@ -75,8 +83,26 @@ test('visit the Kinlands, read a story stone, crate a creature, and come back to
         s.camera.teleport(creature.anchor.x + 0.2, creature.anchor.z)
         await new Promise((r) => requestAnimationFrame(r))
       }
-      document.querySelector<HTMLElement>('#tool-belt [data-tool=crate]')?.click()
-      return { seed: creature.genome.seed, people: session.getWorld().population() }
+      const from = { x: camera.position.x, z: camera.position.z }
+      const button = document.querySelector<HTMLButtonElement>('#tool-belt [data-tool=crate]')
+      const kit = s.capture.getEncounter()
+      // Why, should the crate stay empty
+      const scene = {
+        nearest: system.nearest(s.creatures.getCreatures(), from, 99)?.genome.seed,
+        check: system.check(creature, from),
+        refusal: s.kinlands.refusal(creature),
+        coins: s.currency.getBalance(),
+        button: button && !button.disabled,
+        kit: kit && { out: kit.isOut(), busy: kit.isBusy() },
+        mode: s.camera.getMode(),
+      }
+      button?.click()
+      const said = document.getElementById('toast')?.textContent
+      return {
+        seed: creature.genome.seed,
+        people: session.getWorld().population(),
+        story: JSON.stringify({ ...scene, said, kitAfter: s.capture.getEncounter()?.isOut() }),
+      }
     }
     throw new Error('no camp has five')
   })
@@ -90,7 +116,8 @@ test('visit the Kinlands, read a story stone, crate a creature, and come back to
       ),
     }
   })
-  expect(after.owned).toEqual([spared.seed])
+  expect(errors).toEqual([])
+  expect(after.owned, spared.story).toEqual([spared.seed])
   expect(after.living).not.toContain(after.owned[0])
   expect(spared.people).toBeGreaterThan(0)
 
