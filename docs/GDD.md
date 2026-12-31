@@ -330,7 +330,7 @@ The existing photo scoring (distance 40%, framing 40%, rarity 20%) ✅ and galle
 | Map | Role | Biomes (✅ in terrain system) |
 |---|---|---|
 | **Hub Park** | Home, building, breeding | Fenced flat meadow ringed by hills |
-| **Expedition maps** | Find and capture wild founders | forest, meadow, rocky, wetland, crystal cave, floating islands — each themed with its own species pool and archetype leanings |
+| **Expedition maps** | Find and capture wild founders | forest, meadow, rocky, wetland, crystal cave, floating islands, snowfield and lava desert, chosen at a holographic globe by the gate — each themed with its own species pool and archetype leanings |
 
 New maps unlock via **progression** (park tier / coins / codex milestones). Each map is seeded, so a **shared seed reproduces the same map and wild founders** for friends.
 
@@ -452,7 +452,7 @@ Each new system follows the existing pattern: a manager class, typed state in th
 
 ### 14.2 Audio
 
-Ambient layered soundscapes per biome, soft mechanical hum for facilities, distinct vocal "voices" per archetype, a gentle musical sting for **discoveries** and **hatchings**. The audio system ✅ (sound effects, UI clicks, camera shutter) is the foundation.
+Ambient layered soundscapes per biome, soft mechanical hum for facilities, distinct vocal "voices" per archetype, a gentle musical sting for **discoveries** and **hatchings**. ✅ The soundtrack (music and background for each kind of world by day and night, creature voices, the train, stings, volume sliders) plays from the first click. Still open: the hum of facilities.
 
 ### 14.3 HUD and UX principles
 

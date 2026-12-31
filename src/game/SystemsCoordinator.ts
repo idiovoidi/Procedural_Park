@@ -142,7 +142,7 @@ export class SystemsCoordinator {
     const cameraController = new CameraController(inputManager)
     const uiManager = new UIManager()
     const photoSystem = new PhotoSystem()
-    const audioManager = new AudioManager(cameraController.camera)
+    const audioManager = new AudioManager()
     const videoRecorder = new VideoRecorder(sceneManager.getCanvas())
     const debugPanel = new DebugPanel()
 
@@ -156,6 +156,14 @@ export class SystemsCoordinator {
       waterLevel: WATER_LEVEL,
       heightAt: (x, z) => sceneManager.terrainSystem.getHeightAt(x, z),
       biomeAt: (x, z) => sceneManager.terrainSystem.getBiomeAt(x, z),
+      getAway: () => {
+        const { terrainSystem } = sceneManager
+        if (maps.isAtHub()) return null
+        return {
+          id: maps.getCurrentId(),
+          colorAt: (x, z) => terrainSystem.getMapColorAt(x, z) ?? [109, 134, 86],
+        }
+      },
       layout: sceneManager.layout,
       getPlayer: () => {
         const pos = cameraController.camera.position
@@ -192,7 +200,6 @@ export class SystemsCoordinator {
     const creatureManager = new CreatureManager(
       sceneManager.scene,
       sceneManager.curve,
-      audioManager,
       cameraController,
       stateManager,
       sceneManager.parkStructures,
@@ -499,11 +506,7 @@ export class SystemsCoordinator {
     const { state, audio } = this.systems
     const config = state.getFlowStateManager().getCurrentConfig()
 
-    if (config.pauseAudio) {
-      audio.setAmbientVolume(0)
-    } else {
-      audio.setAmbientVolume(1)
-    }
+    audio.setPaused(config.pauseAudio ?? false)
   }
 
   /**

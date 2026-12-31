@@ -7,9 +7,10 @@
  *
  *   left stick move · right stick look · stick click sprint · A jump · X photo · Y build
  *   LT feed · RT crate · LB bait · RB collect · D-pad up market · down breeding den ·
- *   left Ranch Book · right camera mode · Start settings · Back map
+ *   left Ranch Book · right camera mode · Start settings · Back map · B use the globe
  *
- * Build mode has its own buttons (BUILD_BUTTON_ACTIONS).
+ * Build mode and choosing a world have buttons of their own (BUILD_BUTTON_ACTIONS,
+ * GLOBE_BUTTON_ACTIONS).
  */
 
 import type { InputAction } from './types'
@@ -39,6 +40,7 @@ export const DEADZONE = 0.18
 /** Standard-mapping button index -> action. */
 export const BUTTON_ACTIONS: Readonly<Record<number, InputAction>> = {
   0: 'camera.jump',
+  1: 'world.use',
   2: 'game.takePhoto',
   3: 'build.toggle',
   4: 'capture.lure',
@@ -64,6 +66,16 @@ export const BUILD_BUTTON_ACTIONS: Readonly<Record<number, InputAction>> = {
   8: 'ui.toggleMap',
   9: 'ui.toggleSettings',
   15: 'build.toggleView',
+}
+
+/** Choosing a world at the globe: A goes, B steps back, D-pad or LB and RB change world. */
+export const GLOBE_BUTTON_ACTIONS: Readonly<Record<number, InputAction>> = {
+  0: 'globe.confirm',
+  1: 'globe.close',
+  4: 'globe.previous',
+  5: 'globe.next',
+  14: 'globe.previous',
+  15: 'globe.next',
 }
 
 const SPRINT_BUTTON = 10 // left stick click
