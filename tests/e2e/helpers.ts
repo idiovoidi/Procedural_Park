@@ -26,6 +26,25 @@ export async function newPlayer(browser: Browser): Promise<Page> {
     window.RTCPeerConnection = Patched
     ;(window as unknown as { sys: () => unknown }).sys = () =>
       (window as unknown as { game: { systems: unknown } }).game.systems
+    // Ten frames a second is plenty to test with. Two games drawing as fast as they can leave a
+    // CPU-only runner no time to start them, which took longer than everything a test checks.
+    const real = { ask: window.requestAnimationFrame, drop: window.cancelAnimationFrame }
+    const waiting = new Map<number, number>()
+    window.requestAnimationFrame = (draw) => {
+      const id = window.setTimeout(() => {
+        const frame = real.ask.call(window, (now) => {
+          waiting.delete(id)
+          draw(now)
+        })
+        waiting.set(id, frame)
+      }, 100)
+      return id
+    }
+    window.cancelAnimationFrame = (id) => {
+      window.clearTimeout(id)
+      real.drop.call(window, waiting.get(id) ?? 0)
+      waiting.delete(id)
+    }
   })
   const page = await context.newPage()
   await page.goto('./', { waitUntil: 'commit' })

@@ -117,8 +117,9 @@ its patrols know. A camp that sent a group out waits 24 seasons.
 - **Feed** one: besides trust, it is well fed for 4 seasons and raises more young. Keep feeding the
   odd one out and you steer where a line goes.
 - **Crate** one: it leaves its camp for good. A camp of 3 or fewer won't give anyone up.
-- **Scare** them, once something can hurt a wild creature: `KinlandsManager.onHurt(creature, died)`
-  tells the camp. After a few deaths they leave.
+- **Scare** them: a hit from a weapon frightens a camp a little and a kill a lot
+  (`KinlandsManager.onHurt`). After two or three kills close together they leave for another region.
+  Fright fades within a few minutes.
 - Evolved creatures sell for **less** than founders from any other map (on average 40 to 90 coins,
   against 105 in Greenwood and 186 in the Cinderlands), so there is nothing to farm. They are worth
   having for the codex, contracts and breeding.
