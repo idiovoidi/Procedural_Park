@@ -111,6 +111,7 @@ export class SaveLoadManager {
    * is large and would risk filling browser storage; manual saves keep it.
    */
   private buildSnapshot(includePhotos: boolean): WorldState {
+    const sound = this.systems.audio.getSettings()
     const snapshot = createWorldStateSnapshot({
       worldSeed: GAME_CONFIG.WORLD_SEED,
       progress: this.getPlayerProgress(),
@@ -119,8 +120,8 @@ export class SaveLoadManager {
       photos: includePhotos ? this.photos.getGalleryPhotos() : [],
       settings: {
         dayNightMode: this.systems.scene.getDayNightMode(),
-        audioEnabled: true,
-        ambientVolume: 0.5,
+        audioEnabled: sound.enabled,
+        ambientVolume: sound.ambientVolume,
         shaderEnabled: this.systems.shaders.isEnabled(),
         showCreatureInfo: true,
       },

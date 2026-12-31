@@ -67,23 +67,36 @@ terrain.generate()
 
 ## Audio System (`@systems/audio`)
 
-Handles audio management and procedural sound generation.
+Music, background, creature voices, the train and effects: a mix of small public domain recordings
+and sound the game makes itself.
 
 ### Key Components
 
-- **AudioManager.ts**: Main audio manager class
-- **sound-generator.ts**: Procedural sound generation using Web Audio API
-- **types.ts**: Audio-related type definitions
+- **AudioManager.ts**: the only part in the first download. Holds the volumes, waits for the
+  player's first click (browsers allow no sound before it), then loads the rest. Sleeps while muted
+  or in a hidden tab.
+- **soundtrack/**: loaded late. `Soundtrack` ties it together on one `Mixer` (a volume per slider,
+  echo, limiter).
+  - `composer.ts` writes the music bar by bar from a `Mood` (`moods.ts`, one per kind of world, by
+    day and night); `MusicPlayer` plays it. All moods share seven notes, so nothing clashes.
+  - `Ambience.ts` is wind, water, birds, insects, frogs, owls and drips, by hour and place.
+  - `Train.ts`, `voices.ts` and `effects.ts` are the train, the creatures and short sounds.
+  - `dsp.ts` and `made-sounds.ts` make the instruments, in a worker (`synth.worker.ts`).
+- **recordings/**: the stock sounds, all CC0, listed in `recordings/CREDITS.md`.
+
+The game side is `src/game/sound`: `SoundDirector` watches the player, creatures, train and clock,
+and `cues.ts` maps on-screen messages to sounds. Levels are in `GAME_CONFIG.SOUND`; the player's
+volumes are in `src/core/settings/audio-settings.ts` (kept in the browser, not in saves).
 
 ### Usage
 
 ```typescript
-import { AudioManager } from '@systems/audio'
-
-const audio = new AudioManager()
-audio.playShutterSound()
-audio.playAmbientSound(biomeType)
+systems.audio.playSoundEffect('coins')
+systems.audio.speak(creature.genome, 'happy', creature.group.position)
 ```
+
+A new world needs nothing if its biome name contains a word that `moods.ts` and `Ambience.ts`
+know (forest, wetland, cave, snow, sky, lava...); otherwise it sounds like the park.
 
 ## Camera System (`@systems/camera`)
 
