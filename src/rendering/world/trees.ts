@@ -19,6 +19,7 @@ export type TreeKind =
   | 'dead'
   | 'charred'
   | 'willow'
+  | 'acacia'
 type Conifer = 'pine' | 'snow-pine'
 
 interface CrownStyle {
@@ -95,6 +96,20 @@ const STYLES: Record<Exclude<TreeKind, Conifer>, CrownStyle> = {
     shade: 0x5e7430,
     light: 0xa9b660,
     bark: 0x6a5d4c,
+  },
+  acacia: {
+    height: [5.4, 7.4],
+    trunk: 0.22,
+    limbs: 7,
+    spread: 0.62,
+    from: 0.72,
+    clumps: 22,
+    cards: 7,
+    card: 1.15,
+    leaf: 'broad',
+    shade: 0x5a6a2a,
+    light: 0xa9a94a,
+    bark: 0x7a6350,
   },
   dead: {
     height: [3.6, 5.6],
@@ -284,6 +299,8 @@ function buildCrownTree(rand: Rand, kind: Exclude<TreeKind, Conifer>): THREE.Buf
       const tilt = rand() * 1.7 - 0.55
       out.set(Math.cos(turn) * Math.cos(tilt), Math.sin(tilt), Math.sin(turn) * Math.cos(tilt))
       spot.copy(centre).addScaledVector(out, radius * (0.45 + rand() * 0.65))
+      // A table of leaves held flat to the sun
+      if (kind === 'acacia') spot.y = height * 0.93 + (spot.y - height * 0.93) * 0.2
       const from = spot.clone().sub(middle)
       const edge = Math.min(1, from.length() / (spread * 1.15))
       const high = (spot.y - crownFrom) / (height - crownFrom)

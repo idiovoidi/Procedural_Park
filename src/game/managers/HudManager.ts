@@ -36,7 +36,7 @@ export function nextStep(s: GuideState): string | null {
     return `Your pen needs a ${s.troughs === 0 ? 'trough for food' : 'bin for what they make'}. Press [J], then Food or Output.`
   }
   if (!s.foodPicked) return 'Press [B] and pick a food, then go and meet a wild creature.'
-  return 'Walk up to a wild creature and press [F] to feed it. Once it trusts you, press [Y].'
+  return 'Walk up to a wild creature and press [F] to feed it. Once it trusts you, press [Y], or throw a crate at it and hope.'
 }
 
 /**
@@ -87,6 +87,7 @@ export class HudManager {
         ? null
         : (this.atGlobe() ??
             this.shopkeeper.getPrompt() ??
+            this.atStone() ??
             this.systems.employees.getPrompt() ??
             this.creatureAhead() ??
             this.hint())
@@ -102,6 +103,12 @@ export class HudManager {
       key: input.isPadConnected() ? 'B' : 'E',
       text: maps.isAtHub() ? 'Choose a world to explore' : 'Go home, or on to another world',
     }
+  }
+
+  /** Beside a story stone in the Kinlands. */
+  private atStone(): PromptView | null {
+    const text = this.systems.kinlands.prompt()
+    return text ? { kind: 'use', key: this.systems.input.isPadConnected() ? 'B' : 'E', text } : null
   }
 
   private hint(): PromptView | null {
@@ -166,8 +173,11 @@ export class HudManager {
         feed,
         {
           key: 'Y',
-          label: `Crate (${CRATE_COST} coins)`,
-          ready: trust >= 100 && distance <= CAPTURE_RANGE_M && currency.getBalance() >= CRATE_COST,
+          label:
+            trust >= 100 && distance <= CAPTURE_RANGE_M
+              ? `Crate (${CRATE_COST} coins)`
+              : 'Throw a crate',
+          ready: currency.getBalance() >= CRATE_COST,
         },
         stats,
         photo,

@@ -25,7 +25,7 @@ const PEN_Y = 0.04
 const WATER_Y = 0.03
 /** How tall grass stands (0..1) inside a pen, and on each kind of laid ground. */
 const PEN_GRASS = 0.3
-const TILE_GRASS: Partial<Record<TileKind, number>> = { meadow: 0.5, wetland: 0.3, forest: 0.1 }
+const TILE_GRASS: Partial<Record<string, number>> = { meadow: 0.5, wetland: 0.3, forest: 0.1 }
 
 interface Look {
   geometry: () => THREE.BufferGeometry

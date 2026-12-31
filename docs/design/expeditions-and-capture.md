@@ -11,6 +11,8 @@ Every owned creature starts as a wild founder that the player won over and crate
 - **Expedition maps** have 40 founders each, from the map's own seed, leaning toward some
   archetypes and with a rarity bonus ([progression.md](progression.md#maps)). The same seed
   always gives the same founders, so friends see the same ones.
+- **The Kinlands** are the exception: their creatures live and evolve by themselves, so they are never
+  the same ones twice ([kinlands.md](kinlands.md)).
 - Travel from the globe on the plaza ([world.md](world.md#the-globe)) or the Travel menu (`3`). A
   small globe where you land takes you home or on to another world. The park keeps running while you are away.
 
@@ -35,6 +37,9 @@ and gain 1.2 trust a second, x1.6 for shy ones, x1.2 curious, x1 playful, x0.6 t
 aggressive. Bait is the shy creature's way in.
 
 ## Crating (`Y`)
+
+This is the gentle way. For throwing a crate at one that doesn't trust you yet, see
+[capture-and-combat.md](capture-and-combat.md).
 
 Within 10 m of a trusting creature, `Y` crates it for **25 coins**. It joins the roster and goes
 to a pen that fits it (enough space, no incompatible pen-mate), if there is one.

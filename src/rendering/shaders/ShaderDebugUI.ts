@@ -1,9 +1,6 @@
 import { log } from '@core/utils'
-import {
-  DEVELOPMENT_PRESETS,
-  INSCRYPTION_SHADER_DEFAULTS,
-  SHADER_QUALITY_PRESETS,
-} from './InscryptionShaderConfig'
+import { DEVELOPMENT_PRESETS } from './development-presets'
+import { INSCRYPTION_SHADER_DEFAULTS, SHADER_QUALITY_PRESETS } from './InscryptionShaderConfig'
 import { SHADER_DEBUG_PANEL_CSS, SHADER_DEBUG_PANEL_HTML } from './shader-debug-template'
 import type { ShaderConfig, ShaderDebugCallbacks } from './types'
 

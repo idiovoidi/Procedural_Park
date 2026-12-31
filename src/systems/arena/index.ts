@@ -18,4 +18,10 @@ export {
   simulateBattle,
   type TeamMember,
 } from './battle'
-export { ARCHETYPE_WHEEL, type CombatStats, deriveCombatStats, typeMultiplier } from './stats'
+export {
+  ARCHETYPE_WHEEL,
+  type CombatStats,
+  deriveCombatStats,
+  strikeDamage,
+  typeMultiplier,
+} from './stats'

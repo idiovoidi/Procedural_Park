@@ -106,6 +106,7 @@ is the way in.
 | 4. Relief | A second distance field is taken off the first: scales, feathers, fur tufts, hide folds, whale grooves and cut stone facets, plus armour and insect shells pushed out in layers. The skin's triangles are split only where the relief needs them and moved onto it, so the outline changes too | `relief.ts`, `shell.ts`, `sculpt.ts` |
 | 5. Finishing | Things that aren't skin go on top, cast against the finished skin so they sit on it: eyes with lids, horns, claws, feathers, wing membranes, spines, fins, crystals | `surface.ts`, `ornaments.ts`, `wings.ts` |
 | 6. Coat | Each corner carries its colour and how far it is from the body's middle; the shader paints the pattern in 3D (so it has no seam) and draws the finest lines of the same scales and plates, on the edges the relief cut | `coat.ts`, `material.ts` |
+| 7. Light | Each corner also carries how much sky it sees, how thin the flesh is there and what it is made of, read from the skin's own distance field. The shader lights each covering its own way (below) | `light-bake.ts`, `skin-light.ts` |
 
 What the genome does to it:
 
@@ -132,13 +133,33 @@ the graphics setting: 26 m on High, 14 m on Medium, none on Low, for a medium cr
 bodies are grown without relief in the first place, which is quicker; turning graphics up grows them
 again.
 
+**Light on the skin.** `skin-light.ts` replaces the part of Three.js's standard shader that answers
+light, for creatures only. The sun, the lamps and the sky all go through it:
+
+| Covering | What light does |
+|---|---|
+| Bare skin | Sinks in and comes out nearby, so shade begins softly; oily or wet patches shine |
+| Ears, fins, wings | The sun shows through them from behind, with fine veins |
+| Fur and feathers | Shine in streaks along the way they lie, with a bright edge against the sun |
+| Scales | Each is slightly domed and polished, so each catches the light in its own place |
+| Horn, shell, wet skin, eyes | A clear coat over the colour; insects' wing cases shift colour with the angle |
+| Cut stone | A polished face with others lying deep inside, which move as you walk past |
+
+Folds and undersides get less light from the sky, and the ground sends back less than the sky does.
+Skin that faces away from the sun looks its shadow up a little nearer the sun than it is: behind a
+thick body that spot is still inside the body and stays dark, behind an ear it is in the open and
+glows. So thickness costs no extra work for each pixel.
+
+The graphics setting picks how much of this runs (`creatureLight` in `QualityGovernor.ts`): all of
+it on High, all but veins and oily patches on Medium, and on Low only the shaded folds.
+
 **Movement** (`pose.ts`) turns bones instead of parts. Feet are planted: each leg is solved
 backwards from where its foot should be, so walkers don't slide. Snakes and fish pass a wave down
 the spine, wings beat with folding fingers, bells pulse, eyes blink, and a creature looks at you
 within 15 m. Creatures turn to face the way they are going. Past 35 m joints move every other
 frame, past 80 m every eighth.
 
-**When it happens.** The generator is its own download (about 43 kB gzipped) that arrives while
+**When it happens.** The generator is its own download (about 48 kB gzipped) that arrives while
 the game starts. Creatures exist at once and grow their bodies as frames allow: 8 ms a frame, or
 a quarter of the frame on slow machines (`GAME_CONFIG.CREATURE_BODY`), so a park of creatures
 fills in over the first seconds instead of freezing.
@@ -159,6 +180,16 @@ run in turn on the same machine, which was slower that day than for earlier tabl
 
 So a creature takes about one and a half times as long to grow with its relief. The work is still
 spread over frames, so a park takes longer to fill in rather than freezing.
+
+The light on the skin (2026-12-31, against the version before it, in turn on the same machine):
+
+| | Before | High | Medium | Low |
+|---|---|---|---|---|
+| Drawing a creature that fills the view, software 3D | 1 | about 1.45 | about 1.35 | about 1.05 |
+| Growing one, once | 22 ms | 26 ms | 26 ms | 17 ms (was 16) |
+| Mesh memory per creature | 737 kB | 769 kB | 769 kB | 575 kB |
+
+The generator's download grows from 43 to 48 kB gzipped. The first download is unchanged.
 
 Frame time on a real graphics card has not been measured: the cloud workspace has none.
 

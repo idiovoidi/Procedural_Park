@@ -2,7 +2,7 @@ import { GAME_CONFIG } from '@core/constants'
 import type { Anatomy } from '@systems/creatures/types'
 import * as THREE from 'three'
 import { isShellFurEnabled } from './fur-setting'
-import { injectCoat } from './material'
+import { injectCoat, wearCoat } from './material'
 import type { CreatureModel } from './model'
 
 /**
@@ -158,12 +158,11 @@ export function createShellFur(model: CreatureModel): ShellFur {
       furDensity: { value: FUR.DENSITY / radius },
       furRootShade: { value: FUR.ROOT_SHADE },
     }
-    material.onBeforeCompile = (shader) => {
+    wearCoat(material, 'shell-fur-4', (shader) => {
       Object.assign(shader.uniforms, skin.userData.coat, uniforms)
       injectShellFur(shader)
       injectCoat(shader)
-    }
-    material.customProgramCacheKey = () => 'shell-fur-3'
+    })
     material.userData.shellFur = uniforms
 
     const mesh = new THREE.SkinnedMesh(geometry, material)

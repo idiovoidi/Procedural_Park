@@ -12,7 +12,8 @@ import { Blueprint, type Rig, Skin } from './blueprint'
 import { getSizeMultiplier } from './body-types'
 import { type Coat, makeCoat, skinPaint } from './coat'
 import { type FieldMesh, growField, meshField } from './field'
-import { createSkinMaterial, type SkinKind } from './material'
+import { bakeLight } from './light-bake'
+import { createSkinMaterial, type SkinKind, wearCoat } from './material'
 import { growOrnaments } from './ornaments'
 import { growPlan } from './plans'
 import type { Relief, SkinRelief } from './relief'
@@ -86,6 +87,15 @@ function buildMaterial(
     glow: spirit
       ? { color: coat.body, strength: 0.12 + 0.2 * genes.glow }
       : { color: coat.accent, strength: 0.16 * genes.glow },
+    touch: {
+      wet: wet ? 0.9 : 0,
+      soft: spirit ? 2.2 : wet ? 1.2 : crystal ? 1.5 : 1,
+      blood: spirit || crystal ? 0 : wet ? 0.06 : 0.14,
+      milky: spirit ? 0.6 : crystal ? 0.5 : wet && anatomy.bodyPlan === 'floater' ? 0.55 : 0,
+      beetle: anatomy.bodyPlan === 'hexapod' ? 0.55 : 0,
+      ghost: spirit ? 0.8 : 0,
+      through: spirit ? 1.4 : 1,
+    },
   })
 }
 
@@ -157,7 +167,9 @@ export function buildCreatureModel(
     }
   }
   const skinTriangles = surface.solid.length / 3
+  const skinCorners = surface.count
   for (const finish of print.finishes) finish(surface, skin)
+  bakeLight(surface, grid, { skinCorners, stone: anatomy.archetype === 'crystalline' })
 
   return assemble(
     print,
@@ -222,12 +234,18 @@ function assemble(
   geometry.setAttribute('position', new THREE.BufferAttribute(position, 3))
   const attribute = (
     name: string,
-    column: { width: number; used: (n: number) => Float32Array | Uint8Array }
-  ) => geometry.setAttribute(name, new THREE.BufferAttribute(column.used(count), column.width))
+    column: { width: number; used: (n: number) => Float32Array | Uint8Array },
+    asShare = false
+  ) =>
+    geometry.setAttribute(
+      name,
+      new THREE.BufferAttribute(column.used(count), column.width, asShare)
+    )
   attribute('normal', surface.normal)
   attribute('color', surface.color)
   attribute('coat', surface.coat)
   attribute('lip', surface.lip)
+  attribute('light', surface.light, true)
   attribute('skinIndex', surface.skinIndex)
   attribute('skinWeight', surface.skinWeight)
   // Fine skin, solid parts, plain skin: near draws the first two, far the last two
@@ -249,8 +267,7 @@ function assemble(
     geometry.addGroup(solid.length + plain.length, thin.length, 1)
     const both = material.clone()
     both.side = THREE.DoubleSide
-    both.onBeforeCompile = material.onBeforeCompile
-    both.customProgramCacheKey = material.customProgramCacheKey
+    wearCoat(both, 'creature-coat-5', material.onBeforeCompile)
     materials.push(both)
   }
 

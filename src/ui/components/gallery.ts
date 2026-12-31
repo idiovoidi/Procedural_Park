@@ -5,26 +5,24 @@
 
 import { button, Dialog, el } from '../kit'
 
-interface Photo {
+export interface Photo {
   dataUrl: string
   score: number
   name: string
 }
 
 export class Gallery extends Dialog {
-  private photos: Photo[] = []
+  /** Shared with whoever takes them, so photos taken before this window has loaded are here too. */
+  private readonly photos: Photo[]
   private viewing: Photo | null = null
   /** Called when the player clears the gallery. */
   public onClear?: () => void
   /** Called when the player asks for the creature cards they saved. */
   public onSavedCards?: () => void
 
-  constructor() {
+  constructor(photos: Photo[]) {
     super({ id: 'gallery', title: 'Photos', icon: 'gallery', size: 'wide' })
-    document.getElementById('toggleGallery')?.addEventListener(
-      'click',
-      this.act(() => this.toggle())
-    )
+    this.photos = photos
   }
 
   protected override onOpen(): void {
@@ -32,23 +30,10 @@ export class Gallery extends Dialog {
     this.draw()
   }
 
-  public addPhoto(dataUrl: string, score: number, creatureName?: string): void {
-    this.photos.unshift({ dataUrl, score, name: creatureName || 'Unknown creature' })
+  /** The photos have changed. */
+  public refresh(): void {
+    if (this.viewing && !this.photos.includes(this.viewing)) this.viewing = null
     if (this.isOpen()) this.draw()
-  }
-
-  public clear(): void {
-    this.photos = []
-    this.viewing = null
-    if (this.isOpen()) this.draw()
-  }
-
-  public getPhotoCount(): number {
-    return this.photos.length
-  }
-
-  public getTotalScore(): number {
-    return this.photos.reduce((sum, p) => sum + p.score, 0)
   }
 
   private savedCards(): HTMLElement {
@@ -67,6 +52,7 @@ export class Gallery extends Dialog {
       )
       return
     }
+    const total = this.photos.reduce((sum, p) => sum + p.score, 0)
     const best = Math.max(...this.photos.map((p) => p.score))
     this.headerSide.replaceChildren(
       this.savedCards(),
@@ -97,7 +83,7 @@ export class Gallery extends Dialog {
       el(
         'p',
         'note',
-        `${this.photos.length} photo${this.photos.length === 1 ? '' : 's'}, ${this.getTotalScore().toLocaleString('en-US')} points in all. Your best scored ${best}.`
+        `${this.photos.length} photo${this.photos.length === 1 ? '' : 's'}, ${total.toLocaleString('en-US')} points in all. Your best scored ${best}.`
       ),
       grid
     )
@@ -109,7 +95,7 @@ export class Gallery extends Dialog {
         kind: 'quiet',
         icon: 'trash',
         onClick: this.act(() => {
-          this.photos = this.photos.filter((p) => p !== photo)
+          this.photos.splice(this.photos.indexOf(photo), 1)
           this.viewing = null
           this.draw()
         }),

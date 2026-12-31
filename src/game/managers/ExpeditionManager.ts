@@ -56,6 +56,7 @@ export class ExpeditionManager {
   private arrive(mapId: string): void {
     const { scene, build, residents, creatures, capture, camera, ui, maps, railway } = this.systems
     const experiment = creatures.getExperimentCreature()
+    capture.leave()
 
     if (mapId === HUB_ID) {
       scene.loadTerrain(HUB_TERRAIN_SEED, HUB_ID)
@@ -85,6 +86,8 @@ export class ExpeditionManager {
     camera.teleport(ARRIVAL.x, ARRIVAL.z)
     camera.face(0)
     ui.drawMiniMapBackground([], miniMapBiomes(this.mapColor))
+    // Who lives there, and what it says on arrival, is that world's own business
+    if (def.evolving) return
     const hidden = creatures.countHidden()
     ui.showToast(
       hidden > 0

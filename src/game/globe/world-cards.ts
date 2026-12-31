@@ -17,6 +17,7 @@ const DRAWS: Record<string, string> = {
   'glimmer-caves': 'Always dark, lit by crystals',
   cloudreach: 'The only world where fliers lead, in blossom colours',
   cinderlands: 'Ember coats, and more legendary founders than anywhere',
+  kinlands: 'Its creatures have changed each time you come back',
 }
 
 const counted = new Map<string, Census>()
@@ -25,6 +26,9 @@ const counted = new Map<string, Census>()
 function census(def: MapDef): Census {
   let found = counted.get(def.id)
   if (found) return found
+  if (def.evolving) {
+    return { founders: [], facts: [DRAWS[def.id], 'Camps to visit, and founders to crate'] }
+  }
   const wild = generateWildPopulation(def)
   const kinds = new Map<string, number>()
   for (const g of wild) kinds.set(g.archetype, (kinds.get(g.archetype) ?? 0) + 1)

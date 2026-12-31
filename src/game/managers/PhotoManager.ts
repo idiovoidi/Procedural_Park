@@ -145,7 +145,7 @@ export class PhotoManager {
 
       if (result) {
         log.debug('➕ Adding to collection:', result.metadata.creatureName)
-        const added = ui.addCreatureToCollection(result.metadata, result.thumbnail)
+        const added = await ui.addCreatureToCollection(result.metadata, result.thumbnail)
         log.debug('Collection add result:', added ? 'Added' : 'Already exists')
 
         if (added) {
