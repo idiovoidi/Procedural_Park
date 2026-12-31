@@ -51,7 +51,7 @@ export class CreatureStatsManager {
     }
     const seen = creatureInView(this.systems, this.hooks.visiting)
     if (!seen) {
-      this.systems.ui.showToast('🐾 Look at a creature first, then press X')
+      this.systems.ui.showToast('Look at a creature first, then press X')
       return
     }
     this.fromBook = false

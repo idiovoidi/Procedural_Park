@@ -7,9 +7,12 @@ import { Codex } from '../../systems/codex'
 import type { CreatureInstance, Genome } from '../../systems/creatures'
 import { generateGenome, generateSpeciesName } from '../../systems/creatures/genome'
 import { CurrencyManager } from '../../systems/currency'
+import { FOOD_ITEMS } from '../../systems/food'
 import { PenGrid } from '../../systems/park'
+import { RESOURCE_TYPES } from '../../systems/production'
 import { Roster } from '../../systems/roster'
 import type { CreatureStatsView, StatRow } from '../../ui/components/creature-stats'
+import { hasGoodsIcon } from '../../ui/components/goods-icons'
 import { type CreatureSubject, creatureInView, pickAimed } from './creature-in-view'
 import { creatureStatsView } from './creature-stats-view'
 
@@ -257,6 +260,20 @@ describe('the stats of a wild creature', () => {
     })
     p.wild.length = 0
     expect(p.view({ kind: 'wild', instance })).toBeNull()
+  })
+})
+
+describe('pictures of goods', () => {
+  it('has one for every food and everything creatures make, and leaves no emoji but the coin', () => {
+    for (const id of [...Object.keys(FOOD_ITEMS), ...RESOURCE_TYPES]) {
+      expect(hasGoodsIcon(id), id).toBe(true)
+    }
+    const p = park()
+    for (let seed = 0; seed < 60; seed++) {
+      const v = p.view({ kind: 'lab', instance: drawn(generateGenome(seed), 0, -5) })
+      // The page draws the coin itself.
+      expect(JSON.stringify(v).replaceAll('🪙', '')).not.toMatch(/\p{Extended_Pictographic}/u)
+    }
   })
 })
 

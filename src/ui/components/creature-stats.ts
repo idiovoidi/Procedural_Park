@@ -10,6 +10,7 @@ import type { Genome } from '@systems/creatures/genome'
 import { button, Dialog, el, meter, setText } from '../kit'
 import { CreaturePortrait } from './creature-portrait'
 import './creature-stats.css'
+import { goodsIcon } from './goods-icons'
 
 type Tone = 'good' | 'warn' | 'bad' | 'plain'
 
@@ -27,11 +28,15 @@ export interface StatTile {
   label: string
   value: string
   detail?: string
+  /** A food or resource whose picture stands before the value. */
+  goods?: string
 }
 
 export type StatRow =
   | { kind: 'fact'; label: string; value: string; tone?: Tone }
   | ({ kind: 'bar' } & StatBar)
+  /** Foods, each with its picture. */
+  | { kind: 'goods'; label: string; goods: Array<{ id: string; name: string }> }
   /** Another creature: a press opens its page. */
   | { kind: 'link'; label: string; links: Array<{ id: string; name: string }>; rest?: string }
 
@@ -127,7 +132,10 @@ export class CreatureStats extends Dialog {
     const tiles = el('div', 'cs-tiles')
     for (const t of view.tiles) {
       const tile = el('div', 'cs-tile')
-      tile.append(el('span', undefined, t.label), el('b', undefined, t.value))
+      const value = el('b', undefined, t.value)
+      const picture = t.goods && goodsIcon(t.goods)
+      if (picture) value.prepend(picture)
+      tile.append(el('span', undefined, t.label), value)
       if (t.detail) tile.append(el('small', undefined, t.detail))
       tiles.append(tile)
     }
@@ -158,7 +166,14 @@ export class CreatureStats extends Dialog {
         `cs-value ${r.kind === 'fact' && r.tone ? `cs-${r.tone}` : ''}`.trim()
       )
       if (r.kind === 'fact') setText(value, r.value)
-      else {
+      else if (r.kind === 'goods') {
+        value.classList.add('cs-goods')
+        for (const g of r.goods) {
+          const one = el('span')
+          one.append(goodsIcon(g.id) ?? '', g.name)
+          value.append(one)
+        }
+      } else {
         r.links.forEach((link, i) => {
           if (i > 0) value.append(', ')
           const name = el('button', 'cs-link', link.name)

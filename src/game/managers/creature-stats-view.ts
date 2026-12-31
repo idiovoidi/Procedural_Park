@@ -182,7 +182,7 @@ function ownedView(
     tiles: [
       { label: 'Worth', value: `🪙 ${creatureValue(c).toLocaleString('en-US')}` },
       units > 0
-        ? { label: 'Makes', value: `${round1(units)} ${makes}`, detail: 'a minute' }
+        ? { label: 'Makes', value: `${round1(units)} ${makes}`, detail: 'a minute', goods: makes }
         : { label: 'Makes', value: 'Nothing', detail: pen ? 'too hungry' : 'needs a closed pen' },
       {
         label: 'Lives in',
@@ -206,8 +206,7 @@ function ownedView(
 /** What it eats and the pen it wants. */
 function homeSection(genome: Genome): StatSection {
   const { diet, habitat } = getCreatureEconomyProfile(genome)
-  const named = (ids: string[]) =>
-    ids.map((id) => `${FOOD_ITEMS[id].icon} ${FOOD_ITEMS[id].name}`).join(', ')
+  const named = (ids: string[]) => ids.map((id) => ({ id, name: FOOD_ITEMS[id].name }))
   const by = (reaction: string) =>
     diet.filter((d) => reactionFor(d.efficiency) === reaction).map((d) => d.foodId)
   const foods: StatRow[] = []
@@ -216,10 +215,10 @@ function homeSection(genome: Genome): StatSection {
     ['Likes', 'liked'],
   ] as const) {
     const ids = by(reaction)
-    if (ids.length > 0) foods.push({ kind: 'fact', label, value: named(ids) })
+    if (ids.length > 0) foods.push({ kind: 'goods', label, goods: named(ids) })
   }
   if (foods.length === 0) {
-    foods.push({ kind: 'fact', label: 'Eats', value: named([diet[0].foodId]) })
+    foods.push({ kind: 'goods', label: 'Eats', goods: named([diet[0].foodId]) })
   }
   const needs = [
     `${habitat.areaM2} m²`,
@@ -397,12 +396,14 @@ const UNKNOWN_TILES: StatTile[] = [
 function wouldBeTiles(genome: Genome): StatTile[] {
   const adult = { genome, ageStage: 'adult' as const }
   const units = perMinute(outputPerCycle({ ...adult, happiness: WELL_KEPT }))
+  const { resource } = getCreatureEconomyProfile(genome)
   return [
     { label: 'Worth', value: `🪙 ${creatureValue(adult).toLocaleString('en-US')}` },
     {
       label: 'Would make',
-      value: `${round1(units)} ${getCreatureEconomyProfile(genome).resource}`,
+      value: `${round1(units)} ${resource}`,
       detail: 'a minute, well kept',
+      goods: resource,
     },
   ]
 }

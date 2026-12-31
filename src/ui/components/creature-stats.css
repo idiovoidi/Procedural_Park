@@ -100,6 +100,21 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* Pictures of food and output. */
+.cs-goods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+}
+.cs-goods span {
+  white-space: nowrap;
+}
+.goods-icon {
+  width: 1.3em;
+  height: 1.3em;
+  margin-right: 0.4em;
+  vertical-align: -0.3em;
+}
 .cs-good {
   color: var(--good);
 }

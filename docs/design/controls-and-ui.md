@@ -83,6 +83,8 @@ keeps running, and the figures keep up.
 - **What it tells you:** everything about your own and the lab's. A wild creature, or a friend's
   during a visit, shows only its body, rarity and trust until its species is studied in the codex
   (two photos, or owning one). Food, home, worth, genes and fighting are what studying earns.
+- **Pictures:** foods and what a creature makes have drawn icons (`goods-icons.ts`), not emoji, so they
+  look the same on every device. The food bag, tool belt, food shop, profile and market still use emoji.
 - **Other ways in:** Stats beside each creature in the Ranch Book, which works for one with no pen
   too, and the names of parents and young on the page itself.
 - **The lab:** Grow a new one, on the lab creature's page, swaps it. `X` used to do that alone.
