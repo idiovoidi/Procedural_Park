@@ -26,7 +26,7 @@ Conventions used on every page:
 | [economy.md](economy.md) | Output, resources, the market, creature prices, contracts, silos and auto-sell |
 | [progression.md](progression.md) | Park tiers, map unlocks, the codex and what a player works toward |
 | [expeditions-and-capture.md](expeditions-and-capture.md) | Maps, wild founders, trust, bait, crates and night-only founders |
-| [capture-and-combat.md](capture-and-combat.md) | Throwing crates, the chance they hold, and how wild creatures react |
+| [capture-and-combat.md](capture-and-combat.md) | Crate, net and sleep darts, fighting beside your own creature, how wild ones react, and what comes next |
 | [photos-and-codex.md](photos-and-codex.md) | Photo scoring and rewards, studying species, the codex |
 | [arena.md](arena.md) | Combat stats from the genome, the auto-battle and the ladder |
 | [online-play.md](online-play.md) | Peer-to-peer play: connecting, trades, visits, shared codex, joint breeding, duels |

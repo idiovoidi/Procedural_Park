@@ -24,7 +24,7 @@ panel lists every key; this page groups them by what the player is doing.
 | `B` | food bag |
 | `O` | food store |
 | `L` | drop bait |
-| `Y` | take out a crate; click or `Y` again throws it, right-click puts it away. A trusting creature close by walks in |
+| `Y` | catching kit: click or `Y` again throws, `1` `2` `3` (or `Q`, wheel) pick crate, net or dart, `F` sends your own creature in, `5` swaps it, right-click puts the kit away. A trusting creature close by walks into a crate |
 | `Q` | collect output from the pen you are looking into (or all pens) |
 | `J` | build mode (its own keys are below) |
 | `6` | stock: fill a pen's troughs from the bag |
@@ -62,6 +62,8 @@ Every control has one place.
 - **Top right, small tools:** map, photos, profile, online, saves, settings, help.
 - **Bottom, the tool belt:** what the player does with their hands. Food, Feed, Bait, Crate, Photo,
   then Stock and Collect, then Build.
+- **While the catching kit is out** its own bar takes the belt's place: crate, net, dart, your
+  creature with its strength, swap and done. Every slot can be tapped.
 - **Above the belt:** the wild creature ahead, how far it trusts you and which keys work on it
   right now; or the next step while a park is just starting.
 - **Bottom left:** the pen you are looking into, with its stores and what is wrong in plain words.
@@ -95,8 +97,9 @@ Park (SIL Open Font License, `src/ui/fonts/`). Pictures of food and output stay 
 ## Gamepad and touch
 
 - **Gamepad** (standard layout, `src/systems/input/gamepad.ts`): left stick moves, right stick
-  looks, stick click sprints. A jump, X photo, Y build, LT feed, RT take out and throw a crate, LB bait (and
-  puts the crate away), RB collect;
+  looks, stick click sprints. A jump, X photo, Y build, LT feed, RT takes the catching kit
+  out and throws, LB bait, RB collect (with the kit out: LT sends your creature, RB next tool, LB puts
+  it away);
   D-pad up market, down breeding den, left Ranch Book, right camera mode; Start settings, Back
   map; B uses the globe you are looking at. At the globe: A goes, B steps back, LB, RB or the D-pad
   change world, right stick turns it. In build mode: A place, B remove, X undo, Y leave, LB and RB change piece, D-pad right

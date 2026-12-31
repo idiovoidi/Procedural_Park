@@ -9,6 +9,18 @@ const { PARTNER } = ENCOUNTER
 
 type Owned = Readonly<OwnedCreature>
 
+const worths = new WeakMap<Owned['genome'], number>()
+
+/** fightingWorth, worked out once for each creature: the bar asks every frame. */
+function worthOf(genome: Owned['genome']): number {
+  let worth = worths.get(genome)
+  if (worth === undefined) {
+    worth = fightingWorth(genome)
+    worths.set(genome, worth)
+  }
+  return worth
+}
+
 export interface CompanionDeps {
   scene: THREE.Scene
   /** Everyone the player owns. */
@@ -48,7 +60,7 @@ export class Companion {
     return this.deps
       .owned()
       .filter((c) => c.ageStage === 'adult')
-      .map((c) => ({ c, worth: fightingWorth(c.genome) }))
+      .map((c) => ({ c, worth: worthOf(c.genome) }))
       .sort((a, b) => b.worth - a.worth)
       .slice(0, PARTNER.CHOICES)
       .map(({ c }) => c)
