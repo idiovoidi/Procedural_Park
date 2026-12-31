@@ -36,7 +36,7 @@ Twelve kinds live only here: ray, jellyfish, octopus, squid, nautilus, crab, tur
 plesiosaur, seahorse, eel, anglerfish and a radiodont (a hunter from the oldest seas). Three
 founders in four are one of these, every kind in turn; the rest are the swimmers other maps have too.
 
-- They have ordinary genomes: they breed, eat, work, fight and trade like any other creature. Their
+- They have ordinary genomes: they breed, eat, work, fight and trade like any other creature, and the stats page names their kind. Their
   body plans can't come from any seed that existed before, so wild creatures, shared seeds and saves
   are unchanged. `sea-genome.test.ts` guards that.
 - Each keeps to its own part of the sea and swims its own way: rays glide, squid and nautilus jet,

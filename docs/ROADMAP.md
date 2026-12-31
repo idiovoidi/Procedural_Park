@@ -290,6 +290,7 @@ These change the shape of the game or need an outside service, so they wait for 
 
 - [x] Coraldeep, an underwater world to swim in, with twelve kinds of sea creature and glass tanks
   for them at home (#77)
+- [x] A stats page for the creature in view (`X`), and from the Ranch Book (#68)
 - [x] A holographic globe on the plaza for choosing worlds, and three new ones: Frostveil,
   Cloudreach and the Cinderlands (#71)
 - [x] A soundtrack: music, background, creature voices, train and effects, with volumes and a mute

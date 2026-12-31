@@ -44,6 +44,9 @@ export class TouchManager {
           case 'feed':
             input.pressAction('food.feedCreature')
             break
+          case 'stats':
+            input.pressAction('game.creatureStats')
+            break
           case 'photo':
             input.pressAction('game.takePhoto')
             break

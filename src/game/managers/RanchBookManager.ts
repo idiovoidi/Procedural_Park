@@ -27,6 +27,8 @@ const FOUND: Record<CodexEntry['foundBy'], string> = {
  */
 export class RanchBookManager {
   private systems: GameSystems
+  /** Opens a creature's stats page; set by the game. */
+  public onStats?: (creatureId: string) => void
 
   constructor(systems: GameSystems) {
     this.systems = systems
@@ -39,6 +41,7 @@ export class RanchBookManager {
     book.setCallbacks({
       onMove: (id, penId) => this.move(id, penId),
       onRename: (id) => this.rename(id),
+      onStats: (id) => this.onStats?.(id),
       onOpenCards: () => ui.openSavedCards(),
     })
 

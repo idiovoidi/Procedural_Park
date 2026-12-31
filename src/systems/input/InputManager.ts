@@ -112,7 +112,7 @@ export class InputManager {
     this.addBinding({ action: 'game.speedUp', key: '=', contexts: ['game'], priority: 2 })
     this.addBinding({ action: 'game.speedDown', key: '-', contexts: ['game'], priority: 2 })
     this.addBinding({ action: 'game.speedDown', key: '_', contexts: ['game'], priority: 2 })
-    this.addBinding({ action: 'game.randomizeCreature', key: 'x', contexts: ['game'], priority: 2 })
+    this.addBinding({ action: 'game.creatureStats', key: 'x', contexts: ['game'], priority: 2 })
 
     // UI actions
     this.addBinding({ action: 'ui.toggleGallery', key: 'g', contexts: ['game', 'ui'], priority: 3 })
