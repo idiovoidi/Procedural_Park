@@ -1,25 +1,22 @@
-import { el, type IconName, icon, meter, setMeter, setText } from '@ui/kit'
+import { el, type IconName, icon, meter, setMeter } from '@ui/kit'
+import { TOOLS, TOOLSET, type Tool } from './toolset'
 
-export type Slot = 'crate' | 'net' | 'dart' | 'partner' | 'swap' | 'away'
+export type Slot = Tool | 'partner' | 'swap' | 'away'
 
-/** Drawn to match the icons in ui/kit, which load before this. */
-const NET =
-  '<circle cx="14.5" cy="9.5" r="7"/><path d="M9.5 14.5 2.5 21.5"/><path d="M10 4.5v10"/><path d="M14.5 2.5v14"/><path d="M19 4.5v10"/><path d="M8.5 6h12"/><path d="M7.7 11h13.6"/>'
-const DART =
-  '<path d="M3 21 13 11"/><path d="m11 9 4 4 6-2-3-1 4-4-3 0 0-3-4 4-1-3z"/><path d="M3 21l1-4"/><path d="M3 21l4-1"/>'
+/** Drawn to match the icons in ui/kit. */
 const SWAP =
   '<path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/>'
 
-const SLOTS: ReadonlyArray<{
+interface SlotDef {
   id: Slot
   look: { icon: IconName } | { drawing: string }
   label: string
   key: string
   about: string
-}> = [
-  { id: 'crate', look: { icon: 'crate' }, label: 'Crate', key: '1', about: 'Throw a crate' },
-  { id: 'net', look: { drawing: NET }, label: 'Net', key: '2', about: 'Hold it still for a bit' },
-  { id: 'dart', look: { drawing: DART }, label: 'Dart', key: '3', about: 'Make it drowsy' },
+}
+
+const SLOTS: readonly SlotDef[] = [
+  ...TOOLS.map((id, i) => ({ id, key: String(i + 1), ...TOOLSET[id] })),
   {
     id: 'partner',
     look: { icon: 'paw' },
@@ -27,7 +24,7 @@ const SLOTS: ReadonlyArray<{
     key: 'F',
     about: 'Send your creature in, or call it back',
   },
-  { id: 'swap', look: { drawing: SWAP }, label: 'Swap', key: '5', about: 'Bring someone else' },
+  { id: 'swap', look: { drawing: SWAP }, label: 'Swap', key: '9', about: 'Bring someone else' },
   {
     id: 'away',
     look: { icon: 'check' },
@@ -38,10 +35,9 @@ const SLOTS: ReadonlyArray<{
 ]
 
 export interface KitView {
-  tool: Slot
+  tool: Tool
   /** 0 ready .. 1 just used. */
-  wait: Record<'crate' | 'net' | 'dart', number>
-  cost: Record<'crate' | 'dart', string>
+  wait: (tool: Tool) => number
   partner: { name: string; strength: number; out: boolean; fighting: boolean } | null
 }
 
@@ -79,7 +75,8 @@ export class KitBar {
       )
       if (key) node.append(el('span', 'tb-key', key))
       if (id === 'partner') node.append(this.strength)
-      if (id === 'crate' || id === 'dart') node.append(el('span', 'kb-cost'))
+      const price = id in TOOLSET ? TOOLSET[id as Tool].price : 0
+      if (price > 0) node.append(el('span', 'kb-cost', `🪙 ${price}`))
       node.addEventListener('click', () => onUse(id))
       this.slots.set(id, node)
       this.bar.append(node)
@@ -101,21 +98,17 @@ export class KitBar {
     this.bar.classList.toggle('hidden', view === null)
     this.showOnButton(view?.tool ?? 'crate')
     if (!view) return
-    for (const id of ['crate', 'net', 'dart'] as const) {
-      const slot = this.slots.get(id)
-      slot?.style.setProperty('--wait', `${Math.round(view.wait[id] * 100)}%`)
+    for (const tool of TOOLS) {
+      const slot = this.slots.get(tool)
+      slot?.style.setProperty('--wait', `${Math.round(view.wait(tool) * 100)}%`)
     }
-    const signature = JSON.stringify([view.tool, view.cost, view.partner])
+    const signature = JSON.stringify([view.tool, view.partner])
     if (signature === this.last) return
     this.last = signature
     for (const [id, slot] of this.slots) {
       const on = id === view.tool || (id === 'partner' && view.partner?.fighting === true)
       slot.classList.toggle('active', on)
       slot.setAttribute('aria-pressed', String(on))
-    }
-    for (const id of ['crate', 'dart'] as const) {
-      const cost = this.slots.get(id)?.querySelector('.kb-cost')
-      if (cost) setText(cost, view.cost[id])
     }
     const { partner } = view
     const label = this.slots.get('partner')?.querySelector('.tb-label')

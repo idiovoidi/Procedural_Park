@@ -1,7 +1,8 @@
 /**
  * A wild creature that has been bothered: how much strength it has left, and what it does about
  * it. Shy ones run, curious ones watch, playful ones hop aside, aggressive and territorial ones
- * wind up and charge. At no strength left it lies down for a while; nothing here ever dies.
+ * wind up and charge. At no strength left it lies down for a while: nets, darts and other
+ * creatures only wear it out.
  *
  * It only decides. Whoever owns the creature moves it as `Move` says. No randomness: the same
  * things happening to the same creature lead to the same reaction.

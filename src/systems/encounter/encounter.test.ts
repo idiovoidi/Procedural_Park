@@ -259,7 +259,7 @@ describe('a wild creature', () => {
     expect(Math.abs(s.senses.self.x)).toBeGreaterThan(3)
   })
 
-  it('lies down when worn out, gets up again, and never dies', () => {
+  it('lies down when worn out, and gets up again', () => {
     const s = scene({ temperament: 'curious' })
     const { maxHp } = s.wild.stats
     expect(s.wild.hurt(maxHp * 0.4, s.senses.player, s.senses.self)).toBeCloseTo(maxHp * 0.4)

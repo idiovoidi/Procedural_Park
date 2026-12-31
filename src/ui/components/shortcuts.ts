@@ -37,8 +37,8 @@ const GROUPS: ReadonlyArray<readonly [title: string, keys: Keys]> = [
     [
       ['Click or Y', 'Throw, or shoot'],
       ['1 2 3', 'Crate, net, dart (also Q or the wheel)'],
-      ['F or 4', 'Send your own creature in, or call it back'],
-      ['5', 'Bring another of your creatures'],
+      ['F', 'Send your own creature in, or call it back'],
+      ['9', 'Bring another of your creatures'],
       ['Right-click', 'Put it away'],
     ],
   ],

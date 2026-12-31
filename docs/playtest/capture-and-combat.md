@@ -19,7 +19,7 @@ Have one grown creature and about 200 coins.
 
 1. Take the kit out near a fierce creature (it shows a red "!" and crouches). Stand still: it shoves
    you back and your hands are empty for a moment. Step aside: it runs past and is out of breath.
-2. Let your creature lose. It lies down, goes home, and its bar says how rested it is. `5` brings
+2. Let your creature lose. It lies down, goes home, and its bar says how rested it is. `9` brings
    another.
 3. Feed one until it trusts you, then press `F` at it: yours refuses.
 4. Travel, board the train or start building with the kit out: it is put away and yours goes home.

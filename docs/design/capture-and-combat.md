@@ -3,7 +3,8 @@
 Winning a creature's trust still works as it always did
 ([expeditions-and-capture.md](expeditions-and-capture.md)). This page is the quicker, riskier way:
 one of your own creatures wears the wild one down while you hold it with a net, slow it with sleep
-darts and throw the crate at the right moment. Nobody is ever killed, yours or theirs.
+darts and throw the crate at the right moment. The kit and
+your creature only wear it out; your own never comes to worse than tired.
 
 Code: `src/systems/encounter/` (the rules, no graphics), `src/game/encounter/` (the kit, the
 creature at your side, board, bars and effects, downloaded after the start), `CaptureManager`
@@ -20,10 +21,11 @@ still lets it walk in.) A dotted line shows the flight.
 | `1` | Crate | catches, see below | 25 coins if it holds, 10 if it bursts |
 | `2` | Net | holds a creature 4.5 s, longer for small and tired ones, half as long for huge ones. It can't dodge, hits on it count x1.5, and a crate holds a little better | none, 11 s to gather in (3 s after a miss) |
 | `3` | Sleep dart | takes 4 to 8% of its strength (less for bigger ones) and makes it move and strike at x0.6 for 5 s | 4 coins, 2.2 s to load |
-| `F` or `4` | Your creature | sends it at the wild one in view, or calls it back | none |
-| `5` | Swap | brings the next of your six strongest | none |
+| `F` | Your creature | sends it at the wild one in view, or calls it back | none |
+| `9` | Swap | brings the next of your six strongest | none |
 
-`Q` or the mouse wheel goes to the next tool.
+`Q` or the mouse wheel goes to the next tool. Another tool is one entry in `toolset.ts` (looks, cost,
+reload), a flight in `ENCOUNTER.FLIGHT`, and what its hit does in `Encounter.hits`.
 
 ## Your creature
 
@@ -91,7 +93,8 @@ doesn't mind.
 - **Three crates broken** and it is spooked for a minute: it runs on sight, and the chance is a
   quarter.
 - **Strength** comes from the same body traits as in the [arena](arena.md). At nothing left the
-  creature lies down for 20 seconds, then gets up with a third of it back. It is never killed.
+  creature lies down for 20 seconds, then gets up with a third of it back.
+  These tools stop there; anything that goes further belongs to the tool that does it.
   Left alone for 10 seconds, it recovers 3% a second.
 
 Moods and strength are not saved: a reload starts every wild creature fresh.

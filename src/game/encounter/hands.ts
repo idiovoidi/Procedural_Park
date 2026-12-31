@@ -1,63 +1,52 @@
 import type * as THREE from 'three'
-import { buildFoldedCrate } from './crate'
-import { buildBlowpipe, buildNetInHand } from './tools'
-
-export type Tool = 'crate' | 'net' | 'dart'
-export const TOOLS: readonly Tool[] = ['crate', 'net', 'dart']
+import { TOOLS, TOOLSET, type Tool } from './toolset'
 
 const SOON_S = 0.5
-
-/** Where each is held, right, up and back of the eye, and how it is turned. */
-const HELD: Record<Tool, { at: [number, number, number]; yaw: number; pitch: number }> = {
-  crate: { at: [0.62, -0.42, -1.15], yaw: -0.5, pitch: 0.35 },
-  net: { at: [0.56, -0.16, -1], yaw: 0, pitch: 0.12 },
-  dart: { at: [0.2, -0.17, -0.62], yaw: 0.06, pitch: 0.05 },
-}
 
 /** What the player has in hand, and how long until each tool can be used again. */
 export class Hands {
   public tool: Tool = 'crate'
-  private readonly held: Record<Tool, THREE.Object3D>
-  private readonly waits: Record<Tool, { left: number; whole: number }> = {
-    crate: { left: 0, whole: 1 },
-    net: { left: 0, whole: 1 },
-    dart: { left: 0, whole: 1 },
-  }
+  private readonly held = new Map<Tool, THREE.Object3D>()
+  private readonly waits = new Map<Tool, { left: number; whole: number }>()
 
   constructor(scene: THREE.Scene) {
-    this.held = { crate: buildFoldedCrate(), net: buildNetInHand(), dart: buildBlowpipe() }
-    this.held.crate.scale.setScalar(0.62)
-    for (const thing of Object.values(this.held)) {
+    for (const tool of TOOLS) {
+      const thing = TOOLSET[tool].inHand()
+      thing.scale.setScalar(TOOLSET[tool].held.scale ?? 1)
       thing.visible = false
       thing.traverse((o) => {
         o.castShadow = false
       })
+      this.held.set(tool, thing)
       scene.add(thing)
     }
   }
 
   public update(dt: number): void {
-    for (const wait of Object.values(this.waits)) wait.left = Math.max(0, wait.left - dt)
+    for (const wait of this.waits.values()) wait.left = Math.max(0, wait.left - dt)
+  }
+
+  private left(tool: Tool): number {
+    return this.waits.get(tool)?.left ?? 0
   }
 
   public isReady(tool = this.tool): boolean {
-    return this.waits[tool].left <= 0
+    return this.left(tool) <= 0
   }
 
   /** Close enough to ready that a press now should count. */
   public isSoon(): boolean {
-    return this.waits[this.tool].left < SOON_S
+    return this.left(this.tool) < SOON_S
   }
 
   /** `tool` can't be used for `seconds` (or longer, if it already had to wait longer). */
   public wait(tool: Tool, seconds: number): void {
-    if (seconds > this.waits[tool].left) this.waits[tool] = { left: seconds, whole: seconds }
+    if (seconds > this.left(tool)) this.waits.set(tool, { left: seconds, whole: seconds })
   }
 
   /** 1 just used .. 0 ready. */
   public waitShare(tool: Tool): number {
-    const { left, whole } = this.waits[tool]
-    return left / whole
+    return this.left(tool) / (this.waits.get(tool)?.whole ?? 1)
   }
 
   public next(step: number): void {
@@ -67,11 +56,10 @@ export class Hands {
 
   /** Put the tool in view, or nothing. */
   public show(camera: THREE.Camera | null, clock: number): void {
-    for (const tool of TOOLS) {
-      const thing = this.held[tool]
+    for (const [tool, thing] of this.held) {
       thing.visible = camera !== null && tool === this.tool
       if (!camera || !thing.visible) continue
-      const { at, yaw, pitch } = HELD[tool]
+      const { at, yaw, pitch } = TOOLSET[tool].held
       thing.position
         .set(at[0], at[1] + Math.sin(clock * 2.1) * 0.008, at[2])
         .applyQuaternion(camera.quaternion)

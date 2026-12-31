@@ -29,7 +29,7 @@ Think *Zoo Tycoon* and *Jurassic Park: Operations* — the pride of a thriving p
 ### 1.2 What the game is *not*
 
 - Not primarily a photography game. Photography stays as a supporting tool (§9).
-- Not a combat game first. Catching can include a short scuffle beside one of your own creatures (§10.2), and auto-battling is a late, optional layer (§11). Creatures get worn out, never killed, and trust alone still catches everything.
+- Not a combat game first. Catching can include a short scuffle beside one of your own creatures (§10.2), and auto-battling is a late, optional layer (§11). The catching kit only wears creatures out, your own are never lost, and trust alone still catches everything.
 - Not a server-run MMO. It ships as a static site; sharing is peer-to-peer and file-based (§12).
 
 ### 1.3 Audience and session shape

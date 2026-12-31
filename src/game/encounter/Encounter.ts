@@ -28,13 +28,13 @@ import { type BoardView, CrateBoard } from './board'
 import { bodyOf, middleOf, reachOf, shapeOf } from './body'
 import { Companion, type CompanionDeps } from './Companion'
 import { CrateRound } from './catching'
-import { buildFoldedCrate } from './crate'
 import { EncounterEffects } from './effects'
-import { Hands, TOOLS, type Tool } from './hands'
+import { Hands } from './hands'
 import { KitBar, type Slot } from './kitbar'
 import { type Mark, MarkSprite } from './marks'
 import { FightTags } from './tags'
-import { buildDart, buildFlyingNet, disposeBuilt, NetDrape } from './tools'
+import { disposeBuilt, NetDrape } from './tools'
+import { TOOLS, TOOLSET, type Tool } from './toolset'
 
 const { THROW, KIT, FIGHT, PARTNER, COST, MOOD } = ENCOUNTER
 
@@ -82,12 +82,6 @@ interface Thrown {
   flight: Flight
   mesh: THREE.Object3D
   carry: number
-}
-
-const MISSILE: Record<Tool, () => THREE.Object3D> = {
-  crate: buildFoldedCrate,
-  net: buildFlyingNet,
-  dart: buildDart,
 }
 
 const STATE: Record<Mood, BehaviorState> = {
@@ -209,18 +203,18 @@ export class Encounter {
     // Pressed a moment early: it goes as soon as it can
     this.eager = !hands.isReady() && hands.isSoon()
     if (!hands.isReady()) return
-    const price = tool === 'crate' ? crateCost('holds') : tool === 'dart' ? KIT.DART_COST : 0
+    const { price, paidAs, missile, again, label } = TOOLSET[tool]
     if (deps.coins() < price) {
-      deps.toast(`❌ A ${tool} costs 🪙 ${price}`)
+      deps.toast(`❌ A ${label.toLowerCase()} costs 🪙 ${price}`)
       return
     }
-    if (tool === 'dart') deps.pay(price, 'Sleep dart')
-    const mesh = MISSILE[tool]()
+    if (paidAs) deps.pay(price, paidAs)
+    const mesh = missile()
     deps.scene.add(mesh)
     const flight = this.aim()
     mesh.position.copy(flight.at as THREE.Vector3)
     this.thrown.add({ flight, mesh, carry: 0 })
-    hands.wait(tool, tool === 'dart' ? KIT.DART_AGAIN_S : THROW.COOLDOWN_S)
+    hands.wait(tool, again)
     this.hasThrown = true
   }
 
@@ -240,8 +234,7 @@ export class Encounter {
     if (!this.out) return false
     const n = Number(key)
     if (n >= 1 && n <= TOOLS.length) this.pick(TOOLS[n - 1])
-    else if (n === 4) this.send()
-    else if (n === 5) this.swap()
+    else if (n === 9) this.swap()
     return true
   }
 
@@ -637,64 +630,65 @@ export class Encounter {
       thrown.carry -= THROW.STEP_S
       landing = flyStep(flight, this.deps.groundAt, bodies)
     }
-    const { at, velocity, seconds, what } = flight
+    const { at, what } = flight
+    const { fly, missed, heard, dust } = TOOLSET[what]
     mesh.position.set(at.x, at.y, at.z)
-    if (what === 'crate') mesh.rotation.set(-seconds * 9, seconds * 2.4, 0)
-    else if (what === 'dart') mesh.lookAt(at.x - velocity.x, at.y - velocity.y, at.z - velocity.z)
-    else {
-      // It opens as it goes, spinning
-      mesh.rotation.set(0.25, seconds * 11, 0)
-      mesh.scale.setScalar(Math.min(1, 0.25 + seconds * 2.4))
-    }
+    fly(mesh, flight)
     if (!landing) return
 
     this.drop(thrown)
     const spot = new THREE.Vector3(at.x, at.y, at.z)
-    if (landing.on === 'creature') this.lands(what, landing.target, spot)
-    else {
-      this.effects.dust(spot, what === 'net' ? 0.9 : 0.3, what === 'dart' ? 3 : 10)
-      if (what === 'crate') this.hands.wait('crate', THROW.RETURN_S)
-      if (what === 'net') this.hands.wait('net', KIT.NET_MISSED_S)
-      // It made a noise: whatever is close by looks up
-      const player = this.deps.camera.getPlayerPosition()
-      const heard = what === 'dart' ? 3 : 7
-      for (const [creature, wild] of this.wilds)
-        if (creature.group.position.distanceTo(spot) < heard) wild.startle(player, creature.anchor)
+    if (landing.on === 'creature') {
+      this.hits[what](landing.target, this.wild(landing.target), spot)
+      return
     }
+    this.effects.dust(spot, dust.radius, dust.count)
+    this.hands.wait(what, missed)
+    // It made a noise: whatever is close by looks up
+    const player = this.deps.camera.getPlayerPosition()
+    for (const [creature, wild] of this.wilds)
+      if (creature.group.position.distanceTo(spot) < heard) wild.startle(player, creature.anchor)
   }
 
-  private lands(what: Tool, creature: CreatureInstance, spot: THREE.Vector3): void {
-    const { deps, effects, hands } = this
-    const wild = this.wild(creature)
-    if (what === 'crate') {
+  /** What each tool does to the creature it hits. */
+  private readonly hits: Record<
+    Tool,
+    (creature: CreatureInstance, wild: WildOne, spot: THREE.Vector3) => void
+  > = {
+    crate: (creature, wild, spot) => {
       const chance = this.chance(creature)
       this.nets.get(creature)?.drape.dispose()
       this.nets.delete(creature)
       this.shut?.dispose()
-      this.shut = new CrateRound(deps.scene, effects, creature, wild, chance, this.feet(creature))
-      effects.sparks(spot, 0.7)
-      return
-    }
-    const player = deps.camera.getPlayerPosition()
-    if (what === 'net') {
-      hands.wait('net', KIT.NET_AGAIN_S)
-      effects.dust(this.feet(creature), shapeOf(creature).width / 2, 14)
+      const at = this.feet(creature)
+      this.shut = new CrateRound(this.deps.scene, this.effects, creature, wild, chance, at)
+      this.effects.sparks(spot, 0.7)
+    },
+    net: (creature, wild) => {
+      this.hands.wait('net', KIT.NET_AGAIN_S)
+      this.effects.dust(this.feet(creature), shapeOf(creature).width / 2, 14)
       if (!wild.net()) return
       this.nets.get(creature)?.drape.dispose()
       const drape = new NetDrape(shapeOf(creature))
-      deps.scene.add(drape.group)
+      this.deps.scene.add(drape.group)
       this.nets.set(creature, { drape, age: 0, off: 0 })
-      deps.audio.speak(creature.genome, 'startled', creature.group.position)
-      return
-    }
-    const lost = wild.dart(player, creature.anchor)
-    effects.sparks(spot, 0.3)
+      this.deps.audio.speak(creature.genome, 'startled', creature.group.position)
+    },
+    dart: (creature, wild, spot) => {
+      this.effects.sparks(spot, 0.3)
+      const player = this.deps.camera.getPlayerPosition()
+      this.weakened(creature, wild, wild.dart(player, creature.anchor))
+    },
+  }
+
+  /** The player took `lost` of its strength: the flinch, the number, and what it thinks of that. */
+  private weakened(creature: CreatureInstance, wild: WildOne, lost: number): void {
     if (lost <= 0) return
-    deps.loseTrust(creature, (lost / wild.stats.maxHp) * FIGHT.TRUST_LOST)
+    this.deps.loseTrust(creature, (lost / wild.stats.maxHp) * FIGHT.TRUST_LOST)
     this.flinches.set(creature, FLINCH_S)
     const { x, z, high } = bodyOf(creature)
     const damage = String(Math.max(1, Math.round(lost)))
-    this.tags.pop(damage, 'plain', _tag.set(x, high, z), deps.camera.camera)
+    this.tags.pop(damage, 'plain', _tag.set(x, high, z), this.deps.camera.camera)
   }
 
   private moveNets(dt: number): void {
@@ -795,8 +789,8 @@ export class Encounter {
     const { camera } = this.deps.camera
     const { tool } = hands
     const ready = hands.isReady() && !(tool === 'crate' && this.isBusy())
-    // The blowpipe stays up while the next dart goes in
-    hands.show(ready || tool === 'dart' ? camera : null, this.clock)
+    const { stays, ring: landing, catches } = TOOLSET[tool]
+    hands.show(ready || stays ? camera : null, this.clock)
 
     const flight = this.aim()
     const path = predict(flight.at, _look, this.deps.groundAt, this.bodies(), tool)
@@ -805,21 +799,16 @@ export class Encounter {
       const end = path.points[path.points.length - 1]
       const ring = this.target
         ? { ...this.feet(this.target), radius: Math.max(0.8, bodyOf(this.target).radius * 1.25) }
-        : path.landing.on === 'ground' && tool !== 'dart'
-          ? { ...end, radius: tool === 'net' ? 1 : 0.45 }
+        : path.landing.on === 'ground' && landing > 0
+          ? { ...end, radius: landing }
           : null
       this.arc.show(path, camera.position, ring)
     } else this.arc.hide()
-    this.board.show(this.boardView())
+    this.board.show(this.boardView(catches && !this.isBusy()))
     const who = this.companion.who()
     this.bar.show({
       tool,
-      wait: {
-        crate: hands.waitShare('crate'),
-        net: hands.waitShare('net'),
-        dart: hands.waitShare('dart'),
-      },
-      cost: { crate: `🪙 ${crateCost('holds')}`, dart: `🪙 ${KIT.DART_COST}` },
+      wait: (of) => hands.waitShare(of),
       partner: who && {
         name: who.name,
         strength: Math.round(who.strength * 50) / 50,
@@ -853,11 +842,10 @@ export class Encounter {
     return best ?? this.prey?.creature ?? null
   }
 
-  private boardView(): BoardView {
+  private boardView(aiming: boolean): BoardView {
     const creature = this.focus()
     const wild = creature ? this.wild(creature) : null
     const mood = wild?.getMood() ?? 'calm'
-    const aiming = this.hands.tool === 'crate' && !this.isBusy()
     return {
       creature:
         creature && wild

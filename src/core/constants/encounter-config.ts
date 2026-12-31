@@ -152,7 +152,7 @@ export const ENCOUNTER = {
     ROCKS: 3,
   },
 
-  /** Strength: what a fight wears down. Nothing dies; at nothing left a creature lies down. */
+  /** Strength: what a fight wears down. At nothing left a creature lies down. */
   STRENGTH: {
     /** Seconds without a hit before it starts to recover, and the share it regains a second. */
     REST_S: 10,

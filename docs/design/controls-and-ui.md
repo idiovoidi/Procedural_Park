@@ -24,7 +24,7 @@ panel lists every key; this page groups them by what the player is doing.
 | `B` | food bag |
 | `O` | food store |
 | `L` | drop bait |
-| `Y` | catching kit: click or `Y` again throws, `1` `2` `3` (or `Q`, wheel) pick crate, net or dart, `F` sends your own creature in, `5` swaps it, right-click puts the kit away. A trusting creature close by walks into a crate |
+| `Y` | catching kit: click or `Y` again throws, `1` `2` `3` (or `Q`, wheel) pick crate, net or dart, `F` sends your own creature in, `9` swaps it, right-click puts the kit away. A trusting creature close by walks into a crate |
 | `Q` | collect output from the pen you are looking into (or all pens) |
 | `J` | build mode (its own keys are below) |
 | `6` | stock: fill a pen's troughs from the bag |
