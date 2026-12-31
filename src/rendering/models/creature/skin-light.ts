@@ -22,6 +22,7 @@ varying vec4 vBody;
 uniform vec3 uStrand;
 uniform float uSoftness;
 varying vec3 vStrand;
+varying vec3 vInto;
 #endif
 `
 
@@ -45,6 +46,10 @@ vBody = light;
  * it is out in the open, so the sun comes through. The same step softens where shade begins.
  */
 export const LIGHT_VERTEX_SHADOW = /* glsl */ `
+#if CREATURE_LIGHT > 0
+// The line of sight, turned the way the creature is
+vInto = (vec4(mvPosition.xyz, 0.0) * modelViewMatrix).xyz;
+#endif
 #if CREATURE_LIGHT > 0 && defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
 {
   mat4 cM = directionalShadowMatrix[0];
@@ -61,6 +66,7 @@ varying vec4 vBody;
 uniform vec4 uTouch;
 uniform vec4 uTouch2;
 varying vec3 vStrand;
+varying vec3 vInto;
 #endif
 `
 
@@ -98,7 +104,7 @@ void RE_Direct_Creature(const in IncidentLight directLight, const in vec3 geomet
   vec3 l = directLight.direction;
   float side = dot(geometryNormal, l);
   float nl = saturate(side);
-  float nv = saturate(dot(geometryNormal, geometryViewDir)) + 1e-4;
+  float nv = clamp(dot(geometryNormal, geometryViewDir), 1e-4, 1.0);
   vec3 h = normalize(l + geometryViewDir);
   float vh = saturate(dot(geometryViewDir, h));
   float edge = pow(1.0 - vh, 5.0);
@@ -126,10 +132,10 @@ void RE_Direct_Creature(const in IncidentLight directLight, const in vec3 geomet
     float t2 = dot(normalize(cStrandDir - geometryNormal * (0.16 - cShift)), h);
     float s1 = pow(max(1.0 - t1 * t1, 0.0), 14.0);
     float s2 = pow(max(1.0 - t2 * t2, 0.0), 5.0);
-    shine += cHair * lit * (0.03 * s1 + 0.055 * s2 * cGemColor);
+    shine += cHair * lit * (0.05 * s1 + 0.085 * s2 * cGemColor);
   }
   // Fine hairs at the edge, brightest with the light behind them
-  shine += cFuzz * rim * rim * (0.3 * saturate(side + 0.3) + 1.6 * ahead4 * rim) * RECIPROCAL_PI;
+  shine += cFuzz * rim * sqrt(rim) * (0.28 * saturate(side + 0.35) + 2.6 * ahead * ahead * saturate(side + 0.75) * rim) * RECIPROCAL_PI;
   if (cGem > 0.0) {
     // A face inside sends the light back out, coloured by the stone it went through
     float glint = pow(saturate(dot(reflect(-l, cInside), geometryViewDir)), 22.0);
@@ -155,11 +161,15 @@ void RE_IndirectSpecular_Creature(const in vec3 radiance, const in vec3 irradian
   vec2 fab = DFGApprox(geometryNormal, geometryViewDir, material.roughness);
   vec3 off = (material.specularColor * fab.x + fab.y) * (1.0 - 0.5 * cHair);
   vec3 bounce = reflect(-geometryViewDir, geometryNormal);
-  vec3 shine = radiance * off * seen * cFrom(bounce, material.roughness);
+  // One look at the sky picture does for both layers: the sharp one if there is a clear coat
+  // (LIGHT_FRAGMENT_SKY), and then the rough one under it makes do with the overall light
+  vec3 shine = cClear > 0.0
+    ? irradiance * RECIPROCAL_PI * cFrom(geometryNormal, 0.9) * off * cOpen
+    : radiance * off * seen * cFrom(bounce, material.roughness);
   #ifdef USE_ENVMAP
   if (cClear > 0.0) {
     float f = (0.04 + 0.96 * pow(1.0 - nv, 5.0)) * cClear;
-    shine = shine * (1.0 - f) + cTint * f * getIBLRadiance(geometryViewDir, geometryNormal, cClearRough) * cFrom(bounce, cClearRough)
+    shine = shine * (1.0 - f) + cTint * f * radiance * cFrom(bounce, cClearRough)
       * computeSpecularOcclusion(nv, cOpen, cClearRough);
   }
   if (cGem > 0.0) {
@@ -226,18 +236,19 @@ export const LIGHT_FRAGMENT_SETUP = /* glsl */ `
   cInside = normal;
 
   if (stuff > 0.83) {
-    // Cut stone: dark until light finds a way through, with other faces deep inside
-    vec3 cell = cCells(vRest / uSize * 5.5);
-    vec3 cut = cHash3(vec3(cell.z * 91.0, 7.0, 3.0)) - 0.5;
-    cInside = normalize(normal + cut * 1.5);
-    cGem = 0.55 + 0.4 * (cut.x + 0.5);
-    cGemColor = deep * 1.3 + base * 0.2;
-    material.diffuseColor = deep * (0.45 + 0.35 * (cut.y + 0.5)) + base * 0.12;
+    // Cut stone: under a polished face, others lie deep inside, and shift as you walk past
+    vec3 c = cCells((vRest / uSize + normalize(vInto) * 0.1) * 5.0);
+    vec3 cut = cHash3(vec3(c.z * 91.0, 7.0, 3.0));
+    float crack = 1.0 - smoothstep(0.0, 0.05, c.y - c.x);
+    cInside = normalize(normal * 0.8 + (cut - 0.5) * 2.2);
+    cGem = 0.35 + 0.65 * cut.x;
+    cGemColor = mix(base, vec3(most), 0.2);
+    material.diffuseColor = base * (0.42 + 0.66 * cut.y + 0.2 * crack);
     cClear = 1.0;
-    cClearRough = 0.08;
-    cSoft = vec3(0.4);
-    cThrough = deep * 0.4;
-    material.roughness = 0.3;
+    cClearRough = 0.07;
+    cSoft = vec3(0.3);
+    cThrough = mix(base, deep, 0.5) * (0.15 + 0.3 * cut.z + 0.12 * crack);
+    material.roughness = 0.4;
   } else if (stuff > 0.5) {
     // Eyes: a wet window over a coloured bowl
     material.roughness = 0.5;
@@ -269,33 +280,51 @@ export const LIGHT_FRAGMENT_SETUP = /* glsl */ `
     // Each strand sits at its own angle, which breaks the shine into streaks
     vec3 q = uLay * (vRest / uSize + uMiddle) * (uSkin == 1 ? vec3(6.5, 6.5, 0.7) : vec3(4.0, 4.0, 0.6));
     float fade = 1.0 - smoothstep(0.35, 1.1, length(fwidth(q)));
-    float strand = (cNoise(q) - 0.5) * fade;
-    cShift = strand * 0.4;
-    material.diffuseColor *= 1.0 + strand * 0.35 * grain;
-    cFuzz = (deep * 0.6 + base * 0.6) * (uSkin == 1 ? 1.0 : 0.45);
+    float strand = fade > 0.0 ? (cNoise(q) - 0.5) * fade : 0.0;
+    cShift = strand * 0.55;
+    material.diffuseColor *= 0.95 + strand * 0.6 * grain;
+    cFuzz = mix(base, vec3(most), 0.45) * (uSkin == 1 ? 1.5 : 0.6);
     material.roughness = 0.8;
   } else if (uSkin == 2) {
     // Scales: polished in the middle, dull in the gaps, no two alike
     float plate = saturate(cHeight * 5.0);
     float own = fract(cPlate * 7.31);
-    material.roughness = mix(0.78, mix(0.38, 0.56, own), plate * saturate(grain * 1.4));
-    cClear = plate * grain * (0.35 + 0.25 * own);
-    cClearRough = 0.24 + 0.14 * own;
+    material.roughness = mix(0.8, mix(0.4, 0.55, own), plate * saturate(grain * 1.4));
+    cClear = plate * saturate(grain * 1.3) * (0.7 + 0.3 * own);
+    cClearRough = 0.2 + 0.12 * own;
     cSoft *= 0.45;
   } else {
     // Bare skin: oily in patches, or wet all over
-    float patchy = cNoise(vRest / uSize * 6.0);
+    #if CREATURE_LIGHT > 1
+      float patchy = cNoise(vRest / uSize * 6.0);
+    #else
+      float patchy = 0.5;
+    #endif
     material.roughness = mix(0.5 + 0.18 * patchy, 0.42, wet);
     // Insects are polished all over
     float hard = vCoat.y * smoothstep(0.0, 0.3, uTouch2.x);
     cClear = max(max(wet, vCoat.y * 0.7), min(hard * 2.0, 1.0));
-    cClearRough = mix(0.34, 0.16 + 0.1 * patchy, max(wet, min(hard * 2.0, 1.0)));
+    cClearRough = mix(0.34, 0.12 + 0.12 * patchy, max(wet, min(hard * 2.0, 1.0)));
     cSoft *= 1.0 - 0.6 * hard;
-    cFuzz = base * 0.25 * (1.0 - cClear);
+    // Water darkens skin and deepens its colour; a cloudy body is palest at its thin edge
+    material.diffuseColor *= mix(vec3(1.0), mix(vec3(0.95), deep / max(base, 1e-3), 0.45), wet) * (1.0 - 0.2 * cMilky);
+    cFuzz = base * (0.25 * (1.0 - cClear) + 1.3 * cMilky);
   }
   material.roughness = min(material.roughness + geometryRoughness, 1.0);
   cClearRough = min(cClearRough + geometryRoughness, 1.0);
 }
+#endif
+`
+
+/** In place of `lights_fragment_maps`: the sky's soft light, and its reflection. */
+export const LIGHT_FRAGMENT_SKY = /* glsl */ `
+#if CREATURE_LIGHT > 0
+  #if defined(USE_ENVMAP) && defined(ENVMAP_TYPE_CUBE_UV)
+    iblIrradiance += getIBLIrradiance(geometryNormal);
+    radiance += getIBLRadiance(geometryViewDir, geometryNormal, cClear > 0.0 ? cClearRough : material.roughness);
+  #endif
+#else
+  #include <lights_fragment_maps>
 #endif
 `
 

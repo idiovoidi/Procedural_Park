@@ -15,6 +15,7 @@ import {
   LIGHT_FRAGMENT_LOW,
   LIGHT_FRAGMENT_MODEL,
   LIGHT_FRAGMENT_SETUP,
+  LIGHT_FRAGMENT_SKY,
   LIGHT_VERTEX_HEAD,
   LIGHT_VERTEX_SHADOW,
   LIGHT_VERTEX_STRAND,
@@ -174,7 +175,7 @@ float cGrain(out float shade) {
   shade = 0.0;
   if (uSkin == 0) {
     float fade = 1.0 - smoothstep(0.25, 0.9, length(fwidth(p * 30.0)));
-    float n = cNoise(p * 14.0) * 0.6 + cNoise(p * 30.0) * 0.4 - 0.5;
+    float n = fade > 0.0 ? cNoise(p * 14.0) * 0.6 + cNoise(p * 30.0) * 0.4 - 0.5 : 0.0;
     shade = n * 0.16 * fade;
     return n * 0.2 * fade;
   }
@@ -184,7 +185,8 @@ float cGrain(out float shade) {
     // Fur: strands along the coat, gathered in tufts that lighten toward their tips
     vec3 s = q * vec3(2.4, 2.4, 2.1);
     float fade = 1.0 - smoothstep(0.3, 1.1, length(fwidth(s)));
-    float n = cNoise(s) * 0.6 + cNoise(s * vec3(2.3, 2.3, 1.7)) * 0.4 - 0.5;
+    // Far away the strands are finer than a pixel
+    float n = fade > 0.0 ? cNoise(s) * 0.6 + cNoise(s * vec3(2.3, 2.3, 1.7)) * 0.4 - 0.5 : 0.0;
     float far = 1.0 - smoothstep(0.35, 1.2, length(fwidth(q)));
     shade = n * 0.5 * fade + (cNoise(p * 7.0) - 0.5) * 0.12;
     if (far <= 0.0) return 0.0;
@@ -218,7 +220,12 @@ float cGrain(out float shade) {
   float edge = smoothstep(0.0, 0.13, gap);
   float lie = clamp(0.5 + cToCell.z * 0.8, 0.0, 1.0);
   shade = ((edge - 0.8) * 0.4 + (cNoise(p * 60.0) - 0.5) * 0.12) * fade + soft;
-  return edge * (0.16 + lie * 0.1) * fade;
+  float height = edge * (0.16 + lie * 0.1);
+  #if CREATURE_LIGHT > 0
+    // Each one is a little domed, so each catches the light in its own place
+    height -= c.x * c.x * 0.55;
+  #endif
+  return height * fade;
 }
 `
 
@@ -292,7 +299,9 @@ export function injectCoat(shader: { vertexShader: string; fragmentShader: strin
     begin_vertex: VERTEX_BODY,
     shadowmap_vertex: LIGHT_VERTEX_SHADOW,
   })
-  shader.fragmentShader = insert(shader.fragmentShader, {
+  const sky = '#include <lights_fragment_maps>'
+  if (!shader.fragmentShader.includes(sky)) throw new Error(`creature skin: shader has no ${sky}`)
+  shader.fragmentShader = insert(shader.fragmentShader.replace(sky, LIGHT_FRAGMENT_SKY), {
     common: level + FRAGMENT_HEAD + LIGHT_FRAGMENT_HEAD,
     lights_physical_pars_fragment: LIGHT_FRAGMENT_MODEL,
     color_fragment: FRAGMENT_COLOR,
