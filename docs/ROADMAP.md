@@ -100,6 +100,13 @@ together as #42.
   genomes all grow, walking feet stay down (`model.test.ts`, `field.test.ts`); a creature is one
   skinned mesh (`builder.test.ts`); hand test in `docs/playtest/organic-creatures.md`.
 
+- [x] **Sculpted skin and grown shells.** (#67) Scales, feathers, fur tufts and folds are
+  sculpted into the skin's distance field, and armour and insect shells grow out of it in layers.
+  Details, costs and weak spots are in `docs/design/creatures.md`, "How a body is built".
+  Verify: the skin stays closed, the same genome grows the same body, and a far creature draws the
+  plain one (`relief.test.ts`, `model.test.ts`, `builder.test.ts`); hand test in
+  `docs/playtest/sculpted-skin.md`.
+
 - [ ] **Shell fur on by default?** Needs a look on a real graphics card (`docs/playtest/shell-fur.md`):
   if the frame time holds with a few furry creatures close by, tie it to Graphics: High or turn
   it on for everyone; if not, drop it.
