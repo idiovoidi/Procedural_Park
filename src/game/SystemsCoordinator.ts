@@ -10,6 +10,7 @@ import {
   BuildModeManager,
   CaptureManager,
   CreatureManager,
+  EmployeeManager,
   KinlandsManager,
   MultiplayerManager,
   RailwayManager,
@@ -44,7 +45,7 @@ import {
   unlocksBetween,
 } from '@systems/progression'
 import { Roster } from '@systems/roster'
-import { BreedersAssistant, StaffSystem } from '@systems/staff'
+import { BreedersAssistant, JOB_FEATURE, levelCap, StaffSystem } from '@systems/staff'
 import { createStateSyncHelpers, type GameStateType, IntegratedStateManager } from '@systems/state'
 import { MAP_SIZE, WATER_LEVEL } from '@systems/terrain/terrain-height'
 import { DebugPanel } from '@ui/debug'
@@ -90,7 +91,7 @@ export interface GameSystems {
   market: MarketSystem
   /** Sells output by itself above a price floor, once an auto-sell valve is built. */
   autoSell: AutoSeller
-  /** Keepers who do a pen's routine chores for a wage. */
+  /** Employees who look after the creatures for a wage. */
   staff: StaffSystem
   /** Breeders' assistants who pick pairs and start breeds toward a target. */
   assistant: BreedersAssistant
@@ -114,6 +115,8 @@ export interface GameSystems {
   capture: CaptureManager
   /** The owned creatures drawn wandering inside their pens. */
   residents: ResidentManager
+  /** The people who work here, drawn on their rounds. */
+  employees: EmployeeManager
 }
 
 export class SystemsCoordinator {
@@ -279,7 +282,8 @@ export class SystemsCoordinator {
       wallet: currencyManager,
       bag: foodManager,
       prices: (id) => getStoreItem(id)?.price,
-      lock: () => tierLockReason('keepers', tier.getIndex()),
+      lock: (job) => tierLockReason(JOB_FEATURE[job], tier.getIndex()),
+      levelCap: () => levelCap(tier.getIndex()),
     })
     simClock.onTick((tick) => staff.tick(tick))
     // Ticks after breeding, so dens that hatched this tick are free for the assistant
@@ -292,11 +296,15 @@ export class SystemsCoordinator {
     simClock.onTick((tick) => assistant.tick(tick))
     const contracts = new ContractBoard(roster, currencyManager, GAME_CONFIG.WORLD_SEED)
     simClock.onTick((tick) => contracts.tick(tick))
+    // Groomed creatures' goods, and creatures a vet looks after, are worth more to buyers
+    const valueBonus = (id: string) => staff.getValueBonus(id)
+    market.setBonuses({ goods: () => staff.getPriceBonus(), creature: valueBonus })
+    contracts.setCreatureBonus(valueBonus)
 
     // The park tier is checked once a feeding cycle, after everything else has run
     simClock.onTick((tick) => {
       if (tick % GAME_CONFIG.ECONOMY.FEED_CYCLE_TICKS !== 0) return
-      tier.update(readParkStats({ currency: currencyManager, roster, codex, grid: park }))
+      tier.update(readParkStats({ currency: currencyManager, roster, codex, grid: park, staff }))
       // New contracts ask for more as the park grows
       contracts.setLevel(tier.getIndex())
     })
@@ -352,6 +360,16 @@ export class SystemsCoordinator {
       heightAt: (x, z) => sceneManager.terrainSystem.getFloorHeightAt(x, z),
     })
 
+    const employees = new EmployeeManager({
+      scene: sceneManager.scene,
+      camera: cameraController,
+      grid: park,
+      roster,
+      residents,
+      staff,
+      heightAt: (x, z) => sceneManager.terrainSystem.getFloorHeightAt(x, z),
+    })
+
     // Store all systems
     this.systems = {
       scene: sceneManager,
@@ -391,6 +409,7 @@ export class SystemsCoordinator {
       build,
       capture,
       residents,
+      employees,
     }
 
     // The train runs by itself, minding whoever is on the line. Until it is here, the rider waits

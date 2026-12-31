@@ -183,11 +183,22 @@ export class ContractBoard {
   /** Park tier index; new contracts are posted for it. */
   private level = 0
   private listeners = new Set<Listener>()
+  private creatureBonus: (creatureId: string) => number = () => 0
 
   constructor(roster: Roster, purse: CoinPurse, baseSeed: number) {
     this.roster = roster
     this.purse = purse
     this.baseSeed = baseSeed
+  }
+
+  /** How much more a buyer pays for a creature (0.1 = 10%), from the vet who looks after it. */
+  public setCreatureBonus(bonus: (creatureId: string) => number): void {
+    this.creatureBonus = bonus
+  }
+
+  /** What a contract pays for one of the player's creatures. */
+  public rewardFor(contract: Pick<Contract, 'reward'>, creatureId: string): number {
+    return Math.round(contract.reward * (1 + this.creatureBonus(creatureId)))
   }
 
   /** The park tier index (0 = Settler) that new contracts are posted for. */
@@ -237,12 +248,13 @@ export class ContractBoard {
       return { ok: false, reason: 'That creature does not fit the request' }
     }
 
+    const reward = this.rewardFor(contract, creatureId)
     this.roster.remove(creatureId)
-    this.purse.addMoney(contract.reward, `Contract ${contract.id}`)
+    this.purse.addMoney(reward, `Contract ${contract.id}`)
     this.slots[contract.slot] = null
     this.refillAt[contract.slot] = this.now + C.REPLACE_DELAY_TICKS
     this.notify()
-    return { ok: true, reward: contract.reward, creatureName: creature.name, contract }
+    return { ok: true, reward, creatureName: creature.name, contract }
   }
 
   /** Call once per economy tick. */

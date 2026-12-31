@@ -15,6 +15,7 @@ export { CareSystem, reactionFor } from './CareSystem'
 export {
   BUY_CYCLES_AHEAD,
   type FoodBag,
+  keepStocked,
   STOCK_MIN_EFFICIENCY,
   type StockResult,
   type StoreShelf,

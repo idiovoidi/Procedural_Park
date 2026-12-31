@@ -37,7 +37,10 @@ const WELL_KEPT = 75
 /** How many young are named before "and 3 more". */
 const YOUNG_NAMED = 4
 
-type Known = Pick<GameSystems, 'roster' | 'park' | 'breeding' | 'codex' | 'capture' | 'creatures'>
+type Known = Pick<
+  GameSystems,
+  'roster' | 'park' | 'breeding' | 'codex' | 'capture' | 'creatures' | 'market'
+>
 
 /** The page for a creature, or null once it is gone (sold or crated). */
 export function creatureStatsView(
@@ -180,7 +183,7 @@ function ownedView(
     genome,
     bars: [care('Fed', c.fullness), care('Mood', c.happiness), care('Trust', c.trust)],
     tiles: [
-      { label: 'Worth', value: `🪙 ${creatureValue(c).toLocaleString('en-US')}` },
+      { label: 'Worth', value: `🪙 ${systems.market.priceOf(c).toLocaleString('en-US')}` },
       units > 0
         ? { label: 'Makes', value: `${round1(units)} ${makes}`, detail: 'a minute', goods: makes }
         : { label: 'Makes', value: 'Nothing', detail: pen ? 'too hungry' : 'needs a closed pen' },

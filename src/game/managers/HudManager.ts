@@ -88,6 +88,7 @@ export class HudManager {
         : (this.atGlobe() ??
             this.shopkeeper.getPrompt() ??
             this.atStone() ??
+            this.systems.employees.getPrompt() ??
             this.creatureAhead() ??
             this.hint())
     )

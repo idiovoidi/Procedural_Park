@@ -33,11 +33,11 @@ rewards ([economy.md](economy.md#contracts)). Numbers: `GAME_CONFIG.TIER_UNLOCKS
 |---|---|
 | Settler | Greenwood, Frostveil, pens, troughs, hoppers, bins, farms, dens, the arena |
 | Keeper | the Saltmarsh and Cloudreach maps; hiring keepers |
-| Curator | the Glimmer Caves map; resource silos and auto-sell valves |
-| Director | the Cinderlands map; hiring breeders' assistants; harder, richer contracts |
-| Legend | a fifth contract on the board; the hardest, richest contracts |
+| Curator | the Glimmer Caves map; resource silos and auto-sell valves; hiring groomers |
+| Director | the Cinderlands map; hiring vets and breeders' assistants; harder, richer contracts |
+| Legend | a fifth contract on the board; training employees with no top level; the hardest, richest contracts |
 
-- Only new purchases are gated. A keeper or assistant already hired, a silo or valve already
+- Only new purchases are gated. An employee or assistant already hired, a silo or valve already
   built, or a map already unlocked stays usable whatever a save's tier, so old saves lose nothing.
 - The tier-up toast lists what just opened, and the Ranch Book's Park tab says what the next tier
   opens. A locked build piece shows a 🔒 on the build bar and says which tier opens it.
@@ -73,15 +73,16 @@ species count toward tiers. See [photos-and-codex.md](photos-and-codex.md).
 1. Fill pens and get a steady income (Settler to Keeper).
 2. Unlock the maps and gather founders of every archetype (Keeper to Curator).
 3. Breed toward contracts and climb rarity (Curator to Director).
-4. Collect 60 species and a 110,000 net worth (Legend).
-5. Optional: clear the arena ladder, trade and breed with a friend.
+4. Hire and train a team that runs the park's chores (Curator onward).
+5. Collect 60 species and a 110,000 net worth (Legend).
+6. Optional: clear the arena ladder, trade and breed with a friend.
 
 ## Open questions
 
 - ~~A contract for a crystalline creature could not be met from a map before Curator.~~ Frostveil
   now gives crystalline founders from the start. Watch whether that makes early contracts too easy.
-- Nothing comes after Legend. Endless contracts are the GDD's answer; a prestige, a second park,
-  or seasonal goals are other options.
+- After Legend there is employee training with no top level ([employees.md](employees.md)) and endless
+  contracts. A prestige, a second park, or seasonal goals are other options.
 - The 60-species goal relies on breeding new species, since the hub and six other maps hold
   300 wild creatures. Is "collect species" a goal players will see and want, without a codex completion
   reward?

@@ -289,6 +289,8 @@ These change the shape of the game or need an outside service, so they wait for 
 ## Done since M7
 
 - [x] The Kinlands: a world whose creatures camp, spread and evolve by natural selection (#74)
+- [x] Park employees: keepers, groomers and vets who walk the park and work, with levels to train and no
+  top level at Legend (#73)
 - [x] A shopkeeper at the food store, and the figure other people in the park can be made from (#72)
 - [x] A stats page for the creature in view (`X`), and from the Ranch Book (#68)
 - [x] A holographic globe on the plaza for choosing worlds, and three new ones: Frostveil,
