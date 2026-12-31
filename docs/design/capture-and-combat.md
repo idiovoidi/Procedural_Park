@@ -94,7 +94,7 @@ doesn't mind.
   quarter.
 - **Strength** comes from the same body traits as in the [arena](arena.md). At nothing left the
   creature lies down for 20 seconds, then gets up with a third of it back.
-  These tools stop there; anything that goes further belongs to the tool that does it.
+  These tools stop there; [weapons](weapons.md) can go further.
   Left alone for 10 seconds, it recovers 3% a second.
 
 Moods and strength are not saved: a reload starts every wild creature fresh.

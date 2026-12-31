@@ -9,6 +9,8 @@ describe('readMark', () => {
       words: 'Needs 40 coins',
     })
     expect(readMark('🧺 Collected 12').words).toBe('Collected 12')
+    expect(readMark('🌸 It is gone').icon).toBe('plant')
+    expect(readMark('🐾 That one belongs to a park').icon).toBe('paw')
   })
 
   it('leaves plain words and coins alone', () => {

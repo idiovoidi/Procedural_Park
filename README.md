@@ -111,7 +111,7 @@ Press **H** in game for the full list.
 - **B** - Food inventory
 - **O** - Food shop
 - **L** - Put down bait
-- **Y** - Catching kit: **1** crate, **2** net, **3** sleep dart, click (or **Y**) throws, **F** sends
+- **Y** - Catching kit: **1** crate, **2** net, **3** sleep dart, **4** to **7** your weapons, **8** the weapon rack, click (or **Y**) throws, **F** sends
   one of your own creatures in, right-click puts it away. A creature that trusts you and stands close
   walks into a crate by itself
 - **Q** - Collect output from pens

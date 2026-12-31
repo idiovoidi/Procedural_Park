@@ -2,18 +2,20 @@
  * A wild creature that has been bothered: how much strength it has left, and what it does about
  * it. Shy ones run, curious ones watch, playful ones hop aside, aggressive and territorial ones
  * wind up and charge. At no strength left it lies down for a while: nets, darts and other
- * creatures only wear it out.
+ * creatures only wear it out. A weapon can go on from there, and then it dies.
  *
  * It only decides. Whoever owns the creature moves it as `Move` says. No randomness: the same
  * things happening to the same creature lead to the same reaction.
  */
 
 import { ENCOUNTER } from '@core/constants/encounter-config'
+import { WEAPONS } from '@core/constants/weapon-config'
 import { type CombatStats, deriveCombatStats } from '@systems/arena'
 import type { Genome } from '@systems/creatures/genome'
 import type { CatchState } from './chance'
 
 const { MOOD, STRENGTH, FIGHT, KIT } = ENCOUNTER
+const { DEATH } = WEAPONS
 
 export type Mood =
   /** Busy with its own things. */
@@ -33,6 +35,8 @@ export type Mood =
   | 'wornOut'
   /** Shut in a crate. */
   | 'crated'
+  /** Hit once too often. */
+  | 'dead'
 
 export interface Spot {
   x: number
@@ -84,6 +88,7 @@ export type WildEvent =
   | 'bumped'
   | 'dodged'
   | 'wornOut'
+  | 'died'
   | 'gotUp'
   | 'settled'
 
@@ -130,6 +135,9 @@ export class WildOne {
   private breakouts = 0
   private spooked = 0
   private drowsy = 0
+  /** While it lies worn out: for how long already, and what is left before a weapon kills it. */
+  private lying = 0
+  private life = 1
   private strikeIn = 0
   private lunge = 0
   private foe: Foe | null = null
@@ -205,7 +213,46 @@ export class WildOne {
   }
 
   private canBeHurt(): boolean {
-    return this.mood !== 'crated' && this.mood !== 'wornOut'
+    return this.mood !== 'crated' && this.mood !== 'wornOut' && this.mood !== 'dead'
+  }
+
+  /**
+   * A weapon hits it. Like `hurt` while it stands; once it lies worn out (and a moment has passed,
+   * so a shot already on its way doesn't count) it goes on to its life, and can die.
+   */
+  public strike(damage: number, from: Spot, self: Spot): number {
+    if (this.mood !== 'wornOut') return this.hurt(damage, from, self)
+    if (!this.isMortal() || !Number.isFinite(damage) || damage <= 0) return 0
+    const { maxHp } = this.stats
+    const before = this.life
+    this.life = Math.max(0, before - damage / (maxHp * DEATH.LIFE))
+    // Being hit keeps it down
+    this.timer = Math.max(this.timer, STRENGTH.WORN_OUT_S / 2)
+    if (this.life <= 0) {
+      this.mood = 'dead'
+      this.events.push('died')
+    }
+    return (before - this.life) * maxHp * DEATH.LIFE
+  }
+
+  /** The next hit of a weapon goes to its life. */
+  public isMortal(): boolean {
+    return this.mood === 'wornOut' && this.lying >= DEATH.MERCY_S
+  }
+
+  /** What is left of it once it is worn out, 0..1. */
+  public getLife(): number {
+    return this.life
+  }
+
+  /** Something knocked the wind out of it: it stands there, open to anything, for a while. */
+  public stagger(seconds: number): void {
+    if (this.canBeHurt() && this.mood !== 'netted') this.enter('winded', seconds)
+  }
+
+  /** A bang nearby. The fierce come for whoever made it, everyone else runs. */
+  public alarm(from: Spot, self: Spot): void {
+    if (this.mood === 'calm' || this.mood === 'wary') this.react(from, self)
   }
 
   /** A net lands on it. False if there is nothing to hold. */
@@ -242,7 +289,10 @@ export class WildOne {
       this.flee(player, self, MOOD.FLEE_S * 1.6)
       return
     }
-    if (this.strength <= 0) this.strength = this.stats.maxHp * STRENGTH.GETS_UP_WITH
+    if (this.strength <= 0) {
+      this.life = 1
+      this.strength = this.stats.maxHp * STRENGTH.GETS_UP_WITH
+    }
     this.react(player, self)
   }
 
@@ -272,6 +322,9 @@ export class WildOne {
       case 'crated':
         return { heading: s.facing, pace: 0, face: s.facing, crouch: 0.3, tired: 0 }
 
+      case 'dead':
+        return { heading: s.facing, pace: 0, face: s.facing, crouch: 1, tired: 1 }
+
       case 'calm':
         this.regain(dt)
         if (s.foe && between(s.self, s.foe) < FIGHT.NOTICE_M) this.react(s.foe, s.self)
@@ -282,7 +335,9 @@ export class WildOne {
         crouch = 1
         tired = 1
         face = s.facing
+        this.lying += dt
         if (this.timer <= 0) {
+          this.life = 1
           this.strength = this.stats.maxHp * STRENGTH.GETS_UP_WITH
           this.sinceHurt = 0
           this.events.push('gotUp')
@@ -486,6 +541,9 @@ export class WildOne {
     this.mood = mood
     this.timer = seconds
     if (mood !== 'fleeing' && mood !== 'charging') this.pace = 0
-    if (mood === 'wornOut') this.events.push('wornOut')
+    if (mood === 'wornOut') {
+      this.lying = 0
+      this.events.push('wornOut')
+    }
   }
 }
