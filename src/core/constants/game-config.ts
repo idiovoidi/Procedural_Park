@@ -4,6 +4,19 @@ export const GAME_CONFIG = {
   CREATURE_COUNT: 60,
   WORLD_SEED: 1337,
 
+  /** The shopkeeper at the food store. Distances from where they stand. */
+  SHOPKEEPER: {
+    NAME: 'Marlow',
+    /** How near before they look up and wave, and how far before they would wave again. */
+    NOTICE_RANGE_M: 11,
+    FORGET_RANGE_M: 22,
+    /** How near to be served. */
+    SERVE_RANGE_M: 4.8,
+    /** The close-up body is used this near, and nothing is drawn past the last. */
+    NEAR_RANGE_M: 8,
+    SEEN_RANGE_M: 110,
+  },
+
   /**
    * Expedition maps (GDD 10). The hub is the home map and is always open. Each expedition has
    * its own terrain seed and wild founders: `archetypeLean` is how likely each archetype is to
@@ -112,6 +125,26 @@ export const GAME_CONFIG = {
         unlock: { coins: 1400, ownedSpecies: 6, tier: 'keeper' },
       },
       {
+        id: 'kinlands',
+        name: 'Kinlands',
+        description:
+          'Five regions where wild creatures evolve, camp and spread while you are away.',
+        biome: 'kinlands',
+        seed: 7707,
+        // Its creatures come from the living world (src/systems/evolution), not from this seed
+        evolving: true,
+        wildCount: 0,
+        archetypeLean: {
+          terrestrial: 1,
+          aerial: 0.2,
+          aquatic: 0.2,
+          ethereal: 0.2,
+          crystalline: 0.2,
+        },
+        rarityBonus: 0.2,
+        unlock: { coins: 1500, ownedSpecies: 6, tier: 'keeper' },
+      },
+      {
         id: 'glimmer-caves',
         name: 'Glimmer Caves',
         description: 'Crystal caverns where rare crystalline and ethereal founders glow.',
@@ -191,6 +224,13 @@ export const GAME_CONFIG = {
   // Distance and detection
   MAX_CREATURE_DISTANCE: 25,
   CREATURE_INFO_DISTANCE: 25,
+  /**
+   * Which creature the player means (the prompt above the belt and the stats page, X): the one
+   * nearest the middle of the view, up to SLACK_DEG past its outline. Every metre away counts as
+   * DEG_PER_M off the middle, so the nearer of two wins a close call. RADIUS_M is half as wide as
+   * a medium creature.
+   */
+  CREATURE_AIM: { SLACK_DEG: 8, DEG_PER_M: 0.5, RADIUS_M: 0.8 },
   STORE_PROXIMITY_M: 10,
   FEED_CREATURE_RANGE_M: 15,
 
@@ -437,10 +477,89 @@ export const GAME_CONFIG = {
      * they simply do not work that cycle; nobody is harmed.
      */
     STAFF: {
-      HIRE_COST: 250,
-      WAGE_PER_CYCLE: 3,
-      /** Happiness a keeper's attention adds to each creature of the pen every cycle. */
+      /**
+       * The care jobs: what the first person in the job costs to hire, and their wage per feeding
+       * cycle at level 1. Each further person in the same job costs HIRE_GROWTH times more, and a
+       * wage grows by WAGE_PER_LEVEL of itself with every level.
+       */
+      JOBS: {
+        keeper: { HIRE_COST: 250, WAGE: 3 },
+        groomer: { HIRE_COST: 600, WAGE: 5 },
+        vet: { HIRE_COST: 1500, WAGE: 8 },
+      },
+      HIRE_GROWTH: 1.6,
+      WAGE_PER_LEVEL: 0.25,
+
+      /**
+       * Levels. An employee gets practice for every paid cycle at work, faster with their
+       * favourite kind of creature. With enough of it they can be trained, for coins: both grow
+       * by a fixed factor per level and there is no last level, so there is always a next goal.
+       */
+      PRACTICE_BASE: 10,
+      PRACTICE_GROWTH: 1.1,
+      FAVOURITE_PRACTICE: 1.5,
+      /** Training costs this share of the job's hire cost at level 1, then grows. */
+      TRAIN_COST_SHARE: 0.6,
+      TRAIN_COST_GROWTH: 1.25,
+      /** Highest level a park may train to, by park tier. Legend has no limit. */
+      LEVEL_CAP_BY_TIER: [3, 3, 6, 12, Number.POSITIVE_INFINITY],
+      /** Pens on one person's round: one, and one more every this many levels. */
+      LEVELS_PER_EXTRA_PEN: 3,
+
+      /** Happiness a keeper's and a groomer's attention adds to each creature every cycle. */
       ATTENTION_HAPPINESS: 2,
+      GROOM_HAPPINESS: 3,
+      /** Keepers buy food better with every level: the bill is divided by 1 + this per level. */
+      KEEPER_SAVING_PER_LEVEL: 0.05,
+      /** Goods from groomed creatures sell for this much more, plus this per further level. */
+      GROOM_PRICE_BONUS: 0.1,
+      GROOM_PRICE_PER_LEVEL: 0.08,
+      /** Creatures under a vet sell, and fill contracts, for this much more. */
+      VET_VALUE_BONUS: 0.1,
+      VET_VALUE_PER_LEVEL: 0.08,
+      /** Extra growing the young do under a vet (0.5 = half again as fast), up to a limit. */
+      VET_GROWTH_BONUS: 0.5,
+      VET_GROWTH_PER_LEVEL: 0.1,
+      VET_GROWTH_MAX: 2,
+      /** Trust a vet's visits add each cycle, up to what breeding needs with a little to spare. */
+      VET_TRUST: 3,
+      VET_TRUST_UP_TO: 60,
+
+      /** Employees out in the park. For show: none of it changes what their work is worth. */
+      WALK: {
+        WALK_M_S: 1.5,
+        TURN_RAD_S: 5,
+        /** Climbing a fence, where there is no gate: how fast, how high, how far either side. */
+        CLIMB_M_S: 0.7,
+        CLIMB_LIFT_M: 0.95,
+        FENCE_CLEAR_M: 0.5,
+        /** What a route counts as cells walked: over a fence, through a prop's cell, wading. */
+        CLIMB_COST: 14,
+        PROP_COST: 4,
+        WATER_COST: 5,
+        /** How far from the middle of a trough or bin they stand. */
+        PROP_REACH_M: 1.05,
+        /** The gap between a creature's side and whoever is looking after it. */
+        BESIDE_M: 0.46,
+        /** Nobody picks a spot to work that is nearer than this to someone else's. */
+        ELBOW_ROOM_M: 0.9,
+        /** A creature further off than this has wandered away, and they go after it. */
+        CREATURE_SLACK_M: 0.6,
+        /** How long a creature waits for someone on their way to it. */
+        HOLD_SECONDS: 12,
+        PAUSE_SECONDS: 4,
+        ARRIVE_M: 0.5,
+        /** Beyond this they stand still, and beyond the second they aren't drawn. */
+        MOVE_WITHIN_M: 60,
+        DRAW_WITHIN_M: 110,
+        SHADOW_WITHIN_M: 30,
+        /** Nearer than this they glance at the player. */
+        NOTICE_WITHIN_M: 5,
+        /** How near, and how close to the middle of the view, to read who someone is. */
+        READ_WITHIN_M: 9,
+        READ_CONE: 0.94,
+      },
+
       /**
        * Breeders' assistant (GDD 8, tier 5): hired for a pen with a breeding den. Every feeding
        * cycle they are paid, then, if a den is free, breed the pair of residents whose sample
@@ -855,9 +974,12 @@ export const GAME_CONFIG = {
    */
   TIER_UNLOCKS: {
     keepers: { tier: 'keeper', label: 'Keepers for your pens' },
+    groomers: { tier: 'curator', label: 'Groomers' },
     silo: { tier: 'curator', label: 'Resource silos' },
     valve: { tier: 'curator', label: 'Auto-sell valves' },
+    vets: { tier: 'director', label: 'Vets' },
     assistant: { tier: 'director', label: "Breeders' assistants" },
+    masters: { tier: 'legend', label: 'Employee training with no limit' },
     contractSlot: { tier: 'legend', label: 'A fifth contract on the board' },
   },
 } as const

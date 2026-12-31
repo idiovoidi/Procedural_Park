@@ -72,12 +72,9 @@ export class TerrainSystem {
 
   private build(seed: number, hub: boolean, theme: WorldTheme): Land {
     const heightAt = createHeightSampler(seed, { flatPark: hub, ...theme.land })
-    const biomes = generateBiomeMap(
-      this.sampleHeights(heightAt),
-      BIOME_CELLS,
-      seed + 1000,
-      theme.biome
-    )
+    const biomes = theme.biomeAt
+      ? this.sampleBiomes(theme.biomeAt)
+      : generateBiomeMap(this.sampleHeights(heightAt), BIOME_CELLS, seed + 1000, theme.biome)
     const ground = new GroundMap(this.mapSize)
     ground.fill(heightAt, this.groundPainter(biomes, theme, hub))
 
@@ -208,6 +205,14 @@ export class TerrainSystem {
   public follow(eye: THREE.Vector3, share = 1): void {
     this.current?.wilds?.cull(eye, share)
     this.current?.weather?.setShare(share * share)
+  }
+
+  /** The biome at the centre of each cell, where a world lays its own out. */
+  private sampleBiomes(biomeAt: (x: number, z: number) => BiomeType): BiomeType[][] {
+    const at = (i: number) => ((i + 0.5) / BIOME_CELLS - 0.5) * this.mapSize
+    return Array.from({ length: BIOME_CELLS }, (_, x) =>
+      Array.from({ length: BIOME_CELLS }, (_, z) => biomeAt(at(x), at(z)))
+    )
   }
 
   /** Heights at the centre of each biome cell, indexed [x][z]. */

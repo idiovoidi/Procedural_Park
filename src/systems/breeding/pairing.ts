@@ -21,6 +21,22 @@ export interface PairingContext {
   isBusy(creatureId: string): boolean
 }
 
+/** Why this creature can't be a parent right now, whoever the other is. Empty means it can. */
+export function checkParent(c: Readonly<OwnedCreature>, ctx: PairingContext): string[] {
+  const problems: string[] = []
+  if (c.ageStage !== 'adult') problems.push(`${c.name} is still growing up`)
+  if (c.fullness <= 0) problems.push(`${c.name} is starving`)
+  else if (c.happiness < B.MIN_HAPPINESS) {
+    problems.push(`${c.name} is not happy enough (needs ${B.MIN_HAPPINESS})`)
+  }
+  if (c.trust < B.MIN_TRUST)
+    problems.push(`${c.name} does not trust you enough (needs ${B.MIN_TRUST})`)
+  if (ctx.isBusy(c.id)) problems.push(`${c.name} is already breeding`)
+  const wait = ctx.readyTick(c.id) - ctx.tick
+  if (wait > 0) problems.push(`${c.name} needs to rest for ${Math.ceil(wait / 60)} more min`)
+  return problems
+}
+
 /** Why this pair can't breed right now, in plain language. Empty means they can. */
 export function checkPairing(
   a: Readonly<OwnedCreature>,
@@ -30,18 +46,7 @@ export function checkPairing(
   if (a.id === b.id) return ['Pick two different creatures']
 
   const problems: string[] = []
-  for (const c of [a, b]) {
-    if (c.ageStage !== 'adult') problems.push(`${c.name} is still growing up`)
-    if (c.fullness <= 0) problems.push(`${c.name} is starving`)
-    else if (c.happiness < B.MIN_HAPPINESS) {
-      problems.push(`${c.name} is not happy enough (needs ${B.MIN_HAPPINESS})`)
-    }
-    if (c.trust < B.MIN_TRUST)
-      problems.push(`${c.name} does not trust you enough (needs ${B.MIN_TRUST})`)
-    if (ctx.isBusy(c.id)) problems.push(`${c.name} is already breeding`)
-    const wait = ctx.readyTick(c.id) - ctx.tick
-    if (wait > 0) problems.push(`${c.name} needs to rest for ${Math.ceil(wait / 60)} more min`)
-  }
+  for (const c of [a, b]) problems.push(...checkParent(c, ctx))
 
   const gap = Math.abs(SIZE_ORDER.indexOf(a.genome.size) - SIZE_ORDER.indexOf(b.genome.size))
   if (gap > B.MAX_SIZE_GAP) problems.push('They are too different in size')

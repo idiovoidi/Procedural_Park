@@ -36,7 +36,7 @@ const ACTIONS: ToolBeltSlot[] = [
     icon: 'crate',
     label: 'Crate',
     key: 'Y',
-    about: 'Crate a creature that trusts you',
+    about: 'Crate, net and darts to catch with',
   },
   { id: 'photo', icon: 'photo', label: 'Photo', key: 'T', about: 'Take a photo' },
   {
@@ -64,7 +64,13 @@ const MENUS: ToolBeltSlot[] = [
   },
   { id: 'book', icon: 'book', label: 'Ranch', key: 'K', about: 'Your creatures, species and park' },
   { id: 'board', icon: 'board', label: 'Contracts', key: '1', about: 'What buyers are asking for' },
-  { id: 'staff', icon: 'staff', label: 'Keepers', key: '2', about: 'Hire keepers for your pens' },
+  {
+    id: 'staff',
+    icon: 'staff',
+    label: 'Employees',
+    key: '2',
+    about: 'Hire and train people to look after your creatures',
+  },
   { id: 'maps', icon: 'maps', label: 'Travel', key: '3', about: 'Travel to wild places' },
   { id: 'trade', icon: 'trade', label: 'Friends', key: '4', about: 'Trade and visit' },
   { id: 'arena', icon: 'arena', label: 'Arena', key: '5', about: 'Friendly fights' },
@@ -122,6 +128,7 @@ export class ToolBeltManager {
   private onKeyDown = (e: KeyboardEvent): void => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || this.systems.build.isActive()) return
     if (e.target instanceof HTMLElement && e.target.matches('input, textarea, select')) return
+    if (/^[1-9]$/.test(e.key) && this.systems.capture.getEncounter()?.pressNumber(e.key)) return
     const id = NUMBER_KEYS.get(e.key)
     if (id) this.use(id)
   }
@@ -131,6 +138,7 @@ export class ToolBeltManager {
     const belt = ui.getToolBelt()
     const active = new Set<string>()
     if (build.isActive()) active.add('build')
+    if (this.systems.capture.getEncounter()?.isOut()) active.add('crate')
     if (ui.getFoodInventory().isOpen()) active.add('bag')
     if (ui.getFoodStore().isOpen()) active.add('shop')
     if (ui.getMarketPanel().isOpen()) active.add('market')
@@ -210,7 +218,7 @@ export class ToolBeltManager {
     const { production, park, care } = this.systems
     if (residents === 0) return []
     const keeper = this.systems.staff
-    if (keeper.hasKeeper(penId) && keeper.isUnpaid(penId)) return ['Keeper unpaid: not working']
+    if (keeper.isUnpaid(penId)) return ['Keeper unpaid: not working']
     const farms = park.getPen(penId)?.props.farm ?? 0
     if (farms > 0 && !care.getFarmFood(penId)) {
       return ['Farm idle: nobody here eats berries or fish well']

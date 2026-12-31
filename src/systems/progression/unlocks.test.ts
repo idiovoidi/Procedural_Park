@@ -22,6 +22,8 @@ describe('tier unlocks', () => {
     expect(featureTierIndex('silo')).toBe(CURATOR)
     expect(featureTierIndex('valve')).toBe(CURATOR)
     expect(featureTierIndex('assistant')).toBe(DIRECTOR)
+    expect(featureTierIndex('groomers')).toBe(CURATOR)
+    expect(featureTierIndex('vets')).toBe(DIRECTOR)
     expect(featureTierIndex('contractSlot')).toBe(LEGEND)
 
     expect(isFeatureUnlocked('keepers', SETTLER)).toBe(false)
@@ -36,10 +38,12 @@ describe('tier unlocks', () => {
     expect(unlocksAt(KEEPER)).toEqual([
       'The Saltmarsh map',
       'The Cloudreach map',
+      'The Kinlands map',
       'Keepers for your pens',
     ])
     expect(unlocksAt(CURATOR)).toEqual([
       'The Glimmer Caves map',
+      'Groomers',
       'Resource silos',
       'Auto-sell valves',
     ])

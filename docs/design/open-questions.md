@@ -27,9 +27,8 @@ code: they are choices nobody has made yet. Anything marked **Idea:** is a sugge
    carry one parent's size and the other's temperament and archetype. That breaks the idea that
    each archetype has a size range and a mood. Fine as a reward for experiments, or should mixing
    be limited? See [breeding](breeding.md).
-6. **Nothing to spend on late.** Land strips grow by 1.3 each (strip 20 costs about 28,500), and
-   after that the only sinks are fees and food. A late park piles up coins. See
-   [economy](economy.md).
+6. ~~**Nothing to spend on late.**~~ **Fixed.** Employees can be trained without end at Legend, and each
+   level pays back in better prices. See [employees](employees.md).
 7. **Starving and fussy eaters cost little.** A hungry creature just makes less, and a fussy
    eater can sit in a pen with the wrong food forever. The roadmap parks "fussy eaters" for now.
    See [care and food](care-and-food.md).

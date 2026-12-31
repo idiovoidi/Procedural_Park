@@ -29,7 +29,7 @@ Think *Zoo Tycoon* and *Jurassic Park: Operations* — the pride of a thriving p
 ### 1.2 What the game is *not*
 
 - Not primarily a photography game. Photography stays as a supporting tool (§9).
-- Not a combat game. Auto-battling is a late, optional layer (§11).
+- Not a combat game first. Catching can include a short scuffle beside one of your own creatures (§10.2), and auto-battling is a late, optional layer (§11). The catching kit only wears creatures out, your own are never lost, and trust alone still catches everything.
 - Not a server-run MMO. It ships as a static site; sharing is peer-to-peer and file-based (§12).
 
 ### 1.3 Audience and session shape
@@ -296,7 +296,7 @@ The *Slime Rancher* hook: start by hand-feeding and hand-collecting; progression
 | **2 — Assist** | Early | **Feeder hopper** (per-pen, holds N servings), **collector bin** (stores output), market cart | Refilling single feedings; carrying small output |
 | **3 — Logistics** | Mid | **Range-based** food silo and resource silo, **auto-sell** valve with price floor (conveyors/pipes are an optional later tier, see §17.1 Q8) | Carrying food between sites; manual selling |
 | **4 — Production** | Mid–late | **Food farms** (berry, fish, crystal, essence generators), processors that combine resources | Buying all food from the store |
-| **5 — Staff** | Late | **Keepers** (NPC workers assigned to pens), **Breeders' assistant** (queues breeding to a target trait) | Routine care and queueing |
+| **5 — Staff** | Late | **Employees** (keepers, groomers and vets who walk their rounds, with levels that never run out; see [design/employees.md](design/employees.md)), **Breeders' assistant** (queues breeding to a target trait) | Routine care and queueing |
 
 **Upgrade principle:** upgrades change **capacity, range, speed, or automation level**, not just flat numbers, so each purchase also changes *how the park is laid out and walked*.
 
@@ -341,6 +341,8 @@ Capture isn't one mechanic — it's a **toolbox** the player can mix, and the se
 | Method | How it works | Best for |
 |---|---|---|
 | **Feeding & trust** ✅ foundation | Right food builds trust; at full trust the creature accepts a crate | Docile and common creatures |
+| **Throw a crate** ✅ | Aim and throw; the chance shows before you do. Creatures notice, run, charge, and may burst out | The impatient, and creatures caught unawares |
+| **Wear it down** ✅ | One of your creatures fights it while you use a net and sleep darts and step out of its way, then the crate. Costs the trust it had ([design page](design/capture-and-combat.md)) | Fierce ones that food won't win over |
 | **Lure & enclose** 🆕 | Bait draws creatures into a trap/pen on the map | Shy or skittish species |
 | **Photographic study** 🆕 | Enough study of a species unlocks tamer behaviour/summon | Rare or cautious species |
 | **Special conditions** 🆕 | Time of day, weather, biome event or item needed | Epic/legendary founders |
@@ -349,7 +351,7 @@ Capture always ends in a **transport crate** that delivers the creature to the h
 
 ### 10.3 Soft pressure on expeditions
 
-Creatures can **flee** or turn skittish; **night** is eerier and spawns rarer, harder-to-trust species; crates have a **limited carrying capacity**. Failing costs bait/time. The player is never harmed, and a flee-and-return loop is fine.
+Creatures can **flee** or turn skittish; **night** is eerier and spawns rarer, harder-to-trust species; crates have a **limited carrying capacity**. Failing costs bait/time. The player is never harmed (a charge only shoves you back), and a flee-and-return loop is fine.
 
 ---
 
@@ -523,7 +525,7 @@ Ambient layered soundscapes per biome, soft mechanical hum for facilities, disti
 
 ### 17.2 Still open
 
-9. **Staff:** NPC keepers visible in the world, or abstract "workers" in a menu? *(M5.)*
+9. **Staff:** NPC keepers visible in the world, or abstract "workers" in a menu? *(M5.)* The food store has a visible shopkeeper, made from a figure staff can share (design/people.md).
 10. **Mobile scope:** is mobile a first-class target for the vertical slice, or a later port? *(M7; affects performance budgets early.)*
 11. **Naming and branding** for the game and for the in-world park-owner role.
 

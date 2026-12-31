@@ -50,6 +50,11 @@ Clearing the whole ladder pays about 1,020 coins in total, so it can't be farmed
 Online, one friend sends a team and the other answers with theirs; both run the same seeded
 battle and see the same result. No coins change hands ([online-play.md](online-play.md)).
 
+## Out in the wild
+
+Fights beside you use the same stats, damage and matchups (`strikeDamage`), in real time:
+[capture-and-combat.md](capture-and-combat.md).
+
 ## Open questions
 
 - About 1,020 coins in total is small next to a mid-game park. Is the arena meant to pay at all,

@@ -31,6 +31,8 @@ export type PoseInput = {
   effort: number
   /** How fast tails and tendrils sway. */
   sway: number
+  /** 0 standing, 1 lying low: the body sinks between its feet. */
+  crouch?: number
 }
 
 const _axis = new THREE.Vector3()
@@ -56,7 +58,8 @@ export function poseCreature(model: CreatureModel, input: PoseInput): void {
   if (rig.legs.length > 0 && !rig.legs[0].tucked) {
     const four = rig.legs.length > 2
     const bob = Math.abs(Math.sin(stride)) * (four ? 0.014 : 0.026) * pace
-    const settle = 0.004 * breath * (1 - pace)
+    const sink = (0.5 * (input.crouch ?? 0) * model.legDrop) / size
+    const settle = 0.004 * breath * (1 - pace) - sink
     bones[rig.root].position.y = rest[rig.root * 3 + 1] + (bob - 0.012 * pace + settle) * size
     turn(rig.root, 0, Math.sin(stride) * 0.03 * pace, Math.sin(stride) * 0.035 * pace)
     turn(

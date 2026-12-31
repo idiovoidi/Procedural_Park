@@ -20,8 +20,9 @@ import { STORE_ITEMS } from '@systems/food/store-data'
 import { AutoSeller, MarketSystem } from '@systems/market'
 import { PenGrid } from '@systems/park'
 import { inventoryCapacity, ProductionSystem, ResourceInventory } from '@systems/production'
+import { tierLockReason } from '@systems/progression'
 import { Roster } from '@systems/roster'
-import { StaffSystem } from '@systems/staff'
+import { JOB_FEATURE, levelCap, StaffSystem } from '@systems/staff'
 
 export type LedgerCategory =
   | 'resourceSales'
@@ -32,6 +33,8 @@ export type LedgerCategory =
   | 'building'
   | 'breeding'
   | 'crates'
+  | 'wages'
+  | 'staff'
   | 'other'
 
 /** A wallet that records where every coin came from and went. */
@@ -49,6 +52,8 @@ export class Ledger extends CurrencyManager {
     if (reason === 'Food') return 'foodPurchases'
     if (reason.startsWith('Built ')) return 'building'
     if (reason === 'Breeding') return 'breeding'
+    if (reason === 'Wages') return 'wages'
+    if (reason.startsWith('Hired ') || reason.startsWith('Trained ')) return 'staff'
     if (reason === 'Transport crate') return 'crates'
     if (reason === 'Build refund') return 'building'
     return 'other'
@@ -152,9 +157,16 @@ export function createBalanceWorld(seed: number = GAME_CONFIG.WORLD_SEED): Balan
     wallet: currency,
     bag: food,
     prices: (id) => STORE_ITEMS.find((i) => i.id === id)?.price,
+    lock: (job) => tierLockReason(JOB_FEATURE[job], contracts.getLevel()),
+    levelCap: () => levelCap(contracts.getLevel()),
   })
   clock.onTick((tick) => staff.tick(tick))
   const contracts = new ContractBoard(roster, currency, seed)
+  market.setBonuses({
+    goods: () => staff.getPriceBonus(),
+    creature: (id) => staff.getValueBonus(id),
+  })
+  contracts.setCreatureBonus((id) => staff.getValueBonus(id))
   clock.onTick((tick) => contracts.tick(tick))
   clock.onTick((tick) => breeding.tick(tick))
 

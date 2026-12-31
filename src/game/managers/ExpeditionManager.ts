@@ -56,12 +56,14 @@ export class ExpeditionManager {
   private arrive(mapId: string): void {
     const { scene, build, residents, creatures, capture, camera, ui, maps, railway } = this.systems
     const experiment = creatures.getExperimentCreature()
+    capture.leave()
 
     if (mapId === HUB_ID) {
       scene.loadTerrain(HUB_TERRAIN_SEED, HUB_ID)
       scene.setHubVisible(true)
       build.setHubOpen(true)
       residents.setVisible(true)
+      this.systems.employees.setVisible(true)
       if (experiment) experiment.group.visible = true
       creatures.restoreHubWild()
       capture.applyCaptured()
@@ -76,6 +78,7 @@ export class ExpeditionManager {
     scene.setHubVisible(false)
     build.setHubOpen(false)
     residents.setVisible(false)
+    this.systems.employees.setVisible(false)
     if (experiment) experiment.group.visible = false
     scene.loadTerrain(def.seed, def.id)
     creatures.spawnFounders(generateWildPopulation(def), ARRIVAL)
@@ -83,6 +86,8 @@ export class ExpeditionManager {
     camera.teleport(ARRIVAL.x, ARRIVAL.z)
     camera.face(0)
     ui.drawMiniMapBackground([], miniMapBiomes(this.mapColor))
+    // Who lives there, and what it says on arrival, is that world's own business
+    if (def.evolving) return
     const hidden = creatures.countHidden()
     ui.showToast(
       hidden > 0

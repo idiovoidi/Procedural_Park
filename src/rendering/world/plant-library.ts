@@ -29,6 +29,7 @@ export type PropKind =
   | 'crystal'
   | 'snow-bush'
   | 'emberleaf'
+  | 'dry-bush'
   | 'ice'
   | 'basalt'
   | 'vent'
@@ -75,10 +76,12 @@ const DEFS: Record<PropKind, PropDef> = {
   blossom: tree('blossom', 2),
   willow: tree('willow', 2),
   dead: tree('dead', 2),
+  acacia: tree('acacia', 2),
   'snow-pine': tree('snow-pine', 3),
   charred: tree('charred', 3),
   'snow-bush': small(2, 130, (rand) => buildBush(rand, SNOW, 0x4a5c5c), true),
   emberleaf: small(2, 90, buildEmberleaf),
+  'dry-bush': small(2, 120, (rand) => buildBush(rand, 0xb39a55), true),
   bush: small(3, 130, (rand, v) => buildBush(rand, [0x7a9440, 0x5f8038, 0x93a04a][v]), true),
   fern: small(2, 60, buildFern),
   daisy: small(2, 55, (rand) => buildFlowers(rand, 'daisy')),

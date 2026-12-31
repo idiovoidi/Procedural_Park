@@ -46,7 +46,8 @@ function handsOffPark(options: { farms: number; keeper?: boolean; stock?: number
   w.care.stock(pen.id, 'berry', options.stock ?? 40)
   if (options.keeper) {
     w.currency.addMoney(1000, 'test')
-    w.staff.hire(pen.id)
+    w.contracts.setLevel(1) // keepers open with the Keeper park tier
+    w.staff.hire('keeper', pen.id)
   }
   return { w, penId: pen.id }
 }
@@ -87,7 +88,7 @@ describe('a hands-off park', () => {
     expect(w.stats.starvingCreatureCycles).toBe(0)
     // The keeper bought food and was paid: both show in the ledger, and the park still earns.
     expect(w.currency.spent.foodPurchases ?? 0).toBeGreaterThan(0)
-    expect(w.currency.spent.other ?? 0).toBeGreaterThan(0)
+    expect(w.currency.spent.wages ?? 0).toBeGreaterThan(0)
     expect(w.currency.earned.resourceSales ?? 0).toBeGreaterThan(
       w.currency.spent.foodPurchases ?? 0
     )

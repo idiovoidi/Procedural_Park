@@ -23,6 +23,8 @@ export interface MapDef {
   wildCount: number
   archetypeLean: Readonly<Record<CreatureArchetype, number>>
   rarityBonus: number
+  /** Its creatures live, breed and change by themselves (`src/systems/evolution`). */
+  evolving?: boolean
   /** The place's own colouring, which its founders share. */
   coat?: { hue: number; saturation: number; lightness: number; share: number }
   /** `tier` is the park tier id (`GAME_CONFIG.PARK_TIERS`) the map opens at. */

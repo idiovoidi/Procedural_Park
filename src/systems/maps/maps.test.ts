@@ -40,6 +40,9 @@ describe('map definitions', () => {
   })
 })
 
+/** The Kinlands have no founders: `src/systems/evolution` fills them. */
+const FOUNDED = EXPEDITION_MAPS.filter((m) => !m.evolving)
+
 describe('wild founders', () => {
   it('are deterministic per map and index, and differ between maps', () => {
     const [a, b] = EXPEDITION_MAPS
@@ -49,7 +52,7 @@ describe('wild founders', () => {
   })
 
   it('lean toward the archetype the map is known for', () => {
-    for (const map of EXPEDITION_MAPS) {
+    for (const map of FOUNDED) {
       const counts: Record<string, number> = {}
       for (const g of generateWildPopulation(map))
         counts[g.archetype] = (counts[g.archetype] ?? 0) + 1
@@ -253,7 +256,6 @@ describe('what an expedition is worth', () => {
     expect(top('frostveil')).toBe('crystalline')
     expect(top('cloudreach')).toBe('aerial')
     // The card at the globe says no other world is led by fliers
-    for (const { id } of EXPEDITION_MAPS)
-      if (id !== 'cloudreach') expect(top(id)).not.toBe('aerial')
+    for (const { id } of FOUNDED) if (id !== 'cloudreach') expect(top(id)).not.toBe('aerial')
   })
 })

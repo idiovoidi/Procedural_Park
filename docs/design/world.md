@@ -21,6 +21,7 @@ land).
 | Saltmarsh | pale low sun, gold grass, reeds and pools |
 | Frostveil | deep snow, laden pines, ice you can walk on, falling snow, northern lights at night |
 | Cloudreach | stepped islands of blossom in a sea of cloud, more islands hanging overhead |
+| Kinlands | five lands in one: snow, dry plain, fen, dark wood, and a mild middle ([kinlands.md](kinlands.md)) |
 | Glimmer Caves | a cavern overhead with glowing seams, crystals and mushrooms, day and night |
 | Cinderlands | black sand with glowing cracks, lakes of lava, basalt, a smoking volcano |
 
@@ -53,7 +54,8 @@ mineral the ground is, glowing cracks, the mountains' colours, northern lights, 
 hollows (water, ice, lava or cloud, in `liquids.ts`), what drifts in the air (`weather.ts`) and what
 grows. Land can be cut into steps (`steps`, `raise`), and `floor` is the lowest anyone can stand, so
 nobody sinks under ice, crust or cloud. To add a world: an entry in `GAME_CONFIG.MAPS.EXPEDITIONS`,
-a theme, a spot in `globe-places.ts` and a line in `world-cards.ts`.
+a theme, a spot in `globe-places.ts` and a line in `world-cards.ts`. A theme can also hold several
+biomes (`biomeAt`), let the land differ from place to place (`vary`) and keep level `clearings`.
 
 ## How it is drawn
 

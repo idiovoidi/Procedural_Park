@@ -47,14 +47,15 @@ Newer work is tracked in [docs/ROADMAP.md](docs/ROADMAP.md).
 | Temperament | Playful, curious, shy and territorial creatures earn more or less depending on their pen |
 | Production | Each archetype makes its own resource; collector bins, silos and auto-sell valves |
 | Market | Sell resources and creatures |
-| Capture | Trust from feeding, bait, transport crates; some founders only roam at night |
+| Capture | Trust from feeding and bait, or by hand: one of your creatures wears a wild one down while you use a net, sleep darts and a crate you aim and throw; some founders only roam at night |
 | Breeding | Breeding Den, pedigree, a codex of species, and a breeders' assistant who breeds toward a target |
-| Park tiers | Settler, Keeper, Curator, Director, Legend, reached by net worth, species and pens; each opens something (maps, keepers, silos and valves, assistants, a fifth contract) and the top tiers post harder contracts |
+| Park tiers | Settler, Keeper, Curator, Director, Legend, reached by net worth, species and pens; each opens something (maps, keepers, groomers, vets, silos and valves, assistants, a fifth contract) and the top tiers post harder contracts |
 | Automation | Feeder hoppers, auto-collectors, silos, auto-sell, food farms |
 | Contracts | Contract Board with orders for particular creatures |
 | Expeditions | Extra maps with their own founders and crate capacity |
 | Friends | Peer-to-peer play over WebRTC: trading, shared codex, park visits, joint breeding, duels |
-| Staff and arena | Keepers who do chores, and a deterministic auto-battler arena |
+| Employees | Keepers, groomers and vets who walk the park, feed, brush and check your creatures, and can be trained without end |
+| Arena | A deterministic auto-battler with a ladder |
 | World | Biomes, a day and night cycle, a train ride around the hub, a mini-map and a full park map, retro shaders |
 | Saving | Autosave, quick save and load, offline catch-up |
 | Platform | Gamepad, touch controls, performance scaling, accessibility settings |
@@ -110,13 +111,16 @@ Press **H** in game for the full list.
 - **B** - Food inventory
 - **O** - Food shop
 - **L** - Put down bait
-- **Y** - Crate a trusting creature
+- **Y** - Catching kit: **1** crate, **2** net, **3** sleep dart, click (or **Y**) throws, **F** sends
+  one of your own creatures in, right-click puts it away. A creature that trusts you and stands close
+  walks into a crate by itself
 - **Q** - Collect output from pens
 - **Z** - Breeding den
 - **U** - Market
+- **X** - Stats of the creature you're looking at: yours, a wild one or the one in the lab
 - **K** - Ranch Book: roster, codex and your park tier
 
-- **1 to 5** - Contracts, Keepers, Travel (expeditions), Friends (trading and visits), Arena
+- **1 to 5** - Contracts, Employees, Travel (expeditions), Friends (trading and visits), Arena
 - **6** - Fill a pen's troughs from your bag
 
 The menus are along the top of the screen and what you do by hand is on the belt at the bottom.
@@ -124,7 +128,7 @@ Hire the breeders' assistant in the Breeding den.
 
 ### Photos
 - **T** - Take photo
-- **E** - Export creature card
+- **E** - Use a globe or the shopkeeper's counter; anywhere else, export creature card
 - **G** - Photo gallery
 - **;** - Record video (30 s max)
 
@@ -135,7 +139,6 @@ Hire the breeders' assistant in the Breeding den.
 - **N** - The time of day (night falls at 20:00 on the park clock, when some founders come out)
 - **V** - Retro shader on or off (it starts off)
 - **[ ]** and **{ }** - Shader luminance and intensity
-- **X** - New random creature in the lab (at the hub)
 
 ### Menus
 - **I** - Player stats

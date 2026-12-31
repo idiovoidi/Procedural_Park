@@ -111,6 +111,11 @@ export class CaptureSystem<T extends WildCreature> {
     }
   }
 
+  /** Lose some of its trust: it was shut in a crate against its will. */
+  public loseTrust(creature: T, amount: number): void {
+    this.trust.set(creature, clampTrust(this.getTrust(creature) - amount))
+  }
+
   /** Wary wild creatures slowly lose trust unless tended: every trust value drains over time. */
   public decay(dt: number, perSecond: number = CAPTURE.SKITTISH_TRUST_LOSS_PER_SEC): void {
     if (!Number.isFinite(dt) || dt <= 0 || perSecond <= 0) return

@@ -51,6 +51,8 @@ export class SceneManager {
   private garden: ParkGarden | null = null
   /** The small globe beside where travellers land. */
   private fieldGlobe: HoloGlobe | null = null
+  /** Lamps of whatever stands in the world being visited, besides the globe's. */
+  private awayLamps: LampSpot[] = []
   private hubVisible = true
   /** Share of their usual range plants are drawn to. */
   private plantRange = 1
@@ -219,7 +221,13 @@ export class SceneManager {
     if (!globe) return
     globe.setPlain(this.plain)
     this.scene.add(globe.group)
-    this.world.lamps.set(globe.lamps)
+    this.world.lamps.set([...globe.lamps, ...this.awayLamps])
+  }
+
+  /** Light the lamps of camps and the like in the world being visited. */
+  public setAwayLamps(lamps: LampSpot[]): void {
+    this.awayLamps = lamps
+    if (!this.hubVisible) this.world.lamps.set([...(this.fieldGlobe?.lamps ?? []), ...lamps])
   }
 
   /** Go to a map: the hub (seed 42, flat park) or an expedition's own land, light and air. */

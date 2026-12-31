@@ -69,7 +69,7 @@ const HABITATS: ReadonlyArray<readonly [RegExp, Partial<Habitat>]> = [
     { wind: 0.6, bare: 0.45, birds: 0, exotic: 0, crickets: 0, frogs: 0, owls: 0 },
   ],
   [
-    /desert|dry|dune/,
+    /desert|dry|dune|savanna/,
     { wind: 0.7, bare: 0.8, birds: 0.12, exotic: 0.8, crickets: 0.7, frogs: 0, owls: 0.3 },
   ],
 ]
