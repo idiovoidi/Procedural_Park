@@ -1,7 +1,7 @@
 import { getScenery, sceneryReady } from '@rendering/scene/scenery-loader'
 import { buildLand } from '@rendering/world/land'
 import type { Scatter } from '@rendering/world/scatter'
-import { themeFor } from '@rendering/world/themes'
+import { themeFor } from '@rendering/world/theme-for'
 import { buildLandmarks, growWilds, WILD_RADIUS } from '@rendering/world/wilds'
 import { EXPEDITION_MAPS } from '@systems/maps'
 import * as THREE from 'three'
