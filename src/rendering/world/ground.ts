@@ -14,11 +14,15 @@ uniform float uMapSize;
 uniform float uNight;
 uniform float uTime;
 uniform vec3 uLampColor;
+uniform vec3 uEarth[5];
+uniform vec4 uCrust;
+uniform float uWet;
 vec3 turfColor(vec3 tint, float broad, float mid) {
   vec3 c = tint * tint;
   c *= 0.66 + 0.62 * mid;
-  vec3 dry = c * vec3(1.42, 1.14, 0.72);
-  vec3 lush = c * vec3(0.72, 0.98, 0.7);
+  // Grass yellows and greens in patches; snow, sand and ash only lighten and darken
+  vec3 dry = c * mix(vec3(1.42, 1.14, 0.72), vec3(1.1), uCrust.x);
+  vec3 lush = c * mix(vec3(0.72, 0.98, 0.7), vec3(0.86, 0.88, 0.92), uCrust.x);
   return mix(mix(lush, c, smoothstep(0.25, 0.5, broad)), dry, smoothstep(0.52, 0.8, broad) * 0.75);
 }
 `
@@ -31,6 +35,7 @@ varying vec3 vWorldUp;
 float gHeight;
 float gWet;
 float gLamp;
+float gLava;
 
 vec2 gHash(vec2 p) {
   vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
@@ -74,15 +79,27 @@ const COLOR = /* glsl */ `
   float far = smoothstep(25.0, 130.0, length(vViewPosition));
 
   vec3 turf = turfColor(tint.rgb, broad.r, mid.r);
-  turf *= 0.8 + 0.42 * fine.g + (grain.g - 0.5) * 0.3 * (1.0 - far);
+  float even = 1.0 - 0.72 * uCrust.x;
+  turf *= 1.0 + (0.42 * fine.g - 0.2 + (grain.g - 0.5) * 0.3 * (1.0 - far)) * even;
+
+  float ripple = 0.0;
+  if (uCrust.x > 0.0) {
+    // The wind's own marks, and here and there a grain that catches the light
+    float drift = broad.r * 9.0 + mid.g * 2.5;
+    ripple = sin(p.x * 2.6 + p.y * 1.1 + drift) * uCrust.z * (1.0 - far);
+    turf *= 1.0 + ripple * 0.07;
+    vec2 cell = floor(p * 26.0);
+    float near = 1.0 - smoothstep(4.0, 16.0, length(vViewPosition));
+    turf += step(0.985, gHash(cell).x) * smoothstep(0.35, 0.1, length(fract(p * 26.0) - 0.5)) * uCrust.y * 0.6 * near;
+  }
 
   // Soil: crumbs, damp patches and a scatter of small stones
-  vec3 soil = mix(vec3(0.155, 0.098, 0.056), vec3(0.30, 0.215, 0.135), mid.g * 0.6 + broad.r * 0.4);
+  vec3 soil = mix(uEarth[0], uEarth[1], mid.g * 0.6 + broad.r * 0.4);
   soil *= 0.72 + 0.55 * fine.r;
   float pebble = smoothstep(0.66, 0.78, grain.r);
-  soil = mix(soil, vec3(0.33, 0.30, 0.26) * (0.7 + 0.6 * grain.a), pebble * 0.75);
+  soil = mix(soil, uEarth[3] * 0.92 * (0.7 + 0.6 * grain.a), pebble * 0.75);
 
-  vec3 stone = mix(vec3(0.17, 0.165, 0.155), vec3(0.36, 0.335, 0.295), mid.b * 0.55 + fine.r * 0.45);
+  vec3 stone = mix(uEarth[2], uEarth[3], mid.b * 0.55 + fine.r * 0.45);
   stone *= 0.7 + 0.5 * fine.b;
 
   // Bare earth breaks up along its edges instead of ending in a line
@@ -94,15 +111,16 @@ const COLOR = /* glsl */ `
 
   vec3 c = mix(turf, soil, earth);
   c = mix(c, stone, rocky);
-  gHeight = mix(fine.g * 0.05 + grain.g * 0.02, fine.r * 0.035 + pebble * 0.03, earth);
+  gHeight = mix((fine.g * 0.05 + grain.g * 0.02) * even, fine.r * 0.035 + pebble * 0.03, earth);
+  gHeight += ripple * 0.022;
   gHeight = mix(gHeight, fine.b * 0.16 + fine.r * 0.08 + mid.b * 0.1, rocky);
 
   // Beach, then a dark wet edge and the bed
   float over = vWorld.y - (${WATER_LEVEL.toFixed(3)}) + (fine.r - 0.5) * 0.16 + (mid.g - 0.5) * 0.12;
   float beach = 1.0 - smoothstep(0.16, 0.42, over);
-  vec3 sand = vec3(0.42, 0.335, 0.21) * (0.78 + 0.4 * fine.g + 0.12 * grain.a);
+  vec3 sand = uEarth[4] * (0.78 + 0.4 * fine.g + 0.12 * grain.a);
   c = mix(c, sand, beach * (1.0 - rocky * 0.7));
-  gWet = 1.0 - smoothstep(0.0, 0.14, over);
+  gWet = uWet * (1.0 - smoothstep(0.0, 0.14, over));
   c *= mix(1.0, 0.5, gWet);
   c = mix(c, vec3(0.03, 0.055, 0.045), (1.0 - smoothstep(-1.6, -0.1, over)) * 0.7);
 
@@ -117,6 +135,14 @@ const COLOR = /* glsl */ `
     vec3 gap = mix(soil * 0.8, turf, 0.55);
     c = mix(mix(c, gap, smoothstep(0.1, 0.5, mask.g)), slab, joint * laid);
     gHeight = mix(gHeight, joint * 0.045 + fine.g * 0.012, laid * smoothstep(0.1, 0.3, mask.g));
+  }
+  gLava = 0.0;
+  if (uCrust.w > 0.0) {
+    // Cracks in the crust glow, more of them the nearer the ground is to the lava
+    float seam = abs(texture2D(uNoise, p * 0.043 + fine.rg * 0.012).g - 0.5) + (fine.b - 0.5) * 0.02;
+    float low = smoothstep(2.6, 0.1, over) * smoothstep(0.47, 0.64, texture2D(uNoise, p * 0.011).r + 0.2 * smoothstep(1.0, 0.0, over));
+    gLava = ((1.0 - smoothstep(0.0, 0.016, seam)) + (1.0 - smoothstep(0.0, 0.07, seam)) * 0.18) * low * uCrust.w;
+    c *= 1.0 - 0.5 * min(1.0, gLava);
   }
   gLamp = mask.b;
   diffuseColor.rgb = c;
@@ -139,7 +165,7 @@ export function createGroundMaterial(): THREE.MeshStandardMaterial {
         normal_fragment_maps:
           'normal = worldBump(normal, -vViewPosition, gHeight, 0.55, faceDirection);',
         emissivemap_fragment:
-          'totalEmissiveRadiance += diffuseColor.rgb * uLampColor * gLamp * uNight * 1.5;',
+          'totalEmissiveRadiance += diffuseColor.rgb * uLampColor * gLamp * uNight * 1.5 + vec3(1.0, 0.2, 0.025) * gLava * (0.8 + 0.6 * uNight);',
       },
     }
   )

@@ -81,11 +81,15 @@ export function growSerpent(print: Blueprint): void {
 
   print.finish((out) => {
     const { coat } = print
+    const scaly = archetype !== 'ethereal' && archetype !== 'crystalline'
     tube(out, {
       points: line,
       radius,
-      rings: 72,
-      sides: 14,
+      rings: scaly ? 108 : 72,
+      sides: scaly ? 18 : 14,
+      relief: scaly
+        ? (p, t) => (print.relief?.scale(p) ?? 0) * Math.min(1, t * 20) * (1 - t) ** 0.5
+        : undefined,
       up: [0, 0, -1],
       chain,
       paint: (t, angle, _p, n) => {

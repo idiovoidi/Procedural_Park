@@ -19,7 +19,10 @@ land).
 | Hub | bright day, snowy mountains, mixed woods |
 | Greenwood | green haze, dense old trees, ferns |
 | Saltmarsh | pale low sun, gold grass, reeds and pools |
+| Frostveil | deep snow, laden pines, ice you can walk on, falling snow, northern lights at night |
+| Cloudreach | stepped islands of blossom in a sea of cloud, more islands hanging overhead |
 | Glimmer Caves | a cavern overhead with glowing seams, crystals and mushrooms, day and night |
+| Cinderlands | black sand with glowing cracks, lakes of lava, basalt, a smoking volcano |
 
 ## What never changes
 
@@ -28,6 +31,29 @@ land).
 - The garden is only for looks. It is planted round what players own, and moves back when they buy
   land. It is never saved.
 - Travellers always arrive on dry land, on every expedition map.
+
+## The globe
+
+- A holographic planet floats over the plaza fountain, just inside the main gate. Home and every
+  other map has a country of its own on it, with a light: coloured when it is open, grey when it is
+  locked. It stands on the fountain, so it takes no ground from paths, rails or land for sale.
+- Look at it from up to 15 m away and press `E`, click, tap the prompt or press B on a controller.
+  The view glides up to it and a board opens beside it: who lives in each world, why to go, and
+  what a locked one still needs. Drag to turn the globe, or pick a light on it.
+- A small globe stands where travellers land in every other world. It goes home, or on to another.
+- Code: `src/rendering/scene/globe/` (the model), `src/game/managers/GlobeManager.ts` (standing at
+  one), `src/game/globe/` and `src/ui/components/world-picker.ts` (choosing, loaded on first use).
+- The Travel menu (`3`) does the same job from anywhere.
+
+## A world of its own
+
+A theme (`expedition-themes.ts`) says everything about how a map looks, and the shaders read it from
+shared uniforms: the colours of soil, stone and beach, what lies on rocks (moss or snow), how
+mineral the ground is, glowing cracks, the mountains' colours, northern lights, what fills the
+hollows (water, ice, lava or cloud, in `liquids.ts`), what drifts in the air (`weather.ts`) and what
+grows. Land can be cut into steps (`steps`, `raise`), and `floor` is the lowest anyone can stand, so
+nobody sinks under ice, crust or cloud. To add a world: an entry in `GAME_CONFIG.MAPS.EXPEDITIONS`,
+a theme, a spot in `globe-places.ts` and a line in `world-cards.ts`.
 
 ## How it is drawn
 
@@ -66,12 +92,32 @@ can't be bought under it.
   player owns is removed.
 - On a visit the host's track is sent with the park, so host and guest see the same rails. An
   older game sends none, and the guest sees one that goes round the friend's land.
-- `RailwayManager` puts a track on show: rails, halts, worn ground, garden, tram ride, mini-map and
-  the wild creatures that roam beside it. Expedition maps have no railway.
+- `RailwayManager` puts a track on show: rails, halts, worn ground, garden, mini-map and the wild
+  creatures that roam beside it. Expedition maps have no railway.
+
+## The train
+
+An engine, two open coaches and a wagon run round the hub's track by themselves.
+
+- `Train` (`src/systems/track/Train.ts`) is the train as numbers: where it is, its speed, its halts.
+  Speeds, brakes and the gap it keeps are in `GAME_CONFIG.TRAIN`. The speed setting plays the same
+  motion faster or slower.
+- `structures/train.ts` is what it looks like, built from the same kit, paint and awning as the
+  halts and the Food Store. It uses `movingSurfaceMaterial`, which fixes wood grain and wear to the
+  train; the buildings' own material fixes them in the world, so they would slide along it.
+- `TrainManager` minds who is on the line. It brakes for a player and waits, sends wild creatures
+  trotting aside, and lets nobody walk through its side. Nothing is ever hurt.
+- The rider sits in the engine's cab. The train is as long as a platform, and short enough in each
+  vehicle for the tightest bend a track may have.
+- Its lamps are `carried` lamps in `LampField`: they share the park's four real lights.
+- On a visit the guest's train copies the host's, whose place on the loop is already in every state
+  message (`rideProgress`; below 0 means "not showing my own train").
+- It has no sound yet.
 
 ## Loading
 
-What stands on the land (`scenery.ts`) downloads on its own while the game starts, as the
+The other worlds' looks, the cavern, their liquids and weather, and the retro filter all wait until
+they are wanted. What stands on the land (`scenery.ts`) downloads on its own while the game starts, as the
 creatures' bodies do, so the first download stays small. Import only types from it, and use
 `whenScenery` in `scenery-loader.ts` to build something with it.
 

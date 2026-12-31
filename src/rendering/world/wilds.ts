@@ -25,14 +25,19 @@ const FENCE_RADIUS = 70
 /** Landmarks keep further off, so they are seen over the trees and not walked into. */
 const LANDMARK_RADIUS = 84
 
+/** A prop grown to landmark size: its name, kind, the biome it stands in, how many, how big. */
+export type Giant = [name: string, kind: PropKind, biome: BiomeType, count: number, size: number]
+
 type Mix = ReadonlyArray<readonly [PropKind, number]>
 
-interface BiomeGrowth {
+export interface BiomeGrowth {
   trees: number
   treeMix: Mix
   rocks: number
   rockMix: Mix
   bushes: number
+  /** What the bushes are, where they aren't leafy shrubs. */
+  bush?: PropKind
   ferns: number
   flowers: number
   flowerMix: Mix
@@ -196,11 +201,16 @@ export function vary(rand: () => number, amount: number, out: THREE.Color): THRE
 /** Grow everything beyond the park: woods, rocks, undergrowth, shoreline plants, landmarks. */
 export function growWilds(ctx: WildsContext): Scatter {
   const { theme } = ctx
+  const growthAt = (x: number, z: number): BiomeGrowth => {
+    const biome = ctx.biomeAt(x, z)
+    return theme.growth?.[biome] ?? GROWTH[biome]
+  }
   const rand = createRng(ctx.seed)
   const out = new Scatter('Wilds')
   const range = (ctx.mapSize / 2) * 0.93
   const sample = () => [(rand() * 2 - 1) * range, (rand() * 2 - 1) * range] as const
   const tint = new THREE.Color()
+  const wash = new THREE.Color(theme.rockTint ?? 0xffffff)
   const slopeAt = (x: number, z: number) =>
     Math.max(
       Math.abs(ctx.heightAt(x + 1, z) - ctx.heightAt(x - 1, z)),
@@ -225,8 +235,7 @@ export function growWilds(ctx: WildsContext): Scatter {
     const h = ctx.heightAt(x, z)
     const slope = slopeAt(x, z)
     if (!isLand(h) || slope > 0.75) continue
-    const biome = ctx.biomeAt(x, z)
-    const growth = GROWTH[biome]
+    const growth = growthAt(x, z)
     // Trees gather in groves with clearings between them
     const grove = Math.max(
       0.04,
@@ -257,7 +266,7 @@ export function growWilds(ctx: WildsContext): Scatter {
     const h = ctx.heightAt(x, z)
     if (!isLand(h, -0.5)) continue
     const slope = slopeAt(x, z)
-    const growth = GROWTH[ctx.biomeAt(x, z)]
+    const growth = growthAt(x, z)
     const crystals = growth.rockMix === DARK_STONES ? 0.03 * theme.plants.crystals : 0
     if (rand() < crystals) {
       const scale = 0.6 + rand() ** 3 * 2.6
@@ -274,7 +283,7 @@ export function growWilds(ctx: WildsContext): Scatter {
       yaw: rand() * TAU,
       scale,
       tilt: [(rand() - 0.5) * 0.35, (rand() - 0.5) * 0.35],
-      tint: vary(rand, 0.1, tint),
+      tint: vary(rand, 0.1, tint).multiply(wash),
     })
   }
 
@@ -305,7 +314,7 @@ export function growWilds(ctx: WildsContext): Scatter {
     if (!open(x, z, 0.4)) continue
     const h = ctx.heightAt(x, z)
     if (!isLand(h) || slopeAt(x, z) > 0.9) continue
-    const growth = GROWTH[ctx.biomeAt(x, z)]
+    const growth = growthAt(x, z)
     const drift = noise2D(x * 0.07 + 40, z * 0.07)
     const thicket = noise2D(x * 0.09 + 80, z * 0.09 + 20)
     let kind: PropKind | null = null
@@ -315,7 +324,7 @@ export function growWilds(ctx: WildsContext): Scatter {
         Math.min(0.999, Math.max(0, drift * 0.9 + 0.35 + rand() * 0.15)),
         growth.flowerMix
       )
-    } else if (rand() < growth.bushes * (thicket > 0.22 ? 0.75 : 0.02)) kind = 'bush'
+    } else if (rand() < growth.bushes * (thicket > 0.22 ? 0.75 : 0.02)) kind = growth.bush ?? 'bush'
     else if (rand() < growth.ferns * 0.2 * theme.plants.ferns) kind = 'fern'
     else if (theme.backdrop === 'cavern' && rand() < 0.3) kind = 'glowcap'
     if (!kind) continue
@@ -331,7 +340,7 @@ export function growWilds(ctx: WildsContext): Scatter {
 
   // Reeds crowd the shallows and lily pads float just off them
   const pads = new Spacing(2)
-  for (let i = 0; i < 9000; i++) {
+  for (let i = 0; i < (theme.liquid === 'water' ? 9000 : 0); i++) {
     const [x, z] = sample()
     const h = ctx.heightAt(x, z)
     if (h > WATER_LEVEL + 0.4 || h < WATER_LEVEL - 1.7 || !open(x, z, 0.2)) continue
@@ -363,6 +372,7 @@ export function growWilds(ctx: WildsContext): Scatter {
 
 /** The set pieces seen from afar: worn arches, islands in the air, one huge old tree. */
 export function buildLandmarks(ctx: WildsContext): THREE.Group {
+  const { theme } = ctx
   const rand = createRng(ctx.seed + 5)
   const group = new THREE.Group()
   group.name = 'Landmarks'
@@ -400,11 +410,10 @@ export function buildLandmarks(ctx: WildsContext): THREE.Group {
     arch.scale.setScalar(1.15 + rand() * 0.5)
   }
   // A few giants: ancient oaks in the woods, tall crystals where the rock is dark
-  const giants: Array<
-    [name: string, kind: PropKind, biome: BiomeType, count: number, size: number]
-  > = [
-    ['AncientTree', 'oak', 'forest', ctx.theme.plants.trees > 0 ? 3 : 0, 1.9],
-    ['CrystalSpire', 'crystal', 'crystal_cave', ctx.theme.plants.crystals > 0 ? 3 : 0, 2.6],
+  const giants: Giant[] = [
+    ['AncientTree', 'oak', 'forest', theme.plants.trees > 0 && !theme.growth ? 3 : 0, 1.9],
+    ['CrystalSpire', 'crystal', 'crystal_cave', theme.plants.crystals > 0 ? 3 : 0, 2.6],
+    ...(theme.giants ?? []),
   ]
   for (const [name, kind, wanted, count, size] of giants) {
     for (let i = 0; i < count; i++) {
@@ -412,6 +421,7 @@ export function buildLandmarks(ctx: WildsContext): THREE.Group {
       if (!at) continue
       const giant = new THREE.Mesh(propGeometry(kind, i), propMaterial(kind))
       giant.name = name
+      giant.userData.shared = true
       giant.castShadow = true
       giant.receiveShadow = true
       giant.position.set(at.x, at.h - 0.25, at.z)
@@ -420,14 +430,27 @@ export function buildLandmarks(ctx: WildsContext): THREE.Group {
       group.add(giant)
     }
   }
-  if (ctx.theme.backdrop !== 'cavern') {
-    for (let i = 0; i < 3; i++) {
-      const at = spot(() => true)
-      if (!at) continue
-      const island = solid(buildFloatingIsland(rand), 'FloatingIsland')
-      island.position.set(at.x, at.h + 13 + rand() * 7, at.z)
-      island.rotation.y = rand() * TAU
-      island.scale.setScalar(0.85 + rand() * 0.6)
+  const islands = theme.islands ?? { count: theme.backdrop === 'cavern' ? 0 : 3, trees: false }
+  for (let i = 0; i < islands.count; i++) {
+    const at = spot(() => true)
+    if (!at) continue
+    const island = solid(buildFloatingIsland(rand, theme.islands?.turf), 'FloatingIsland')
+    // The more there are, the more of the sky they fill
+    const spread = islands.trees ? 34 : 7
+    island.position.set(at.x, at.h + 13 + rand() * spread, at.z)
+    island.rotation.y = rand() * TAU
+    island.scale.setScalar(0.85 + rand() * (islands.trees ? 1.5 : 0.6))
+    if (!islands.trees) continue
+    for (let t = 0; t < 3; t++) {
+      const kind = rand() < 0.9 ? 'blossom' : 'birch'
+      const tree = new THREE.Mesh(propGeometry(kind, t), propMaterial(kind))
+      tree.userData.shared = true
+      tree.castShadow = true
+      const angle = (t / 3) * TAU + rand()
+      const from = 0.7 + rand() * 1.3
+      tree.position.set(Math.cos(angle) * from, 0.45, Math.sin(angle) * from)
+      tree.scale.setScalar(0.45 + rand() * 0.3)
+      island.add(tree)
     }
   }
   return group

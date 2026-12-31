@@ -49,7 +49,7 @@ function lampPost(kit: Kit, x: number, z: number, turn: number): void {
   })
 }
 
-/** The entrance plaza: a tiered stone fountain ringed by benches, planters and lamp posts. */
+/** The entrance plaza: a tiered stone fountain, which carries the globe, ringed by benches, planters and lamp posts. */
 export function buildEntrancePlaza(): Structure {
   const kit = new Kit()
   // Basin, with a broad lip to sit on
@@ -88,10 +88,8 @@ export function buildEntrancePlaza(): Structure {
       [0.74, 2.39],
       [0.66, 2.4],
       [0.12, 2.3],
-      [0.09, 2.6],
-      [0.15, 2.7],
-      [0.1, 2.86],
-      [0.001, 2.94],
+      // The holographic globe's brass stem stands here
+      [0.001, 2.3],
     ],
     [0, 0, 0],
     PAINT.stone,

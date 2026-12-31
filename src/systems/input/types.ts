@@ -31,6 +31,7 @@ export type InputAction =
   | 'ui.toggleMultiplayer'
   | 'ui.togglePlayerStats'
   | 'ui.timeOfDay'
+  | 'ui.toggleSound'
   | 'ui.toggleMap'
   // Shader actions
   | 'shader.toggle'
@@ -60,6 +61,15 @@ export type InputAction =
   | 'capture.lure'
   // Production actions
   | 'production.collect'
+  // The holographic globe
+  | 'world.use'
+  | 'globe.previous'
+  | 'globe.next'
+  | 'globe.confirm'
+  | 'globe.close'
+
+/** What a controller's buttons are for right now. */
+export type PadLayout = 'walk' | 'build' | 'globe'
 
 export type InputContext = 'game' | 'ui' | 'menu' | 'build'
 

@@ -18,12 +18,20 @@ export interface DialogOptions {
   icon: IconName
   /** `narrow` for a short list, `wide` for grids and tables. */
   size?: 'narrow' | 'wide'
+  /** The world shows round it and can be used: no shade, and a click beside it doesn't close it. */
+  seeThrough?: boolean
 }
 
 /** The dialog on screen, if any. */
 let current: Dialog | null = null
 /** The mouse was steering the camera when the menus opened. */
 let returnMouse = false
+let toggleListener: ((open: boolean) => void) | null = null
+
+/** Hear every menu open and close (one listener: the sound). */
+export function onDialogToggle(listener: ((open: boolean) => void) | null): void {
+  toggleListener = listener
+}
 
 export class Dialog {
   protected readonly overlay: HTMLDivElement
@@ -35,7 +43,7 @@ export class Dialog {
   private open_ = false
 
   constructor(options: DialogOptions) {
-    this.overlay = el('div', 'modal-overlay hidden')
+    this.overlay = el('div', `modal-overlay hidden${options.seeThrough ? ' see-through' : ''}`)
     this.overlay.id = options.id
     this.overlay.style.display = 'none'
 
@@ -59,7 +67,7 @@ export class Dialog {
     board.append(header, this.body)
     this.overlay.append(board)
     this.overlay.addEventListener('click', (e) => {
-      if (e.target === this.overlay) this.close()
+      if (e.target === this.overlay && !options.seeThrough) this.close()
     })
     document.body.appendChild(this.overlay)
   }
@@ -91,6 +99,7 @@ export class Dialog {
     this.overlay.classList.remove('hidden')
     this.overlay.style.display = 'flex'
     this.onOpen()
+    toggleListener?.(true)
   }
 
   public close(): void {
@@ -98,6 +107,7 @@ export class Dialog {
     this.hide()
     if (current !== this) return
     current = null
+    toggleListener?.(false)
     if (returnMouse) {
       returnMouse = false
       recaptureMouse()

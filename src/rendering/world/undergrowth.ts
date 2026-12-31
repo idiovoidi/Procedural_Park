@@ -93,6 +93,31 @@ function strip(
   return top
 }
 
+/** A rosette of stiff blades that has taken on the colours of the fire it grows beside. */
+export function buildEmberleaf(rand: Rand): THREE.BufferGeometry {
+  const mesh = new MeshBuilder()
+  const root = new THREE.Color(0x2c1318)
+  const tips = [new THREE.Color(0xc23a1c), new THREE.Color(0x9c2430), new THREE.Color(0xe0782a)]
+  for (let i = 0; i < 30; i++) {
+    const angle = i * 2.4 + rand() * 0.4
+    const out = i / 30
+    const reach = 0.14 + out * 0.62
+    const from = 0.04 + rand() * 0.06
+    strip(
+      mesh,
+      Math.cos(angle) * from,
+      Math.sin(angle) * from,
+      between(rand, 0.5, 0.72) * (1.15 - out * 0.75),
+      0.07 + rand() * 0.03,
+      [Math.cos(angle) * reach, Math.sin(angle) * reach],
+      angle + Math.PI / 2,
+      [root, tips[i % 3]],
+      0.18
+    )
+  }
+  return mesh.build()
+}
+
 export type FlowerKind = 'daisy' | 'poppy' | 'lavender' | 'buttercup'
 
 const FLOWERS: Record<

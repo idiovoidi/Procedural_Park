@@ -8,12 +8,38 @@ export const GAME_CONFIG = {
    * Expedition maps (GDD 10). The hub is the home map and is always open. Each expedition has
    * its own terrain seed and wild founders: `archetypeLean` is how likely each archetype is to
    * be kept among the candidates (1 = always), and `rarityBonus` lifts every founder's rarity.
-   * `unlock` is paid once (coins) and needs enough species in the codex.
+   * `unlock` is paid once (coins) and needs enough species in the codex. `coat` draws every
+   * founder's colours toward the place's own (`share` 0 to 1); breeding passes them on.
    */
   MAPS: {
     HUB_ID: 'hub',
     /** Founders the player can crate on one expedition before they must head home. */
     CRATE_CARRY_CAPACITY: 3,
+    /** The holographic globe over the plaza fountain, where worlds are picked. */
+    GLOBE: {
+      RADIUS_M: 4.6,
+      CENTRE_Y_M: 8.9,
+      /** Radians a second it turns by itself. */
+      SPIN_RATE: 0.07,
+      /** How near the player must stand to use it, from the middle of the fountain. */
+      USE_RANGE_M: 15,
+      /** How near before the names show. */
+      LABEL_RANGE_M: 38,
+      LABEL_NEAR_M: 21,
+      /** The small one that stands where the player lands in other worlds, for the way back. */
+      FIELD: { X_M: 2.7, Z_M: -3.6, SCALE: 0.17, USE_RANGE_M: 5 },
+      /** The close-up view while choosing. */
+      PICKER: {
+        GLIDE_S: 1.1,
+        /** Space kept round the planet, as a multiple of its radius. */
+        ROOM: 1.55,
+        DRAG_RADIANS_PER_PX: 0.006,
+        STICK_RADIANS_PER_S: 2.2,
+        /** The burst of light before leaving, and how long the new world takes to clear. */
+        FLARE_MS: 900,
+        VEIL_MS: 900,
+      },
+    },
     EXPEDITIONS: [
       {
         id: 'greenwood',
@@ -33,6 +59,24 @@ export const GAME_CONFIG = {
         unlock: { coins: 0, ownedSpecies: 0, tier: 'settler' },
       },
       {
+        id: 'frostveil',
+        name: 'Frostveil',
+        description: 'Snowfields and frozen lakes, with northern lights after dark.',
+        biome: 'snow',
+        seed: 7404,
+        wildCount: 40,
+        archetypeLean: {
+          terrestrial: 0.4,
+          aerial: 0.1,
+          aquatic: 0.35,
+          ethereal: 0.1,
+          crystalline: 1,
+        },
+        rarityBonus: 0.08,
+        coat: { hue: 0.56, saturation: 0.22, lightness: 0.84, share: 0.7 },
+        unlock: { coins: 250, ownedSpecies: 2, tier: 'settler' },
+      },
+      {
         id: 'saltmarsh',
         name: 'Saltmarsh',
         description: 'Tidal wetland alive with aquatic and ethereal founders.',
@@ -48,6 +92,24 @@ export const GAME_CONFIG = {
         },
         rarityBonus: 0.12,
         unlock: { coins: 600, ownedSpecies: 4, tier: 'keeper' },
+      },
+      {
+        id: 'cloudreach',
+        name: 'Cloudreach',
+        description: 'Blossom islands above a sea of cloud, where the fliers live.',
+        biome: 'floating_islands',
+        seed: 7505,
+        wildCount: 40,
+        archetypeLean: {
+          terrestrial: 0.1,
+          aerial: 1,
+          aquatic: 0.05,
+          ethereal: 0.45,
+          crystalline: 0.05,
+        },
+        rarityBonus: 0.17,
+        coat: { hue: 0.93, saturation: 0.55, lightness: 0.78, share: 0.6 },
+        unlock: { coins: 1400, ownedSpecies: 6, tier: 'keeper' },
       },
       {
         id: 'glimmer-caves',
@@ -66,6 +128,24 @@ export const GAME_CONFIG = {
         rarityBonus: 0.22,
         unlock: { coins: 2500, ownedSpecies: 8, tier: 'curator' },
       },
+      {
+        id: 'cinderlands',
+        name: 'Cinderlands',
+        description: 'Black sand and rivers of lava. The rarest founders of all.',
+        biome: 'lava',
+        seed: 7606,
+        wildCount: 40,
+        archetypeLean: {
+          terrestrial: 1,
+          aerial: 0.3,
+          aquatic: 0.02,
+          ethereal: 0.1,
+          crystalline: 0.6,
+        },
+        rarityBonus: 0.3,
+        coat: { hue: 0.04, saturation: 0.8, lightness: 0.3, share: 0.65 },
+        unlock: { coins: 8000, ownedSpecies: 20, tier: 'director' },
+      },
     ],
   },
 
@@ -82,6 +162,8 @@ export const GAME_CONFIG = {
     LOW_MOTION_M: 80,
     /** A creature turns its head to look at you from this close. */
     NOTICE_M: 15,
+    /** The field of view that the detail ranges of the quality presets are meant for. */
+    DETAIL_FOV_DEG: 60,
   },
 
   /**
@@ -152,11 +234,75 @@ export const GAME_CONFIG = {
   AUDIO_PHOTO_SCORE: 0.8,
   AUDIO_UI_CLICK: 0.5,
   AUDIO_UI_HOVER: 0.3,
-  AUDIO_CREATURE_BASE: 0.4,
-  AUDIO_CREATURE_MIN: 0.1,
-  AUDIO_FOREST_AMBIENT: 0.6,
-  AUDIO_WIND_GENTLE: 0.4,
-  AUDIO_BIRDS_DISTANT: 0.3,
+
+  /** Music, background and effects (src/systems/audio). Levels are linear gains. */
+  SOUND: {
+    MASTER_GAIN: 1.6,
+    MUSIC_GAIN: 1.25,
+    AMBIENT_GAIN: 2.1,
+    EFFECTS_GAIN: 1.2,
+    /** How much of the music is left while the game is paused. */
+    PAUSED_LEVEL: 0.35,
+    /** Distance in metres at which a creature is heard at full level, and how fast it fades. */
+    NEAR_DISTANCE: 5,
+    FALLOFF: 1.3,
+    /** Level of creature voices. */
+    VOICE: 0.55,
+    /** Sounds fetched or made side by side, and when a place's own instruments are let go. */
+    LOADS_AT_ONCE: 3,
+    FORGET_AFTER_MS: 15_000,
+    MUSIC: {
+      /** Seconds before the first bar, and how far ahead bars are written. */
+      LEAD_IN: 0.4,
+      LOOKAHEAD: 1.2,
+      /** Notes land up to half this many seconds early or late, as hands do. */
+      LOOSENESS: 0.03,
+      PAD_ATTACK: 1.6,
+      PAD_RELEASE: 2.6,
+    },
+    AMBIENCE: {
+      LOOKAHEAD: 1.2,
+      WIND: 0.5,
+      WATER: 0.5,
+      FAR_BIRDS: 0.16,
+      CRICKETS: 0.08,
+      /** Average calls a minute when conditions are at their best. */
+      BIRD_CALLS: 13,
+      EXOTIC_CALLS: 9,
+      TIT_PHRASES: 2.2,
+      FROGS: 11,
+      OWLS: 1.3,
+      DRIPS: 26,
+    },
+    TRAIN: {
+      LOOKAHEAD: 0.4,
+      RUMBLE: 0.26,
+      IDLE_HISS: 0.02,
+      CHUFF: 0.3,
+      JOINT: 0.12,
+      /** Chuffs a second when it starts to roll and at full speed. */
+      CHUFFS_SLOW: 1.3,
+      CHUFFS_FAST: 6,
+      /** Seconds between rail joints at full speed. */
+      JOINT_SECONDS: 1.1,
+      BELL: 0.2,
+      WHISTLE: 0.07,
+    },
+    CREATURES: {
+      /** Creatures further away than this are not heard, in metres. */
+      REACH: 38,
+      /** Seconds between any two creatures speaking, and before one speaks again. */
+      GAP: 0.5,
+      REST: 7,
+      /** Unprompted calls a minute from the creatures around you. */
+      CALLS: 9,
+    },
+    /** Metres between footsteps, walking and sprinting. */
+    STRIDE: 1.9,
+    STRIDE_FAST: 2.7,
+    /** Water is heard from this far away, in metres. */
+    WATER_REACH: 22,
+  },
 
   // Mini-map
   MINIMAP_SIZE: 150,
@@ -670,6 +816,28 @@ export const GAME_CONFIG = {
     /** The most a good line may turn within BEND_METRES, in degrees: no kinks or hairpins. */
     GENTLE_BEND_DEG: 75,
     BEND_METRES: 6,
+  },
+
+  /**
+   * The park train. Distances are metres along the rails and speeds are at the default train speed;
+   * a faster or slower setting plays the same motion faster or slower.
+   */
+  TRAIN: {
+    /** Speed on the open line, and how briskly it gets there and slows for a bend or a halt. */
+    CRUISE: 7,
+    PULL_AWAY: 1.1,
+    BRAKE: 1.2,
+    /** Braking for someone on the line. */
+    HARD_BRAKE: 4,
+    /** Sideways pull allowed in a bend, in m/s². Only the sharper bends slow it down. */
+    BEND_GRIP: 6,
+    DWELL_SECONDS: 8,
+    /** Gap left to whoever is on the line, and how far to the side of the rails still counts. */
+    KEEP_CLEAR: 1.8,
+    HALF_WIDTH: 1.25,
+    /** How far ahead it looks, and how fast a creature trots off the line, in metres a second. */
+    LOOK_AHEAD: 16,
+    STEP_ASIDE: 2.6,
   },
 
   /**

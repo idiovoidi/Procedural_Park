@@ -1,33 +1,26 @@
 import { GAME_CONFIG, HALF_PI } from '@core/constants'
 import { getPooledVector3, memoizedCos, memoizedSin, releaseVector3 } from '@core/utils'
 import type { InputManager } from '@systems/input'
-import {
-  easeFactor,
-  forwardDistance,
-  nearestTrackT,
-  STATION_APPROACH,
-  STATION_DEPART,
-  STATION_DWELL_SECONDS,
-  STATION_STOP_EPS,
-  type StationDef,
-} from '@systems/track/track-path'
+import type { Train } from '@systems/track'
 import * as THREE from 'three'
 import type { CameraMode } from './types'
 
 /** Field of view on foot and on the train. */
 const WALK_FOV_DEG = GAME_CONFIG.ECONOMY.BUILD.VIEW.WALK_FOV_DEG
 
+/** Where you land when you hop off: this far to the right of your seat, on the platform side. */
+const HOP_OFF = 3
+
 /** Look speed at full right-stick tilt, in radians per second. */
 const STICK_LOOK_RATE = 2.4
 
 export class CameraController {
   public camera: THREE.PerspectiveCamera
-  public curve: THREE.CatmullRomCurve3
+  /** The train to ride, once it has downloaded. */
+  private train: Train | null = null
 
   private mode: CameraMode = 'ride'
-  private rideT = 0
-  private rideSpeed = 0.025 // 40s per loop
-  private isPaused = false
+  private readonly seat = new THREE.Matrix4()
   private yaw = 0
   private pitch = 0
   private yawTarget = 0
@@ -54,13 +47,6 @@ export class CameraController {
   private groundHeight = 1.6
   private readonly eyeHeight = 1.6
   private groundAt: ((x: number, z: number) => number) | null = null
-
-  // Station stops along the track
-  private stations: readonly StationDef[] = []
-  private dwellRemaining = 0
-  /** Station the tram is stopped at or has just left; it is not approached again. */
-  private currentStation = -1
-  private onStationArrive: ((station: StationDef) => void) | null = null
 
   private inputManager: InputManager | null = null
   private inputSuspended = false
@@ -94,7 +80,7 @@ export class CameraController {
     }
   }
 
-  constructor(curve: THREE.CatmullRomCurve3, inputManager?: InputManager) {
+  constructor(inputManager?: InputManager) {
     this.camera = new THREE.PerspectiveCamera(
       WALK_FOV_DEG,
       window.innerWidth / window.innerHeight,
@@ -102,7 +88,6 @@ export class CameraController {
       600
     )
     this.camera.position.set(0, 1.6, 5)
-    this.curve = curve
 
     if (inputManager) {
       this.setInputManager(inputManager)
@@ -116,24 +101,8 @@ export class CameraController {
     this.groundAt = sampler
   }
 
-  /** Moves the ride to another track, from its start. */
-  public setCurve(curve: THREE.CatmullRomCurve3) {
-    if (curve === this.curve) return
-    this.curve = curve
-    this.rideT = 0
-    this.dwellRemaining = 0
-    this.currentStation = -1
-  }
-
-  /** Stops the tram halts at while riding; `onArrive` fires each time it pulls in. */
-  public setStations(stations: readonly StationDef[], onArrive?: (station: StationDef) => void) {
-    this.stations = stations
-    this.onStationArrive = onArrive ?? null
-  }
-
-  /** The station the tram is currently stopped at, or null while moving. */
-  public getDwellingStation(): StationDef | null {
-    return this.dwellRemaining > 0 ? (this.stations[this.currentStation] ?? null) : null
+  public setTrain(train: Train): void {
+    this.train = train
   }
 
   public setInputManager(inputManager: InputManager) {
@@ -175,9 +144,9 @@ export class CameraController {
     }
   }
 
-  /** Where the player is: the camera, except while the view is from above. */
+  /** Where the player is: aboard the train, or on foot (also while the view is from above). */
   public getPlayerPosition(): THREE.Vector3 {
-    return this.viewDriver ? this.freeRoamPosition : this.camera.position
+    return this.mode === 'freeroam' ? this.freeRoamPosition : this.camera.position
   }
 
   /** The way the player faces on foot, in radians. */
@@ -275,74 +244,28 @@ export class CameraController {
     }
   }
 
+  /** Sits in the train, wherever it is now, and looks round from the way the seat faces. */
   private updateRideMode(dtSeconds: number) {
-    // Only advance ride position if not paused
-    if (!this.isPaused) {
-      this.advanceRide(dtSeconds)
-    }
-
-    const pos = this.curve.getPointAt(this.rideT)
-    const tangent = this.curve.getTangentAt(this.rideT)
-    const normal = getPooledVector3(0, 1, 0)
-    const side = getPooledVector3().crossVectors(tangent, normal).normalize()
-
-    this.camera.position.copy(pos)
-    const lookTarget = getPooledVector3().copy(pos).addScaledVector(tangent, 2)
+    if (!this.train) return
+    this.train.seat(this.seat)
+    const side = getPooledVector3()
+    const up = getPooledVector3()
+    const look = getPooledVector3()
+    this.seat.extractBasis(side, up, look)
+    look.negate()
 
     // Smooth input for stability
     this.yaw += (this.yawTarget - this.yaw) * Math.min(1, 10 * dtSeconds)
     this.pitch += (this.pitchTarget - this.pitch) * Math.min(1, 10 * dtSeconds)
+    look.applyAxisAngle(side, this.pitch).applyAxisAngle(up, this.yaw)
 
-    const yawQuat = new THREE.Quaternion().setFromAxisAngle(normal, this.yaw)
-    const pitchQuat = new THREE.Quaternion().setFromAxisAngle(side, this.pitch)
-    lookTarget.sub(pos).applyQuaternion(yawQuat).applyQuaternion(pitchQuat).add(pos)
-    this.camera.lookAt(lookTarget)
+    this.camera.position.setFromMatrixPosition(this.seat)
+    this.camera.lookAt(look.add(this.camera.position))
 
     // Clean up pooled vectors
-    releaseVector3(normal)
     releaseVector3(side)
-    releaseVector3(lookTarget)
-  }
-
-  /** Moves the tram along the loop, easing to a halt at each station and pulling away again. */
-  private advanceRide(dtSeconds: number) {
-    if (this.dwellRemaining > 0) {
-      this.dwellRemaining = Math.max(0, this.dwellRemaining - dtSeconds)
-      return
-    }
-
-    // Forget the last station once we are clear of it
-    const last = this.stations[this.currentStation]
-    if (last && forwardDistance(last.t, this.rideT) >= STATION_DEPART) this.currentStation = -1
-
-    let factor = 1
-    let arrivingAt = -1
-    let arrivingDist = 1
-    this.stations.forEach((station, i) => {
-      const behind = forwardDistance(station.t, this.rideT)
-      if (behind < STATION_DEPART) factor = Math.min(factor, easeFactor(behind, STATION_DEPART))
-      if (i === this.currentStation) return
-      const ahead = forwardDistance(this.rideT, station.t)
-      if (ahead < STATION_APPROACH) {
-        factor = Math.min(factor, easeFactor(ahead, STATION_APPROACH))
-        if (ahead < arrivingDist) {
-          arrivingDist = ahead
-          arrivingAt = i
-        }
-      }
-    })
-
-    const step = this.rideSpeed * factor * dtSeconds
-    if (arrivingAt >= 0 && (arrivingDist < STATION_STOP_EPS || step >= arrivingDist)) {
-      const station = this.stations[arrivingAt] as StationDef
-      this.rideT = station.t
-      this.currentStation = arrivingAt
-      this.dwellRemaining = STATION_DWELL_SECONDS
-      this.onStationArrive?.(station)
-      return
-    }
-
-    this.rideT = (this.rideT + step) % 1
+    releaseVector3(up)
+    releaseVector3(look)
   }
 
   private updateFreeRoamMode(dtSeconds: number) {
@@ -411,54 +334,24 @@ export class CameraController {
     return (this.groundAt ? this.groundAt(x, z) : 0) + this.eyeHeight
   }
 
-  public getRideProgress(): number {
-    return this.rideT
-  }
-
-  public setRideSpeed(speed: number) {
-    this.rideSpeed = speed
-  }
-
-  public getRideSpeed(): number {
-    return this.rideSpeed
-  }
-
-  public togglePause(): boolean {
-    this.isPaused = !this.isPaused
-    return this.isPaused
-  }
-
-  public setPaused(paused: boolean) {
-    this.isPaused = paused
-  }
-
-  public isPausedState(): boolean {
-    return this.isPaused
-  }
-
   public setMode(mode: CameraMode) {
     const oldMode = this.mode
     this.mode = mode
 
-    // Hop off beside the track, on the platform side
+    // Hop off beside the track, on the platform side, still looking the same way
     if (mode === 'freeroam' && oldMode === 'ride') {
-      const pos = this.curve.getPointAt(this.rideT)
-      const tangent = this.curve.getTangentAt(this.rideT)
-      const right = new THREE.Vector3()
-        .crossVectors(tangent, new THREE.Vector3(0, 1, 0))
-        .normalize()
-      pos.addScaledVector(right, 3)
-      pos.y = this.sampleGround(pos.x, pos.z)
-      this.freeRoamPosition.copy(pos)
+      this.train?.seat(this.seat)
+      const { x, z } = new THREE.Vector3(HOP_OFF, 0, 0).applyMatrix4(this.seat)
+      this.freeRoamPosition.set(x, this.sampleGround(x, z), z)
+      const look = this.camera.getWorldDirection(new THREE.Vector3())
+      this.yaw = this.yawTarget = Math.atan2(-look.x, -look.z)
       this.isJumping = false
       this.jumpVelocity = 0
     }
 
-    // Climb back aboard at the nearest point of the track
+    // Climb aboard, facing the way the train goes
     if (mode === 'ride' && oldMode === 'freeroam') {
-      this.rideT = nearestTrackT(this.curve, this.freeRoamPosition)
-      this.dwellRemaining = 0
-      this.currentStation = -1
+      this.yaw = this.yawTarget = this.pitch = this.pitchTarget = 0
     }
 
     // Release pointer lock when switching to ride mode
@@ -475,6 +368,18 @@ export class CameraController {
     this.freeRoamPosition.set(x, this.sampleGround(x, z), z)
     this.isJumping = false
     this.jumpVelocity = 0
+  }
+
+  /** Turn the view at once. A yaw of 0 looks toward -Z; a pitch of 0 is level. */
+  public face(yaw: number, pitch = 0): void {
+    this.yaw = this.yawTarget = yaw
+    this.pitch = this.pitchTarget = pitch
+  }
+
+  /** Someone standing in the way is moved aside: on foot, shift the player over the ground. */
+  public shift(x: number, z: number): void {
+    this.freeRoamPosition.x += x
+    this.freeRoamPosition.z += z
   }
 
   public getMode(): CameraMode {
@@ -498,22 +403,13 @@ export class CameraController {
     return this.isSprinting && this.mode === 'freeroam'
   }
 
+  /** Aboard the train, looking ahead. */
   public reset(): void {
-    this.rideT = 0
-    this.dwellRemaining = 0
-    this.currentStation = -1
-    this.yaw = 0
-    this.pitch = 0
-    this.yawTarget = 0
-    this.pitchTarget = 0
+    this.setMode('ride')
+    this.yaw = this.yawTarget = this.pitch = this.pitchTarget = 0
     this.isDragging = false
     this.isJumping = false
     this.jumpVelocity = 0
-    this.setMode('ride')
-    const startPoint = this.curve.getPointAt(0)
-    this.camera.position.copy(startPoint)
-    this.camera.position.y += 1.6
-    this.freeRoamPosition.copy(this.camera.position)
   }
 
   public dispose(): void {

@@ -21,6 +21,7 @@ export interface InputHandlerCallbacks {
   onAdjustShaderIntensity: (direction: 1 | -1) => void
   onRideSpeed: (direction: 1 | -1) => void
   onTimeOfDay: () => void
+  onToggleSound: () => void
   onToggleGallery: () => void
   onToggleMap: () => void
   onToggleCollection: () => void
@@ -101,6 +102,7 @@ export class InputHandler {
     this.inputManager.on('ui.toggleShortcuts', () => this.callbacks.onToggleShortcuts())
     this.inputManager.on('ui.togglePlayerStats', () => this.callbacks.onTogglePlayerStats())
     this.inputManager.on('ui.timeOfDay', () => this.callbacks.onTimeOfDay())
+    this.inputManager.on('ui.toggleSound', () => this.callbacks.onToggleSound())
 
     // Food actions
     this.inputManager.on('food.toggleInventory', () => this.callbacks.onToggleFoodInventory())

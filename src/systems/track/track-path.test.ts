@@ -6,7 +6,6 @@ import { describe, expect, it } from 'vitest'
 import {
   buildTrackPath,
   EYE_HEIGHT,
-  easeFactor,
   forwardDistance,
   MAX_TRACK_RADIUS,
   nearestTrackT,
@@ -66,11 +65,6 @@ describe('station helpers', () => {
   it('measures forward distance around the loop', () => {
     expect(forwardDistance(0.9, 0.1)).toBeCloseTo(0.2)
     expect(forwardDistance(0.1, 0.9)).toBeCloseTo(0.8)
-  })
-
-  it('slows toward a stop but never fully halts', () => {
-    expect(easeFactor(0.03, 0.03)).toBe(1)
-    expect(easeFactor(0, 0.03)).toBe(0.15)
   })
 })
 

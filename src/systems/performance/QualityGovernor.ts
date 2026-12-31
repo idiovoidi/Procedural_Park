@@ -24,6 +24,8 @@ export interface QualityPreset {
   plain: boolean
   /** Residents farther than this from the camera are left frozen (metres). */
   residentRange: number
+  /** Creatures nearer than this show the detail sculpted into their skin (metres). */
+  creatureDetail: number
 }
 
 export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
@@ -35,6 +37,7 @@ export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
     plantRange: 0.5,
     plain: true,
     residentRange: 35,
+    creatureDetail: 0,
   },
   1: {
     pixelRatio: 1.5,
@@ -44,6 +47,7 @@ export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
     plantRange: 0.8,
     plain: false,
     residentRange: 50,
+    creatureDetail: 14,
   },
   2: {
     pixelRatio: 2,
@@ -53,6 +57,7 @@ export const QUALITY_PRESETS: Readonly<Record<QualityLevel, QualityPreset>> = {
     plantRange: 1,
     plain: false,
     residentRange: 70,
+    creatureDetail: 26,
   },
 }
 
