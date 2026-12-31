@@ -18,7 +18,30 @@ species, from the globe on the plaza or the Travel menu (`3`).
 2. Play for ten minutes, or close the game for a few hours.
 3. Travel back. The card says how many seasons went by and what is new.
 
+## Patrols and migration
+
+1. Stay near a camp for a minute or two. A few should leave together, walk round, stop to look about and
+   come home. Step in their way: shy ones turn back, curious ones come closer.
+2. Open the board. **Journeys** lists the latest moves; tap one to see its route on the map.
+3. Wind the map back and press **Play**: arrows should appear as groups move, crosses where they failed.
+4. When a journey says "on the way", walk its route until you meet the herd. `E` beside it says why it
+   is moving.
+5. Visit where they settled an hour later. They should have begun to look different from those at home.
+
+## Builders
+
+1. Look for a camp with nests, mud towers, lodges or huts. The stone in the middle says what that kind
+   builds and how many are going up.
+2. Stand 10 to 20 m off for a minute or two. Grown ones should walk out, pick something up, carry it
+   home in their mouths and put it on.
+3. Look closely at two homes in one camp: same style, not the same. Then find another builder kind.
+4. In the wood, look up: weavers hang their nests in the trees.
+5. Come back an hour later. Homes should be further along, and empty camps falling down.
+
 ## Watch for
+
+- Homes standing in each other, in a tree trunk or half in the ground, or hanging from nothing.
+- Something carried that floats beside the mouth, or stays there when the creature does something else.
 
 - Creatures popping up or vanishing in plain sight, or walking through dens or water.
 - A stutter every 30 seconds. `F3` shows frames a second: compare a busy camp with Greenwood.

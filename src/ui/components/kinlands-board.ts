@@ -17,6 +17,20 @@ export interface BoardCamp {
   color: string
 }
 
+export interface BoardJourney {
+  id: number
+  set: number
+  /** The season it ended, or -1 while they are still walking. */
+  ended: number
+  /** It came to nothing. */
+  lost: boolean
+  color: string
+  /** The way they went, in metres. */
+  way: Array<{ x: number; z: number }>
+  what: string
+  how: string
+}
+
 export interface BoardPicture {
   season: number
   camps: BoardCamp[]
@@ -28,6 +42,8 @@ export interface BoardKind {
   color: string
   /** "Frostback Heights, 3 camps, 24 creatures" */
   where: string
+  /** What they build and how that is going, if they build. */
+  builds: string | null
   before: HTMLElement
   now: HTMLElement
   beforeName: string
@@ -42,6 +58,8 @@ export interface BoardView {
   age: { name: string; blurb: string }
   news: string[]
   pictures: BoardPicture[]
+  /** Moves from one region to another, the oldest first. */
+  journeys: BoardJourney[]
   kinds: Array<{ id: number; name: string; color: string; count: number }>
   chosen: BoardKind | null
 }
@@ -56,6 +74,9 @@ export interface BoardMap {
 
 const MAP_PX = 440
 const PLAY_MS = 90
+/** Journeys listed at once, and pictures over which one fades from the map. */
+const LISTED = 3
+const FADE_OVER = 4
 
 export class KinlandsBoard extends Dialog {
   private readonly news = el('ul', 'kin-news-list')
@@ -64,7 +85,10 @@ export class KinlandsBoard extends Dialog {
   private readonly play = el('button', 'btn quiet kin-play')
   private readonly when = el('div', 'kin-when')
   private readonly age = el('div', 'kin-age')
+  private readonly journeys = el('div', 'kin-journeys')
   private readonly kinds = el('div', 'kin-kinds')
+  /** A journey picked from the list, drawn whatever season is shown. */
+  private picked = -1
   private readonly card = el('div', 'kin-card')
   private land: HTMLCanvasElement | null = null
   private map: BoardMap | null = null
@@ -84,6 +108,7 @@ export class KinlandsBoard extends Dialog {
     this.slider.setAttribute('aria-label', 'Wind the map back in time')
     this.slider.addEventListener('input', () => {
       this.stop()
+      this.picked = -1
       this.show(Number(this.slider.value))
     })
     this.play.type = 'button'
@@ -94,13 +119,18 @@ export class KinlandsBoard extends Dialog {
     const time = el('div', 'kin-time')
     time.append(this.play, this.slider)
     const left = el('div', 'kin-left')
-    left.append(this.canvas, time, this.when, this.age)
+    left.append(this.canvas, time, this.when, this.age, this.journeys)
     const right = el('div', 'kin-right')
     right.append(this.card, this.kinds)
     const columns = el('div', 'kin-columns')
     columns.append(left, right)
     this.body.append(this.news, columns)
     this.label()
+  }
+
+  /** Open on one journey (or on none, -1). */
+  public focus(journey: number): void {
+    this.picked = journey
   }
 
   public setMap(map: BoardMap): void {
@@ -171,6 +201,7 @@ export class KinlandsBoard extends Dialog {
       changes.append(item)
     }
     const nodes: HTMLElement[] = [faces, el('p', 'kin-where', kind.where)]
+    if (kind.builds) nodes.push(el('p', 'kin-where', kind.builds))
     if (kind.changes.length > 0) nodes.push(changes)
     else nodes.push(el('p', 'kin-same', 'Much as its first ancestors were. Come back in a while.'))
     if (!same) {
@@ -210,6 +241,45 @@ export class KinlandsBoard extends Dialog {
         ? 'The beginning'
         : `Season ${picture.season}`
     this.draw(picture)
+    this.listJourneys(picture.season)
+  }
+
+  /** The last few moves up to the season shown. Pick one to see it on the map. */
+  private listJourneys(season: number): void {
+    const { view } = this
+    if (!view) return
+    const past = view.journeys.filter((j) => j.set <= season)
+    const listed = past.slice(-LISTED).reverse()
+    const chosen = view.journeys.find((j) => j.id === this.picked)
+    if (chosen && !listed.includes(chosen)) listed.splice(LISTED - 1, 1, chosen)
+    this.journeys.classList.toggle('hidden', listed.length === 0)
+    this.journeys.replaceChildren(
+      el('b', 'kin-journeys-title', 'Journeys'),
+      ...listed.map((journey) => {
+        const row = el('button', 'kin-journey')
+        row.type = 'button'
+        row.style.setProperty('--kin', journey.color)
+        row.setAttribute('aria-pressed', String(journey.id === this.picked))
+        row.append(
+          el('span', undefined, journey.what),
+          el('small', undefined, `Season ${journey.set}. ${journey.how}`)
+        )
+        row.addEventListener(
+          'click',
+          this.act(() => this.follow(journey))
+        )
+        return row
+      })
+    )
+  }
+
+  /** Wind the map to a journey and mark it, or let go of it again. */
+  private follow(journey: BoardJourney): void {
+    this.stop()
+    this.picked = this.picked === journey.id ? -1 : journey.id
+    const { pictures } = this.view ?? { pictures: [] }
+    const at = pictures.findIndex((p) => p.season >= journey.set)
+    this.show(this.picked < 0 || at < 0 ? this.at : at)
   }
 
   private draw(picture: BoardPicture): void {
@@ -232,11 +302,89 @@ export class KinlandsBoard extends Dialog {
       ctx.strokeStyle = camp.kind === chosen ? '#fff' : 'rgba(16, 29, 22, 0.75)'
       ctx.stroke()
     }
+    this.drawJourneys(ctx, picture)
     writeNames(ctx, this.map)
     this.canvas.setAttribute(
       'aria-label',
       `Map of the Kinlands at season ${picture.season}: ${picture.camps.length} camps`
     )
+  }
+
+  /** Lines with an arrow for groups on the way at this moment, fading for those just before it. */
+  private drawJourneys(ctx: CanvasRenderingContext2D, picture: BoardPicture): void {
+    const { view } = this
+    if (!view) return
+    const { pictures } = view
+    const index = pictures.indexOf(picture)
+    for (const journey of view.journeys) {
+      const picked = journey.id === this.picked
+      if (this.picked >= 0 && !picked) continue
+      if (!picked && journey.set > picture.season) continue
+      const end = journey.ended < 0 ? picture.season : journey.ended
+      const since = index - pictures.findIndex((p) => p.season >= end)
+      const strength = picked ? 1 : 1 - Math.max(0, since) / FADE_OVER
+      if (strength <= 0) continue
+      this.drawJourney(ctx, journey, strength, picked)
+    }
+    ctx.globalAlpha = 1
+    ctx.setLineDash([])
+  }
+
+  private drawJourney(
+    ctx: CanvasRenderingContext2D,
+    { way, lost, color }: BoardJourney,
+    strength: number,
+    picked: boolean
+  ): void {
+    const to = (v: number) => (v / this.reach + 1) * (MAP_PX / 2)
+    const points = way.map((p) => [to(p.x), to(p.z)] as const)
+    if (points.length < 2) return
+    ctx.globalAlpha = strength
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+    ctx.setLineDash(lost ? [2, 9] : [])
+    for (const [width, style] of [
+      [picked ? 9 : 7, 'rgba(16, 29, 22, 0.8)'],
+      [picked ? 5 : 3.5, picked ? '#fff' : color],
+    ] as const) {
+      ctx.beginPath()
+      points.forEach(([x, y], i) => {
+        if (i === 0) ctx.moveTo(x, y)
+        else ctx.lineTo(x, y)
+      })
+      ctx.lineWidth = width
+      ctx.strokeStyle = style
+      ctx.stroke()
+    }
+    // An arrow where they were going, or a cross where the last of them was lost
+    const [x, y] = points[points.length - 1]
+    const [bx, by] = points[Math.max(0, points.length - 4)]
+    ctx.setLineDash([])
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(Math.atan2(y - by, x - bx))
+    ctx.beginPath()
+    if (lost) {
+      ctx.moveTo(-6, -6)
+      ctx.lineTo(6, 6)
+      ctx.moveTo(6, -6)
+      ctx.lineTo(-6, 6)
+      ctx.lineWidth = 4
+      ctx.strokeStyle = picked ? '#fff' : color
+      ctx.stroke()
+    } else {
+      ctx.moveTo(9, 0)
+      ctx.lineTo(-8, 8)
+      ctx.lineTo(-4, 0)
+      ctx.lineTo(-8, -8)
+      ctx.closePath()
+      ctx.fillStyle = picked ? '#fff' : color
+      ctx.strokeStyle = 'rgba(16, 29, 22, 0.85)'
+      ctx.lineWidth = 2
+      ctx.stroke()
+      ctx.fill()
+    }
+    ctx.restore()
   }
 
   private get reach(): number {
@@ -261,6 +409,7 @@ export class KinlandsBoard extends Dialog {
 
   private start(): void {
     if (!this.view) return
+    this.picked = -1
     if (this.at >= this.view.pictures.length - 1) this.show(0)
     this.timer = setInterval(() => {
       if (!this.view || this.at >= this.view.pictures.length - 1) this.stop()
@@ -282,6 +431,7 @@ export class KinlandsBoard extends Dialog {
 
   protected onClose(): void {
     this.stop()
+    this.picked = -1
     this.at = Number.POSITIVE_INFINITY
     this.onClosed()
   }

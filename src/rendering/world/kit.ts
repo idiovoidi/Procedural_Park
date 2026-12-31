@@ -483,6 +483,11 @@ export class Kit {
     return this.mesh.corners
   }
 
+  /** Where the next part starts in the finished mesh, for showing only the first so many. */
+  public get drawn(): number {
+    return this.mesh.drawn
+  }
+
   public build(name: string): THREE.Mesh {
     const mesh = new THREE.Mesh(this.mesh.build(), surfaceMaterial())
     mesh.name = name

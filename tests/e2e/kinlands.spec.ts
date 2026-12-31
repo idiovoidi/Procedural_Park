@@ -46,6 +46,9 @@ test('visit the Kinlands, read a story stone, crate a creature, and come back to
       bodies: session.getHerd().count(),
       camps: session.getWorld().state.camps.length,
       season: session.getWorld().season,
+      homes: session
+        .getWorld()
+        .state.camps.reduce((sum: number, c: { homes: unknown[] }) => sum + c.homes.length, 0),
     }
   })
   expect(arrived.bodies).toBeGreaterThan(0)
@@ -57,6 +60,14 @@ test('visit the Kinlands, read a story stone, crate a creature, and come back to
   await expect(page.locator('#kinlands-board .kin-chip').first()).toBeVisible()
   await page.click('#kinlands-board [aria-label="Close"]')
   await expect(page.locator('#kinlands-board')).toBeHidden()
+
+  // Some of them have built homes, and those stand in the land
+  expect(arrived.homes).toBeGreaterThan(0)
+  await expect
+    .poll(() =>
+      page.evaluate(() => sys().scene.scene.getObjectByName('KinHomes')?.children.length ?? 0)
+    )
+    .toBeGreaterThan(0)
 
   // Beside the camp with the most to spare, make a friend and crate it
   const spared = await page.evaluate(async () => {
@@ -93,6 +104,72 @@ test('visit the Kinlands, read a story stone, crate a creature, and come back to
   expect(after.owned).toEqual([spared.seed])
   expect(after.living).not.toContain(after.owned[0])
   expect(spared.people).toBeGreaterThan(0)
+
+  // Meet a group on its way to another region, and ask where it is going
+  const travellers = await page.evaluate(() => {
+    const s = sys()
+    const session = s.kinlands.getSession()
+    const world = session.getWorld()
+    type Trek = { id: number; why: string; leg: number; route: number[] }
+    const far = () =>
+      world.state.treks.find((t: Trek) => t.why !== 'room' && t.route.length - t.leg > 3)
+    for (let i = 0; i < 600 && !far(); i++) world.step()
+    const place = session.getHerd().placeOf(far())
+    s.camera.teleport(place.x, place.z)
+    return far().id
+  })
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          (id) =>
+            [...sys().kinlands.getSession().getHerd().list()].filter((b) => b.campId === id).length,
+          travellers
+        ),
+      { timeout: 30_000 }
+    )
+    .toBeGreaterThan(1)
+  // They walk on meanwhile, so keep up with them
+  await expect
+    .poll(
+      () =>
+        page.evaluate((id) => {
+          const { camera, kinlands } = sys()
+          const words = kinlands.passing()
+          const session = kinlands.getSession()
+          const trek = session.getWorld().state.treks.find((t: { id: number }) => t.id === id)
+          const place = session.getHerd().placeOf(trek)
+          camera.teleport(place.x, place.z)
+          if (words) kinlands.use()
+          return words
+        }, travellers),
+      { timeout: 30_000 }
+    )
+    .toMatch(/^See why the .+s are going to /)
+  await expect(page.locator('#kinlands-board .kin-journey').first()).toBeVisible()
+  await page.click('#kinlands-board [aria-label="Close"]')
+
+  // A creature that is killed is gone, and its camp takes fright
+  const fright = await page.evaluate(() => {
+    const { kinlands } = sys()
+    const session = kinlands.getSession()
+    const { camps } = session.getWorld().state
+    for (const { creature, campId } of session.getHerd().list()) {
+      const camp = camps.find((c: { id: number }) => c.id === campId)
+      if (!camp || camp.members.length < 2) continue
+      // One that has just died of itself is still walking off, but no longer counts
+      const { seed } = creature.genome
+      if (!camp.members.some((m: { seed: number }) => m.seed === seed)) continue
+      const before = { fear: camp.fear, members: camp.members.length }
+      kinlands.onHurt(creature, true)
+      return { fear: camp.fear - before.fear, members: camp.members.length - before.members }
+    }
+    return null
+  })
+  if (fright) {
+    expect(fright.fear).toBeGreaterThan(0)
+    expect(fright.members).toBe(-1)
+  }
 
   // Home, and time goes by
   await page.click('#park-nav [data-tool=maps]')

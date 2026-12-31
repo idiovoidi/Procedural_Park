@@ -2,36 +2,19 @@ import { disposeThreeObject } from '@core/utils'
 import type { Structure } from '@rendering/scene/structures/structure'
 import type { GroundMap } from '@rendering/world/ground-map'
 import { buildKinCamp } from '@rendering/world/kin-camp'
-import {
-  type Camp,
-  EVOLVED_LIGHTNESS,
-  type Evolution,
-  isHunter,
-  type Kind,
-  SITES,
-  T,
-} from '@systems/evolution'
+import { type Camp, type Evolution, isHunter, SITES } from '@systems/evolution'
 import * as THREE from 'three'
+import { HomeField, type HomeView, kindColor, mouthOf, Plots } from './homes'
+import { type Spot, Ways } from './ways'
+
+export { kindColor, mouthOf } from './homes'
 
 /** Seconds a new camp takes to rise. */
 const RISE_S = 1.6
+/** Seasons a way stays trodden after the last group went along it. */
+const TRODDEN_FOR = 90
 
 type Shown = { key: string; structure: Structure; age: number }
-
-/** The colour a kind paints its camp in: its own coat, bright enough to see from afar. */
-export function kindColor(kind: Kind): number {
-  const [low, high] = EVOLVED_LIGHTNESS
-  const light = low + (high - low) * (kind.look[T.lightness] / 255)
-  const color = new THREE.Color().setHSL(
-    kind.look[T.hue] / 256,
-    0.35 + 0.4 * (kind.look[T.saturation] / 255),
-    0.38 + light * 0.28
-  )
-  return color.getHex()
-}
-
-/** Camps open toward the middle of the land, where the paths and the visitors come from. */
-export const mouthOf = (site: { x: number; z: number }) => Math.atan2(-site.x, -site.z)
 
 /**
  * The camps standing in the Kinlands. Each is one mesh, rebuilt only when the camp grows, shrinks
@@ -44,6 +27,9 @@ export class CampField {
   private readonly heightAt: (x: number, z: number) => number
   private readonly ground: GroundMap | null
   private readonly bare: Uint8Array | null
+  private readonly ways: Ways
+  private readonly homes: HomeField
+  private readonly plots: Plots
   private worn = ''
   /** The simulation has moved on since what stands was last checked. */
   private stale = false
@@ -52,8 +38,14 @@ export class CampField {
   constructor(
     world: Evolution,
     heightAt: (x: number, z: number) => number,
-    ground: GroundMap | null
+    ground: GroundMap | null,
+    ways = new Ways(heightAt),
+    plots = new Plots(world, heightAt)
   ) {
+    this.ways = ways
+    this.plots = plots
+    this.homes = new HomeField(world, plots)
+    this.group.add(this.homes.group)
     this.group.name = 'KinCamps'
     this.world = world
     this.heightAt = heightAt
@@ -71,6 +63,7 @@ export class CampField {
    */
   public sync(instant = false): void {
     this.stale = true
+    this.homes.settle()
     // Half-worn ground is for camps as they were: begin again
     if (this.wearing) this.worn = ''
     this.wearing = null
@@ -91,7 +84,7 @@ export class CampField {
       return true
     }
     for (const camp of camps) {
-      const key = `${camp.level}:${camp.kind}`
+      const key = `${camp.level}:${camp.kind}:${this.plots.densOf(camp)?.length ?? 'own'}:${camp.homes.length > 0}`
       const old = this.shown.get(camp.id)
       if (old?.key === key) continue
       if (old) this.remove(old.structure)
@@ -114,6 +107,8 @@ export class CampField {
         color: kind ? kindColor(kind) : 0x9a958c,
         hunters: camp.members.filter(isHunter).length * 2 > camp.members.length,
         seed: camp.id,
+        traits: kind?.look ?? camp.members[0].traits,
+        dens: this.plots.densOf(camp) ?? [],
       },
       { x: site.x, y: this.heightAt(site.x, site.z), z: site.z }
     )
@@ -123,8 +118,16 @@ export class CampField {
   private *wearGround(): Generator<void> {
     const { ground, bare } = this
     if (!ground) return
-    const { camps } = this.world.state
-    const state = camps.map((c) => `${c.site}.${c.level}`).join()
+    const { camps, journeys, season } = this.world.state
+    const trodden = new Set<number>()
+    for (const { route, set, ended } of journeys) {
+      if (season - Math.max(set, ended) > TRODDEN_FOR) continue
+      for (let i = 1; i < route.length; i++) {
+        const [a, b] = [Math.min(route[i - 1], route[i]), Math.max(route[i - 1], route[i])]
+        trodden.add(a * SITES.length + b)
+      }
+    }
+    const state = `${camps.map((c) => `${c.site}.${c.level}`)}/${[...trodden]}`
     if (state === this.worn) return
     this.worn = state
     ground.restore(bare)
@@ -136,24 +139,34 @@ export class CampField {
         const to = SITES[b.site]
         const apart = Math.hypot(from.x - to.x, from.z - to.z)
         if (apart > 46 || root(a) !== root(b)) continue
-        const bend = ((a.site * 7 + b.site * 3) % 9) - 4
-        const middle = {
-          x: (from.x + to.x) / 2 + ((to.z - from.z) / apart) * bend,
-          z: (from.z + to.z) / 2 - ((to.x - from.x) / apart) * bend,
-        }
-        ground.stampPath([from, middle, to], 0.7, 'grass', 0.18, 1.3)
-        ground.stampPath([from, middle, to], 0.3, 'earth', 0.7, 0.9)
+        trodden.delete(Math.min(a.site, b.site) * SITES.length + Math.max(a.site, b.site))
+        const way = this.ways.trace(a.site, b.site, 6)
+        ground.stampPath(way, 0.7, 'grass', 0.18, 1.3)
+        ground.stampPath(way, 0.3, 'earth', 0.7, 0.9)
       }
       const r = 3.4 + a.level * 0.9
       ground.stamp({ type: 'circle', x: from.x, z: from.z, r: r + 1.6 }, 'grass', 0.04, 4)
       ground.stamp({ type: 'circle', x: from.x, z: from.z, r }, 'earth', 0.86, 3.6)
       yield
     }
+    // The ways the travellers went: fainter, and gone again if nobody follows
+    for (const key of trodden) {
+      const way = this.ways.trace(Math.floor(key / SITES.length), key % SITES.length, 6)
+      ground.stampPath(way, 0.45, 'grass', 0.3, 1.1)
+      ground.stampPath(way, 0.12, 'earth', 0.5, 0.7)
+      yield
+    }
     ground.commit()
   }
 
+  /** Where a builder in a camp could lend a hand, if there is work in sight of the player. */
+  public openHome(site: number): HomeView | null {
+    return this.homes.openHome(site)
+  }
+
   /** Returns whether a camp was put up or taken down. */
-  public update(dt: number): boolean {
+  public update(dt: number, player: Spot, arriving = false): boolean {
+    this.homes.update(dt, player, arriving)
     let raised = false
     if (this.stale) {
       raised = this.raiseNext(false)
@@ -196,6 +209,7 @@ export class CampField {
   public dispose(): void {
     for (const { structure } of this.shown.values()) this.remove(structure)
     this.shown.clear()
+    this.homes.dispose()
     this.group.removeFromParent()
   }
 }

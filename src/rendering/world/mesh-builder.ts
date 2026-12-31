@@ -41,6 +41,11 @@ export class MeshBuilder {
     return this.positions.length / 3
   }
 
+  /** How far the list of triangles goes: what is added next is drawn after this. */
+  public get drawn(): number {
+    return this.indices.length
+  }
+
   public corner(p: V3, n: V3, uv: [number, number], color: THREE.Color, extra: number): number {
     this.positions.push(p[0], p[1], p[2])
     this.normals.push(n[0], n[1], n[2])

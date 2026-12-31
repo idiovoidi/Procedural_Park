@@ -318,7 +318,10 @@ describe('saving', () => {
         expect(ids.has(kind.root)).toBe(true)
         expect(kind.parent === -1 || ids.has(kind.parent)).toBe(true)
       }
-      const others = world.state.camps.flatMap((c) => c.members).filter((m) => m.kind !== lost.id)
+      const others = world
+        .groups()
+        .flatMap((c) => c.members)
+        .filter((m) => m.kind !== lost.id)
       expect(back.population()).toBe(others.length)
       for (let i = 0; i < 30; i++) back.step()
     }
