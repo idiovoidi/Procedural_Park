@@ -1,15 +1,20 @@
 import { GAME_CONFIG } from '@core/constants'
-import { disposeThreeObject } from '@core/utils'
+import { disposeThreeObject, log } from '@core/utils'
+import type { AudioManager } from '@systems/audio'
 import type { CameraController } from '@systems/camera'
 import { CaptureSystem, findPenFor } from '@systems/capture'
 import type { CreatureInstance } from '@systems/creatures'
 import type { CurrencyManager } from '@systems/currency'
 import type { FoodManager } from '@systems/food'
+import type { InputManager } from '@systems/input'
+import type { WorldLayout } from '@systems/layout'
 import type { MapManager } from '@systems/maps'
 import { type PenGrid, penLabel } from '@systems/park'
 import type { Roster } from '@systems/roster'
+import { WATER_LEVEL } from '@systems/terrain/terrain-height'
 import type { UIManager } from '@ui/managers'
 import * as THREE from 'three'
+import type { Encounter } from '../encounter'
 import type { CreatureManager } from './CreatureManager'
 
 const { CAPTURE_RANGE_M, CRATE_COST, LURE } = GAME_CONFIG.ECONOMY.CAPTURE
@@ -24,13 +29,19 @@ interface Dependencies {
   park: PenGrid
   maps: MapManager
   ui: UIManager
+  input: InputManager
+  audio: AudioManager
+  layout: WorldLayout
+  heightAt: (x: number, z: number) => number
 }
 
 /**
  * CaptureManager
  * Connects capture rules to the world: feeding builds trust, bait pulls creatures in, and a
  * crate takes a trusting creature out of the park and into the roster (and a pen, if one
- * has room). The rules live in CaptureSystem; this class does the moving and removing.
+ * has room). One that doesn't trust the player yet can have a crate thrown at it instead, which
+ * is the Encounter's job (loaded on first use). The rules live in CaptureSystem; this class does
+ * the moving and removing.
  */
 export class CaptureManager {
   private readonly deps: Dependencies
@@ -38,6 +49,8 @@ export class CaptureManager {
   private marker: THREE.Mesh | null = null
   /** Genome seeds of wild creatures that have been crated, so they never respawn. */
   private captured = new Set<number>()
+  private encounter: Encounter | null = null
+  private loading: Promise<Encounter | null> | null = null
 
   constructor(deps: Dependencies) {
     this.deps = deps
@@ -110,9 +123,50 @@ export class CaptureManager {
     scene.add(this.marker)
   }
 
-  /** Try to crate the nearest creature. */
+  /** Load the crate throwing now, so it is there when first wanted. */
+  public preload(): Promise<Encounter | null> {
+    this.loading ??= import('../encounter').then(
+      (code) => {
+        this.encounter = this.createEncounter(code)
+        return this.encounter
+      },
+      (error: unknown) => {
+        this.loading = null
+        log.error('Crates failed to download', error)
+        return null
+      }
+    )
+    return this.loading
+  }
+
+  /** The hands-on side of catching, once it has loaded. */
+  public getEncounter(): Encounter | null {
+    return this.encounter
+  }
+
+  /** Away to another map: whatever was going on with a crate is over. */
+  public leave(): void {
+    this.encounter?.clear()
+  }
+
+  /** The belt's crate slot: take a crate out, or put it away again. */
+  public toggleCrate(): void {
+    if (this.encounter?.isOut()) this.encounter.putAway()
+    else this.tryCapture()
+  }
+
+  /**
+   * The crate key. A creature that trusts the player and stands close walks into one; otherwise a
+   * crate comes to hand, and the next press throws it.
+   */
   public tryCapture(): void {
-    const { creatures, camera, currency, roster, park, ui, maps } = this.deps
+    const { encounter } = this
+    if (encounter?.isOut()) {
+      encounter.throwCrate()
+      return
+    }
+    if (encounter?.isBusy()) return
+    const { creatures, camera, currency, ui, maps } = this.deps
     if (!maps.canCrate()) {
       ui.showToast('📦 Your crates are full: head home first (Maps)')
       return
@@ -120,38 +174,33 @@ export class CaptureManager {
     const pos = camera.camera.position
     const from = { x: pos.x, z: pos.z }
 
-    // Look slightly beyond capture range so "too far" can be reported helpfully.
-    const target = this.system.nearest(
-      creatures.getCreatures().filter((c) => creatures.isPresent(c)),
-      from,
-      CAPTURE_RANGE_M * 2
-    )
-    if (!target) {
-      ui.showToast('❌ No creature nearby')
-      return
-    }
-
-    const check = this.system.check(target, from)
-    if (!check.ok) {
-      ui.showToast(
-        check.reason === 'tooFar'
-          ? `❌ Get closer (within ${CAPTURE_RANGE_M}m)`
-          : `❌ It doesn't trust you yet (${Math.round(check.trust)}/${check.required}). Feed it`
-      )
-      return
-    }
     if (!currency.canAfford(CRATE_COST)) {
       ui.showToast(`❌ A crate costs 🪙 ${CRATE_COST}`)
       return
     }
+    const target = this.system.nearest(
+      creatures.getCreatures().filter((c) => creatures.isPresent(c)),
+      from,
+      CAPTURE_RANGE_M
+    )
+    if (target && this.system.check(target, from).ok) {
+      currency.removeMoney(CRATE_COST, 'Transport crate')
+      this.bringIn(target)
+      creatures.removeCreature(target)
+    } else if (camera.getMode() === 'freeroam') {
+      if (encounter) encounter.takeOut()
+      else void this.preload().then((loaded) => loaded?.takeOut())
+    } else ui.showToast('❌ Hop off the train first (C)')
+  }
 
-    currency.removeMoney(CRATE_COST, 'Transport crate')
+  /** It is in a crate: into the roster it goes, and to a pen that suits it. */
+  private bringIn(target: CreatureInstance): void {
+    const { roster, park, ui, maps } = this.deps
     const owned = roster.add(target.genome, {
-      stats: { trust: Math.round(check.trust) },
+      stats: { trust: Math.round(this.system.getTrust(target)) },
     })
     this.system.release(target)
     this.captured.add(target.genome.seed)
-    creatures.removeCreature(target)
 
     // Away from home the crate travels with the player and is delivered on return
     if (!maps.isAtHub()) {
@@ -171,8 +220,35 @@ export class CaptureManager {
     }
   }
 
+  private createEncounter(code: typeof import('../encounter')): Encounter {
+    const { scene, camera, input, audio, creatures, heightAt, layout, park, maps, currency, ui } =
+      this.deps
+    return new code.Encounter({
+      scene,
+      camera,
+      input,
+      audio,
+      creatures: () => creatures.getCreatures().filter((c) => creatures.isPresent(c)),
+      groundAt: heightAt,
+      canStand: ({ anatomy }, x, z) => {
+        const onFoot = anatomy.locomotion === 'walk' || anatomy.locomotion === 'slither'
+        if (onFoot && heightAt(x, z) < WATER_LEVEL + 0.1) return false
+        if (!maps.isAtHub()) return true
+        if (park.getPenAtWorld(x, z)) return false
+        return layout.overlapsFor({ type: 'circle', x, z, r: 0.5 }).every((f) => f.kind === 'track')
+      },
+      trust: (c) => this.system.getTrust(c) / this.system.getRequiredTrust(c),
+      loseTrust: (c, amount) => this.system.loseTrust(c, amount),
+      pay: (coins, why) => currency.removeMoney(Math.min(coins, currency.getBalance()), why),
+      toast: (message) => ui.showToast(message),
+      caught: (c) => this.bringIn(c),
+      remove: (c) => creatures.removeCreature(c),
+    })
+  }
+
   /** Per-frame: run the lure and draw creatures toward it. */
   public update(dt: number): void {
+    this.encounter?.update(dt)
     // Wild creatures on expeditions are skittish: trust fades unless they are tended
     if (!this.deps.maps.isAtHub()) this.system.decay(dt)
     const lure = this.system.getLure()

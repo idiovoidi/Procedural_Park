@@ -98,7 +98,7 @@ export class Game {
         bag: () => this.food.toggleInventory(),
         feed: () => this.food.feedNearestCreature(),
         lure: () => this.systems.capture.placeLure(),
-        crate: () => this.systems.capture.tryCapture(),
+        crate: () => this.systems.capture.toggleCrate(),
         collect: () => this.toolBelt.collect(),
         stock: () => this.toolBelt.stock(),
         shop: () => this.food.toggleStore(),
@@ -483,6 +483,7 @@ export class Game {
     const preload = () => {
       this.systems.ui.preloadPanels()
       this.systems.multiplayer.preload()
+      void this.systems.capture.preload()
     }
     const delay = GAME_CONFIG.LATE_LOAD_DELAY_MS
     if ('requestIdleCallback' in window) {

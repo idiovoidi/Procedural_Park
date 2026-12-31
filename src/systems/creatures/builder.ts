@@ -47,6 +47,9 @@ export type SpawnOptions = {
   later?: boolean
 }
 
+/** How fast creatures turn, in radians a second: by themselves, and when something is on. */
+const TURN_RATE = 2.2
+const DRIVEN_TURN_RATE = 5
 // Speed at which a creature's gait reaches full stride, in world units per second
 const FULL_STRIDE_SPEED = 1.5
 /** Share of a stride each foot spends on the ground, and its reach as a share of leg length. */
@@ -225,7 +228,7 @@ function buildCreature(
   }
 
   // Smoothed parts of the pose, eased toward what the creature is doing
-  const pose: PoseInput = {
+  const pose: PoseInput & { crouch: number } = {
     time: 0,
     stride: 0,
     pace: 0,
@@ -238,10 +241,16 @@ function buildCreature(
     flap: 0,
     effort: 1,
     sway: tailSpeed,
+    crouch: 0,
   }
 
   /** Head and eyes follow the camera when it is close and in front; otherwise they wander. */
-  const updateLook = (dt: number, time: number, camera: THREE.Camera | undefined) => {
+  const updateLook = (
+    dt: number,
+    time: number,
+    camera: THREE.Camera | undefined,
+    tired: number
+  ) => {
     let yaw = Math.sin(time * 0.31) * Math.sin(time * 0.13 + 1) * 0.55 * (1 - moveFactor * 0.6)
     let pitch = Math.sin(time * 0.23 + 2) * 0.12
     let watching = false
@@ -261,6 +270,8 @@ function buildCreature(
     const ease = Math.min(1, dt * 3)
     pose.lookYaw += (yaw - pose.lookYaw) * ease
     pose.lookPitch += (pitch - pose.lookPitch) * ease
+    // Tired heads hang
+    pose.lookPitch += (-0.55 * tired - pose.lookPitch) * ease * tired
     if (!watching) {
       pose.eyeYaw += (yaw * 0.3 - pose.eyeYaw) * ease
       pose.eyePitch += (0 - pose.eyePitch) * ease
@@ -274,7 +285,14 @@ function buildCreature(
     allCreatures?: CreatureInstance[]
   ) => {
     if (!model && group.visible) buildWithinBudget(tSec, grow)
-    updateBehaviorState(dt, camera, allCreatures)
+    const { drive } = creatureInstance
+    if (drive) {
+      anchor.x += Math.sin(drive.heading) * drive.pace * dt
+      anchor.z += Math.cos(drive.heading) * drive.pace * dt
+      behaviorState = drive.state
+      targetYaw = drive.face
+      internalBehaviorState.targetPosition = undefined
+    } else updateBehaviorState(dt, camera, allCreatures)
 
     // Measure real movement so legs only stride when the creature travels, and face it
     const dx = anchor.x - lastX
@@ -286,7 +304,7 @@ function buildCreature(
       const ease = Math.min(1, dt * 6)
       speed += (now - speed) * ease
       moveFactor += (Math.min(1, now / FULL_STRIDE_SPEED) - moveFactor) * ease
-      if (now > 0.12) {
+      if (now > 0.12 && !drive) {
         targetYaw = Math.atan2(dx, dz)
         internalBehaviorState.targetYaw = targetYaw
       }
@@ -306,19 +324,22 @@ function buildCreature(
       const target = groundHeightAt(anchor.x, anchor.z) - (model?.floor ?? 0) * group.scale.y
       anchor.y += (target - anchor.y) * Math.min(1, dt * 8)
     }
-    const upDown = Math.sin(time * floatSpeed) * floatAmplitude
+    const low = drive?.crouch ?? 0
+    const upDown = Math.sin(time * floatSpeed) * floatAmplitude * (1 - low)
     if (!groundHeightAt && options.groundHeightAt && model) {
       // Fliers and drifters keep their feet and tendrils clear of the ground
-      const low = options.groundHeightAt(anchor.x, anchor.z) - model.floor * group.scale.y
-      const clear = low + floatAmplitude + 0.15
-      if (anchor.y < clear) anchor.y += (clear - anchor.y) * Math.min(1, dt * 4)
+      const ground = options.groundHeightAt(anchor.x, anchor.z) - model.floor * group.scale.y
+      const clear = ground + floatAmplitude * (1 - low) + 0.15
+      // Worn out, they come down to rest
+      if (anchor.y < clear || low > 0.9) anchor.y += (clear - anchor.y) * Math.min(1, dt * 4)
     }
     group.position.set(anchor.x, anchor.y + upDown, anchor.z)
     if (!groundHeightAt) applyBehaviorEffects(behaviorState, group, tSec)
 
     // Turn body towards target yaw smoothly
     const yawDelta = wrapAngle(targetYaw - facingYaw)
-    facingYaw += Math.max(-2.2 * dt, Math.min(2.2 * dt, yawDelta))
+    const turn = (drive ? DRIVEN_TURN_RATE : TURN_RATE) * dt
+    facingYaw += Math.max(-turn, Math.min(turn, yawDelta))
     internalBehaviorState.facingYaw = facingYaw
     group.rotation.y = facingYaw
 
@@ -340,7 +361,10 @@ function buildCreature(
       return
     }
 
-    updateLook(dt, time, camera)
+    const tired = drive?.tired ?? 0
+    updateLook(dt, time, camera, tired)
+    pose.blink = Math.max(pose.blink, tired * 0.7)
+    pose.crouch += (low - pose.crouch) * Math.min(1, dt * 7)
     pose.time = time
     pose.stride = gaitPhase
     pose.pace = moveFactor
