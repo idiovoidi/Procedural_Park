@@ -176,7 +176,8 @@ export class SoundDirector {
     const { camera, scene } = this.systems
     const ball = scene.getGlobe()?.getBall()
     if (!ball) return { near: 0, pan: 0 }
-    return hearFrom(camera.camera.position, right, ball, S.HUM.REACH)
+    // From where the player stands: choosing a world, the view backs off to fit all of it in
+    return hearFrom(camera.getPlayerPosition(), right, ball, S.HUM.REACH)
   }
 
   private look(forward: THREE.Vector3): void {

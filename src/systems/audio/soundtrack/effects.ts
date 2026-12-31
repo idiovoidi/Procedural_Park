@@ -327,7 +327,7 @@ const EFFECTS: Readonly<Record<SoundEffect, (kit: Kit) => void>> = {
         [76, 0.24],
         [81, 0.36],
       ],
-      0.1,
+      0.07,
       0.8
     ),
   globe_choose: ({ tune, rand }) => tune('glass', [[rand() < 0.5 ? 78 : 81, 0]], 0.1, 0.7),
@@ -338,7 +338,7 @@ const EFFECTS: Readonly<Record<SoundEffect, (kit: Kit) => void>> = {
       duration: 1.3,
       fadeIn: 1.1,
       fadeOut: 0.18,
-      gain: 0.32,
+      gain: 0.24,
       lowpass: 2600,
       echo: 0.7,
     })
@@ -352,7 +352,7 @@ const EFFECTS: Readonly<Record<SoundEffect, (kit: Kit) => void>> = {
         [78, 0.76],
         [81, 0.9],
       ],
-      0.1,
+      0.07,
       0.8
     )
   },

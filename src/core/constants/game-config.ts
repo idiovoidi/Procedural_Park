@@ -267,7 +267,7 @@ export const GAME_CONFIG = {
       OWLS: 1.3,
       DRIPS: 26,
       /** Lava: its low rumble, and how many bubbles and crackles a minute. */
-      LAVA: 0.55,
+      LAVA: 0.22,
       BUBBLES: 34,
       CRACKLES: 80,
       /** Chimes in the wind among the floating islands, and creaking ice, per minute. */
@@ -275,7 +275,7 @@ export const GAME_CONFIG = {
       CREAKS: 2.2,
     },
     /** The globe: how loud it hums, and from how far it is heard, in metres. */
-    HUM: { LEVEL: 0.12, REACH: 20 },
+    HUM: { LEVEL: 0.07, REACH: 20 },
     TRAIN: {
       LOOKAHEAD: 0.4,
       RUMBLE: 0.26,
