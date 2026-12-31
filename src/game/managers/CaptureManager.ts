@@ -11,6 +11,7 @@ import type { WorldLayout } from '@systems/layout'
 import type { MapManager } from '@systems/maps'
 import { type PenGrid, penLabel } from '@systems/park'
 import type { Roster } from '@systems/roster'
+import { Arsenal } from '@systems/weapons/arsenal'
 import type { UIManager } from '@ui/managers'
 import * as THREE from 'three'
 import type { Encounter } from '../encounter'
@@ -34,9 +35,16 @@ export interface CaptureDeps {
   audio: AudioManager
   layout: WorldLayout
   heightAt: (x: number, z: number) => number
+  /** Creatures that live in a park and are drawn right now: no weapon may hurt them. */
+  tame: () => CreatureInstance[]
+  /** The economy clock, in ticks. */
+  now: () => number
   /** One of the player's creatures has left its pen to come along, or null: it is back. */
   setAway: (creatureId: string | null) => void
 }
+
+/** A weapon hit this wild creature, and whether it died of it. Its death is told once. */
+type HurtListener = (creature: CreatureInstance, died: boolean) => void
 
 /**
  * CaptureManager
@@ -52,8 +60,13 @@ export class CaptureManager {
   private marker: THREE.Mesh | null = null
   /** Genome seeds of wild creatures that have been crated, so they never respawn. */
   private captured = new Set<number>()
+  private readonly arsenal = new Arsenal()
+  private onHurt: HurtListener | null = null
   private encounter: Encounter | null = null
   private loading: Promise<Encounter | null> | null = null
+
+  /** A friend's creatures while visiting them: as safe as the player's own. */
+  public getVisitedInstances: () => CreatureInstance[] = () => []
 
   constructor(deps: CaptureDeps) {
     this.deps = deps
@@ -77,11 +90,23 @@ export class CaptureManager {
     this.applyCaptured()
   }
 
-  /** Remove any wild creature that has already been crated (call after a respawn). */
+  /** The player's weapons, and the wild creatures that died. */
+  public getArsenal(): Arsenal {
+    return this.arsenal
+  }
+
+  /** Hear of every wild creature a weapon hits: for a world that looks after its own herds. */
+  public setOnHurt(listener: HurtListener | null): void {
+    this.onHurt = listener
+  }
+
+  /** Remove any wild creature that has been crated or has died (call after a respawn). */
   public applyCaptured(): void {
     const { creatures } = this.deps
     for (const creature of [...creatures.getCreatures()]) {
-      if (this.captured.has(creature.genome.seed)) creatures.removeCreature(creature)
+      const { seed } = creature.genome
+      if (this.captured.has(seed) || this.arsenal.isGone(seed, this.deps.now()))
+        creatures.removeCreature(creature)
     }
   }
 
@@ -138,7 +163,11 @@ export class CaptureManager {
   public preload(): Promise<Encounter | null> {
     this.loading ??= import('../encounter').then(
       (code) => {
-        this.encounter = code.connect(this.deps, this.system, (c) => this.bringIn(c))
+        this.encounter = code.connect(this.deps, this.system, (c) => this.bringIn(c), {
+          arsenal: this.arsenal,
+          visited: () => this.getVisitedInstances(),
+          hurt: (c, died) => this.onHurt?.(c, died),
+        })
         return this.encounter
       },
       (error: unknown) => {

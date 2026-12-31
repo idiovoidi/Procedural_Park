@@ -13,7 +13,7 @@ const _q = new THREE.Quaternion()
 /** The dotted line a crate will fly along, and a ring where it comes down. */
 export class ThrowArc {
   private readonly dots: THREE.InstancedMesh
-  private readonly ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>
+  private readonly ring: THREE.Mesh<THREE.TorusGeometry, THREE.MeshBasicMaterial>
   private readonly paint = new THREE.MeshBasicMaterial({
     color: BONE,
     transparent: true,
@@ -25,13 +25,13 @@ export class ThrowArc {
     this.dots = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), this.paint, MAX_DOTS)
     this.dots.frustumCulled = false
     this.ring = new THREE.Mesh(
-      new THREE.RingGeometry(0.86, 1, 40).rotateX(-Math.PI / 2),
+      // A flat ring: a torus with two sides, which the game has loaded already
+      new THREE.TorusGeometry(0.93, 0.07, 2, 40).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({
         color: BONE,
         transparent: true,
         opacity: 0.9,
         depthWrite: false,
-        side: THREE.DoubleSide,
       })
     )
     this.dots.name = 'ThrowArc'

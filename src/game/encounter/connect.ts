@@ -1,14 +1,25 @@
 import type { CaptureSystem } from '@systems/capture'
 import type { CreatureInstance } from '@systems/creatures'
 import { WATER_LEVEL } from '@systems/terrain/terrain-height'
+import type { Arsenal } from '@systems/weapons/arsenal'
 import type { CaptureDeps } from '../managers/CaptureManager'
 import { Encounter } from './Encounter'
+
+/** What the capture manager keeps of the weapons, and wants to hear of them. */
+export interface WeaponHooks {
+  arsenal: Arsenal
+  /** A friend's creatures while visiting them. */
+  visited: () => CreatureInstance[]
+  /** A weapon hit it, and whether it died of it. */
+  hurt: (creature: CreatureInstance, died: boolean) => void
+}
 
 /** Tie an Encounter to the game. `bringIn` takes a creature that is in its crate into the ranch. */
 export function connect(
   deps: CaptureDeps,
   trust: CaptureSystem<CreatureInstance>,
-  bringIn: (creature: CreatureInstance) => void
+  bringIn: (creature: CreatureInstance) => void,
+  { arsenal, visited, hurt }: WeaponHooks
 ): Encounter {
   const { creatures, currency, heightAt, kinlands, layout, maps, park, roster, setAway, ui } = deps
   return new Encounter({
@@ -33,6 +44,16 @@ export function connect(
     toast: (message) => ui.showToast(message),
     caught: bringIn,
     remove: (c) => creatures.removeCreature(c),
+    tame: () => [...deps.tame(), ...visited()],
+    arsenal,
+    hurt: (c) => hurt(c, false),
+    died: (c) => {
+      trust.release(c)
+      arsenal.lose(c.genome.seed, deps.now())
+      kinlands.onCrated(c) // to its herd a dead one is a lost one, as with a crate
+      hurt(c, true)
+      ui.showToast('🌸 It is gone. It will be a while before another lives here')
+    },
     owned: () => roster.list(),
     away: setAway,
   })

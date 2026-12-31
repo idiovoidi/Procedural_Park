@@ -24,7 +24,7 @@ panel lists every key; this page groups them by what the player is doing.
 | `B` | food bag |
 | `O` | food store, from anywhere |
 | `L` | drop bait |
-| `Y` | catching kit: click or `Y` again throws, `1` `2` `3` (or `Q`, wheel) pick crate, net or dart, `F` sends your own creature in, `9` swaps it, right-click puts the kit away. A trusting creature close by walks into a crate |
+| `Y` | catching kit: click or `Y` again throws, `1` `2` `3` (or `Q`, wheel) pick crate, net or dart, `4` to `7` a [weapon](weapons.md), `8` opens the weapon rack, `F` sends your own creature in, `9` swaps it, right-click puts the kit away. A trusting creature close by walks into a crate |
 | `Q` | collect output from the pen you are looking into (or all pens) |
 | `J` | build mode (its own keys are below) |
 | `6` | stock: fill a pen's troughs from the bag |
@@ -63,8 +63,8 @@ Every control has one place.
 - **Top right, small tools:** map, photos, profile, online, saves, settings, help.
 - **Bottom, the tool belt:** what the player does with their hands. Food, Feed, Bait, Crate, Photo,
   then Stock and Collect, then Build.
-- **While the catching kit is out** its own bar takes the belt's place: crate, net, dart, your
-  creature with its strength, swap and done. Every slot can be tapped.
+- **While the catching kit is out** its own bar takes the belt's place: crate, net, dart, the weapons
+  you own and their rack, your creature with its strength, swap and done. Every slot can be tapped.
 - **Above the belt:** the creature you are looking at, wild or your own, how far a wild one trusts
   you and which keys work on it right now; or the next step while a park is just starting.
 - **Bottom left:** the pen you are looking into, with its stores and what is wrong in plain words.
