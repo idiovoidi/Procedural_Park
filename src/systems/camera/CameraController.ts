@@ -116,6 +116,15 @@ export class CameraController {
     this.groundAt = sampler
   }
 
+  /** Moves the ride to another track, from its start. */
+  public setCurve(curve: THREE.CatmullRomCurve3) {
+    if (curve === this.curve) return
+    this.curve = curve
+    this.rideT = 0
+    this.dwellRemaining = 0
+    this.currentStation = -1
+  }
+
   /** Stops the tram halts at while riding; `onArrive` fires each time it pulls in. */
   public setStations(stations: readonly StationDef[], onArrive?: (station: StationDef) => void) {
     this.stations = stations

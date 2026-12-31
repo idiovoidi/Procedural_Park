@@ -4,16 +4,16 @@ import type { GroundMap } from '@rendering/world/ground-map'
 import type { LampSpot } from '@rendering/world/lamps'
 import { themeFor } from '@rendering/world/themes'
 import { type WorldQuality, WorldView } from '@rendering/world/WorldView'
-import { parkFootprints } from '@systems/layout/park-sites'
+import { buildZoneFootprint, parkFootprints } from '@systems/layout/park-sites'
 import { WorldLayout } from '@systems/layout/WorldLayout'
 import { HUB_ID } from '@systems/maps'
 import { TerrainSystem } from '@systems/terrain'
-import { buildTrackPath, type StationDef, trackFootprints } from '@systems/track/track-path'
+import { Railway, type StationDef, type TrackPath, trackFootprints } from '@systems/track'
 import * as THREE from 'three'
 import { EnvironmentInteractions } from './environment-interactions'
 import type { ParkGarden } from './park-garden'
 import { ParkStructures } from './park-structures'
-import { type Scenery, whenScenery } from './scenery-loader'
+import { getScenery, type Scenery, whenScenery } from './scenery-loader'
 
 export class SceneManager {
   public scene: THREE.Scene
@@ -26,12 +26,17 @@ export class SceneManager {
   public layout: WorldLayout
   /** Where the tram stops, after being fitted to the layout. */
   public stations: StationDef[]
+  /** The park's own track. What is on show can be a friend's (see `layRailway`). */
+  public readonly railway: Railway
   public terrainSystem: TerrainSystem
   /** Highest pixel ratio the renderer may use (lowered by the quality governor). */
   private pixelRatioCap = 2
-  /** The railway meshes, hidden while away from the hub. */
-  private trackObject: THREE.Object3D | null = null
+  /** The railway as built, hidden while away from the hub. */
+  private track: ReturnType<Scenery['buildTrainTrack']> | null = null
   private hubLamps: LampSpot[] = []
+  /** The hub's ground, and how it was before anything was laid on it. */
+  private hubGround: { map: GroundMap; bare: Uint8Array } | null = null
+  private readonly hubHeightAt: (x: number, z: number) => number
   private garden: ParkGarden | null = null
   private hubVisible = true
   /** Share of their usual range plants are drawn to. */
@@ -80,15 +85,17 @@ export class SceneManager {
     this.environmentInteractions.generateInteractionPoints(this.terrainSystem, 123)
 
     // Lay the railway over the terrain; the camera rides it at eye height
-    const heightAt = (x: number, z: number) => this.terrainSystem.getFloorHeightAt(x, z)
+    // (by the hub's own heights: later the player may be away, where the land is not this one)
+    this.hubHeightAt = this.terrainSystem.getHeightSampler()
     this.layout = new WorldLayout()
     const sites = parkFootprints()
     this.layout.add(...sites)
-    const path = buildTrackPath(
-      heightAt,
-      undefined,
-      sites.filter((f) => f.kind !== 'boundary')
+    this.railway = new Railway(
+      this.hubHeightAt,
+      sites.filter((f) => f.kind !== 'boundary' && f.kind !== 'build-zone'),
+      buildZoneFootprint()
     )
+    const path = this.railway.getPath()
     this.stations = path.stations
     this.layout.add(...trackFootprints(path.trackCurve, path.stations))
     const clashes = this.layout.findOverlaps()
@@ -101,12 +108,10 @@ export class SceneManager {
     this.trackCurve = path.trackCurve
     this.curve = path.rideCurve
     this.parkStructures = new ParkStructures(this.scene)
-    const ground = this.terrainSystem.getGround()
-    ground?.keep()
-    // By then the player may be away on an expedition, whose land is not this one
-    const hubHeightAt = this.terrainSystem.getHeightSampler()
+    const map = this.terrainSystem.getGround()
+    if (map) this.hubGround = { map, bare: map.keep() }
     whenScenery((scenery) => {
-      if (!this.disposed) this.furnishHub(scenery, hubHeightAt, ground)
+      if (!this.disposed) this.furnishHub(scenery)
     })
 
     // Initialize shader manager for post-processing (camera will be set on first render)
@@ -123,23 +128,44 @@ export class SceneManager {
   }
 
   /** Put up the buildings, rails and garden, and wear the park into the ground round them. */
-  private furnishHub(
-    scenery: Scenery,
-    heightAt: (x: number, z: number) => number,
-    ground: GroundMap | null
-  ): void {
-    const railway = scenery.buildTrainTrack(this.trackCurve, heightAt, this.stations)
-    this.trackObject = railway.group
-    this.scene.add(this.trackObject)
-    this.parkStructures.buildAll(scenery, heightAt)
-    this.hubLamps = [...this.parkStructures.getLamps(), ...railway.lamps]
-    if (ground) {
-      ground.restore()
-      scenery.layGround(ground, this.layout, this.hubLamps)
-      ground.keep()
+  private furnishHub(scenery: Scenery): void {
+    this.parkStructures.buildAll(scenery, this.hubHeightAt)
+    this.buildRailway(scenery)
+    this.garden = new scenery.ParkGarden(
+      this.parkStructures.getStructures(),
+      this.layout,
+      this.hubHeightAt
+    )
+  }
+
+  /** Build the rails and halts of the current track, and wear the ground along them. */
+  private buildRailway(scenery: Scenery): void {
+    this.track?.dispose()
+    this.track = scenery.buildTrainTrack(this.trackCurve, this.hubHeightAt, this.stations)
+    this.scene.add(this.track.group)
+    this.hubLamps = [...this.parkStructures.getLamps(), ...this.track.lamps]
+    if (this.hubGround) {
+      const { map, bare } = this.hubGround
+      map.restore(bare)
+      scenery.layGround(map, this.layout, this.hubLamps)
+      map.keep()
     }
-    this.garden = new scenery.ParkGarden(this.parkStructures.getStructures(), this.layout, heightAt)
     this.setHubVisible(this.hubVisible)
+  }
+
+  /**
+   * Take up the rails and lay another park's: the one just loaded, or a friend's on a visit.
+   * Whatever is built on the ground has to stamp itself in again (`ParkView.refreshGround`).
+   */
+  public layRailway(path: TrackPath): void {
+    if (path.trackCurve === this.trackCurve) return
+    this.trackCurve = path.trackCurve
+    this.curve = path.rideCurve
+    this.stations = path.stations
+    this.layout.add(...trackFootprints(path.trackCurve, path.stations))
+    // Before the scenery has downloaded there is nothing to take up: furnishHub builds this one
+    const scenery = getScenery()
+    if (scenery && this.track) this.buildRailway(scenery)
   }
 
   /**
@@ -149,7 +175,7 @@ export class SceneManager {
   public setHubVisible(visible: boolean): void {
     this.hubVisible = visible
     this.parkStructures.getStructures().visible = visible
-    if (this.trackObject) this.trackObject.visible = visible
+    if (this.track) this.track.group.visible = visible
     this.world.lamps.set(visible ? this.hubLamps : [])
   }
 

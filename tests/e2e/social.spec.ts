@@ -160,6 +160,17 @@ test('friends share a codex, trade, breed together, visit and duel', async ({ br
     return parkViews.map((g: { visible: boolean; children: unknown[] }) => ({ visible: g.visible, pieces: g.children.length }))
   })
   expect(seen.some((v: { visible: boolean; pieces: number }) => v.visible && v.pieces > 0)).toBe(true)
+  // The rails are the host's as well, on the ground and under the tram; the guest's own are kept.
+  const rails = () => {
+    const s = sys()
+    const at = (curve: { getSpacedPoints(n: number): Array<{ x: number; z: number }> }) =>
+      curve.getSpacedPoints(12).map((p) => [p.x, p.z])
+    return { shown: at(s.scene.trackCurve), ride: at(s.camera.curve), own: at(s.railway.getOwn().getPath().trackCurve) }
+  }
+  const [hostRails, guestRails] = [await host.evaluate(rails), await guest.evaluate(rails)]
+  expect(guestRails.shown).toEqual(hostRails.shown)
+  expect(guestRails.ride).toEqual(hostRails.ride)
+  expect(guestRails.own).not.toEqual(hostRails.own)
 
   // Leaving puts the guest's own park back.
   await click(guest, '#trade-panel .tp-row:has-text("Visiting") button')
@@ -171,6 +182,8 @@ test('friends share a codex, trade, breed together, visit and duel', async ({ br
       })
     )
     .toBe(1)
+  const home = await guest.evaluate(rails)
+  expect(home.shown).toEqual(guestRails.own)
 
   // Arena: leave the visit, then duel. Both see the same fight from their own side.
   const pickFirstFighter = async (page: typeof host) => {

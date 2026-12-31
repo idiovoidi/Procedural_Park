@@ -35,6 +35,8 @@ const PLATFORM_LENGTH = 14
 /** Room kept between the rails and any structure, enough for a platform on either side. */
 export const TRACK_CLEARANCE = 6
 const TRACK_HALF_WIDTH = 1.5
+/** Corners of the line the rails follow. */
+const TRACK_POINTS = 96
 
 export interface TrackPath {
   /** The stops, nudged along the loop to wherever their platform fits. */
@@ -60,16 +62,12 @@ function smoothCircular(values: number[], radius: number, passes: number): numbe
   return current
 }
 
-/**
- * Lays a closed loop of track over the terrain. The ground height is smoothed so the
- * rails roll gently instead of following every bump, but never dips into the ground.
- */
-export function buildTrackPath(
-  heightAt: (x: number, z: number) => number,
-  seed: number = Math.random() * 1000,
-  avoid: readonly Footprint[] = []
-): TrackPath {
-  const numPoints = 96
+/** Positions along the line are kept to the centimetre, so a saved line reads back exactly. */
+const toCentimetre = (v: number) => Math.round(v * 100) / 100
+
+/** Draws a closed loop round the park, seen from above, that steers clear of `avoid`. */
+export function drawTrackLine(seed: number, avoid: readonly Footprint[] = []): Point2[] {
+  const numPoints = TRACK_POINTS
   let xs: number[] = []
   let zs: number[] = []
 
@@ -118,22 +116,40 @@ export function buildTrackPath(
     clearOfStructures()
   }
 
-  const ground = xs.map((x, i) => heightAt(x, zs[i] as number))
+  return xs.map((x, i) => ({ x: toCentimetre(x), z: toCentimetre(zs[i] as number) }))
+}
+
+/**
+ * Lays rails along a line. The ground height is smoothed so they roll gently instead of following
+ * every bump, but never dip into the ground.
+ */
+export function layTrack(
+  line: readonly Point2[],
+  heightAt: (x: number, z: number) => number
+): Pick<TrackPath, 'trackCurve' | 'rideCurve'> {
+  const ground = line.map((p) => heightAt(p.x, p.z))
   const smoothed = smoothCircular(ground, 3, 2)
   const trackPoints: THREE.Vector3[] = []
   const ridePoints: THREE.Vector3[] = []
-  for (let i = 0; i < numPoints; i++) {
+  line.forEach(({ x, z }, i) => {
     const y = Math.max(smoothed[i] as number, (ground[i] as number) + MIN_GROUND_CLEARANCE)
-    trackPoints.push(new THREE.Vector3(xs[i], y, zs[i]))
-    ridePoints.push(new THREE.Vector3(xs[i], y + EYE_HEIGHT, zs[i]))
-  }
-
-  const trackCurve = new THREE.CatmullRomCurve3(trackPoints, true, 'centripetal', 0.2)
+    trackPoints.push(new THREE.Vector3(x, y, z))
+    ridePoints.push(new THREE.Vector3(x, y + EYE_HEIGHT, z))
+  })
   return {
-    stations: resolveStations(trackCurve, avoid),
-    trackCurve,
+    trackCurve: new THREE.CatmullRomCurve3(trackPoints, true, 'centripetal', 0.2),
     rideCurve: new THREE.CatmullRomCurve3(ridePoints, true, 'centripetal', 0.2),
   }
+}
+
+/** Draws a line, lays the rails along it and places the stations: a whole railway from a seed. */
+export function buildTrackPath(
+  heightAt: (x: number, z: number) => number,
+  seed: number,
+  avoid: readonly Footprint[] = []
+): TrackPath {
+  const track = layTrack(drawTrackLine(seed, avoid), heightAt)
+  return { ...track, stations: resolveStations(track.trackCurve, avoid) }
 }
 
 /** Yaw (three.js `rotation.y`) that points an object's local +Z along a tangent. */
@@ -214,6 +230,27 @@ export function trackFootprints(
     },
     ...stations.map((station) => platformFootprint(trackCurve, station)),
   ]
+}
+
+/** The most the line turns within any stretch of `metres`, in degrees. */
+export function sharpestBend(trackCurve: THREE.Curve<THREE.Vector3>, metres: number): number {
+  const steps = Math.max(metres + 1, Math.round(trackCurve.getLength()))
+  const headings = Array.from({ length: steps }, (_, i) =>
+    stationYaw(trackCurve.getTangentAt(i / steps))
+  )
+  const turns = headings.map((from, i) => {
+    const turn = (headings[(i + 1) % steps] as number) - from
+    return Math.atan2(Math.sin(turn), Math.cos(turn))
+  })
+  let sharpest = 0
+  for (let i = 0; i < steps; i++) {
+    let turned = 0
+    for (let k = 0; k < metres; k++) {
+      turned += turns[(i + k) % steps] as number
+      sharpest = Math.max(sharpest, Math.abs(turned))
+    }
+  }
+  return (sharpest * 180) / Math.PI
 }
 
 /** Position (0..1) on a closed curve closest to a world point. */
