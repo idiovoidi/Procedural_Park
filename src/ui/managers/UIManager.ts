@@ -344,9 +344,13 @@ export class UIManager {
     return this.saveLoadMenu
   }
 
+  /** Hears every toast, so news on screen can have a sound. */
+  public onToast?: (text: string) => void
+
   // Toast methods
   public showToast(text: string, duration?: number) {
     this.toast.show(text, duration)
+    this.onToast?.(text)
   }
 
   public showScoreToast(score: number) {
@@ -356,6 +360,10 @@ export class UIManager {
   /** The line above the tool belt, or null for none. */
   public showPrompt(view: PromptView | null) {
     this.prompt.show(view)
+  }
+
+  public setOnPromptUse(use: () => void): void {
+    this.prompt.onUse = use
   }
 
   /** Whether the player wants the creature ahead of them named (Settings). */

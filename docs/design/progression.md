@@ -31,10 +31,10 @@ rewards ([economy.md](economy.md#contracts)). Numbers: `GAME_CONFIG.TIER_UNLOCKS
 
 | Tier | Opens |
 |---|---|
-| Settler | Greenwood, pens, troughs, hoppers, bins, farms, dens, the arena |
-| Keeper | the Saltmarsh map; hiring keepers |
+| Settler | Greenwood, Frostveil, pens, troughs, hoppers, bins, farms, dens, the arena |
+| Keeper | the Saltmarsh and Cloudreach maps; hiring keepers |
 | Curator | the Glimmer Caves map; resource silos and auto-sell valves |
-| Director | hiring breeders' assistants; harder, richer contracts |
+| Director | the Cinderlands map; hiring breeders' assistants; harder, richer contracts |
 | Legend | a fifth contract on the board; the hardest, richest contracts |
 
 - Only new purchases are gated. A keeper or assistant already hired, a silo or valve already
@@ -49,8 +49,14 @@ rewards ([economy.md](economy.md#contracts)). Numbers: `GAME_CONFIG.TIER_UNLOCKS
 |---|---|---|---|
 | Hub | always open | an even mix, 60 wild creatures | none |
 | Greenwood | free | terrestrial, aerial | +0.05 |
+| Frostveil | 250 coins and 2 species | crystalline; pale winter coats | +0.08 |
 | Saltmarsh | Keeper tier, 600 coins and 4 species | aquatic, ethereal | +0.12 |
+| Cloudreach | Keeper tier, 1,400 coins and 6 species | aerial; blossom coats | +0.17 |
 | Glimmer Caves | Curator tier, 2,500 coins and 8 species | crystalline, ethereal | +0.22 |
+| Cinderlands | Director tier, 8,000 coins and 20 species | terrestrial, crystalline; ember coats | +0.30 |
+
+A world's coat colours are in its founders' genes, so breeding passes them on. The globe on the plaza
+and the Travel menu show the same maps ([world.md](world.md#the-globe)).
 
 Unlocking is a one-off payment; after that, travel is free. Maps matter because contracts ask
 for archetypes, and aquatic founders really only come from Saltmarsh. See
@@ -71,10 +77,10 @@ species count toward tiers. See [photos-and-codex.md](photos-and-codex.md).
 
 ## Open questions
 
-- Glimmer Caves now waits for Curator (15 species), so a contract asking for a crystalline creature
-  before then has to be met from hub founders or breeding. Watch whether that stalls players.
+- ~~A contract for a crystalline creature could not be met from a map before Curator.~~ Frostveil
+  now gives crystalline founders from the start. Watch whether that makes early contracts too easy.
 - Nothing comes after Legend. Endless contracts are the GDD's answer; a prestige, a second park,
   or seasonal goals are other options.
-- The 60-species goal relies on breeding new species, since the four maps hold 180 wild
-  creatures. Is "collect species" a goal players will see and want, without a codex completion
+- The 60-species goal relies on breeding new species, since the hub and six other maps hold
+  300 wild creatures. Is "collect species" a goal players will see and want, without a codex completion
   reward?

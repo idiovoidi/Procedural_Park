@@ -1,5 +1,5 @@
 import type { BiomeType } from '@systems/terrain/types'
-import * as THREE from 'three'
+import type { BiomeGrowth, Giant } from './wilds'
 
 /** The light and air of one place at one time of day. Colours are sRGB hex. */
 export interface SkyLook {
@@ -18,6 +18,8 @@ export interface SkyLook {
   cloudColor: number
   clouds: number
   stars: number
+  /** Northern lights, 0 to 1. */
+  aurora?: number
   fog: [near: number, far: number]
 }
 
@@ -36,7 +38,44 @@ export interface LandLook {
   relief: number
   /** Raises or sinks everything, in metres (water stands at a fixed level). */
   lift: number
+  /** Cuts the slopes into steps this many metres high, each lifted by `raise` after. */
+  steps?: number
+  raise?: number
+  /** The lowest anyone can stand: on ice or crust instead of under it. */
+  floor?: number
 }
+
+/** The stuff the land is made of. Colours are sRGB hex. */
+export interface EarthLook {
+  soil: [dark: number, light: number]
+  stone: [dark: number, light: number]
+  beach: number
+  /** What lies on top of rocks, and how much: 0 bare, 1 patches of moss, 2 deep snow. */
+  cap: number
+  capAmount: number
+  /** Turf that is really snow, sand or ash: 0 to 1. */
+  mineral: number
+  glitter: number
+  ripples: number
+  /** Glowing cracks in low ground. */
+  lava: number
+}
+
+/** The mountains round the horizon, from the foot up. */
+export interface PeakLook {
+  woods: number
+  meadow: number
+  rock: number
+  snow: number
+  /** Metres up that snow starts to lie. */
+  snowLine: number
+  /** Metres the range is sunk by, so only its tops look over what lies below. */
+  sink?: number
+  /** Veins of fire in the rock. */
+  fire: number
+}
+
+export type Weather = 'snow' | 'embers' | 'petals'
 
 export interface WorldTheme {
   id: string
@@ -44,7 +83,23 @@ export interface WorldTheme {
   night: SkyLook
   ground: Record<BiomeType, GroundLook>
   land: LandLook
+  earth: EarthLook
+  peaks: PeakLook
+  /** Colour of what fills the hollows, and what it is. */
   water: number
+  liquid: 'water' | 'ice' | 'lava' | 'cloud'
+  /** Washes over the rocks' own colour. */
+  rockTint?: number
+  /** What drifts through the air. */
+  weather?: Weather
+  /** Replaces what grows in some biomes. */
+  growth?: Partial<Record<BiomeType, BiomeGrowth>>
+  /** Islands hanging in the air, and trees standing on them. */
+  islands?: { count: number; trees: boolean; turf?: number }
+  /** Props grown to landmark size, besides the usual old trees and crystals. */
+  giants?: Giant[]
+  /** One great landmark on the horizon. */
+  volcano?: boolean
   /** Multiplies how many of each kind of plant grow. */
   plants: { trees: number; ferns: number; flowers: number; reeds: number; crystals: number }
   /** Replaces a cell's biome, so a map can lean toward its own. */
@@ -53,7 +108,7 @@ export interface WorldTheme {
   backdrop: 'mountains' | 'cavern'
 }
 
-const DAY: SkyLook = {
+export const DAY: SkyLook = {
   zenith: 0x3f7fbe,
   horizon: 0xbcd6e2,
   sun: 0xfff0d2,
@@ -69,7 +124,7 @@ const DAY: SkyLook = {
   fog: [50, 430],
 }
 
-const NIGHT: SkyLook = {
+export const NIGHT: SkyLook = {
   zenith: 0x0d1a38,
   horizon: 0x2f4a6b,
   sun: 0xa9c4f2,
@@ -85,7 +140,7 @@ const NIGHT: SkyLook = {
   fog: [40, 380],
 }
 
-const GROUND: WorldTheme['ground'] = {
+export const GROUND: WorldTheme['ground'] = {
   meadow: { tint: 0x82963f, grass: 0.8, rock: 0 },
   forest: { tint: 0x5b7434, grass: 0.55, rock: 0.05 },
   rocky: { tint: 0x77785a, grass: 0.25, rock: 0.75 },
@@ -94,119 +149,33 @@ const GROUND: WorldTheme['ground'] = {
   floating_islands: { tint: 0x7f9d5c, grass: 0.6, rock: 0.1 },
 }
 
-const HUB: WorldTheme = {
+export const HUB: WorldTheme = {
   id: 'hub',
   day: DAY,
   night: NIGHT,
   ground: GROUND,
   land: { relief: 1, lift: 0 },
+  earth: {
+    soil: [0x6e5842, 0x957f67],
+    stone: [0x73716e, 0xa29d94],
+    beach: 0xad9c7f,
+    cap: 0x5e713a,
+    capAmount: 1,
+    mineral: 0,
+    glitter: 0,
+    ripples: 0,
+    lava: 0,
+  },
+  peaks: {
+    woods: 0x4b6139,
+    meadow: 0x737f50,
+    rock: 0x9c958e,
+    snow: 0xeef3f9,
+    snowLine: 72,
+    fire: 0,
+  },
   water: 0x2c6673,
+  liquid: 'water',
   plants: { trees: 1, ferns: 1, flowers: 1, reeds: 1, crystals: 1 },
   backdrop: 'mountains',
 }
-
-/** Old, tall woodland: green light, deep shade, ferns underfoot. */
-const GREENWOOD: WorldTheme = {
-  ...HUB,
-  id: 'greenwood',
-  day: {
-    ...DAY,
-    zenith: 0x4d86a8,
-    horizon: 0xb9cfa9,
-    sun: 0xffe9b8,
-    sunIntensity: 2.9,
-    skyLight: 0xb6d3a8,
-    groundLight: 0x46542a,
-    clouds: 0.35,
-    fog: [18, 190],
-  },
-  night: { ...NIGHT, horizon: 0x2c4a48, fog: [16, 170] },
-  ground: {
-    ...GROUND,
-    forest: { tint: 0x4c6a2c, grass: 0.5, rock: 0.05 },
-    meadow: { tint: 0x6f8c38, grass: 0.85, rock: 0 },
-  },
-  plants: { trees: 1.9, ferns: 3, flowers: 0.7, reeds: 1, crystals: 0 },
-  biome: (natural, height, noise) =>
-    natural === 'wetland' ? natural : noise > 0.42 || height > 7 ? 'meadow' : 'forest',
-}
-
-/** Flat, wet and silver-lit: shallow pools, reeds and low mist. */
-const SALTMARSH: WorldTheme = {
-  ...HUB,
-  id: 'saltmarsh',
-  day: {
-    ...DAY,
-    zenith: 0x7ea3b5,
-    horizon: 0xe3dccb,
-    sun: 0xffe3b0,
-    sunIntensity: 2.7,
-    sunFrom: [0.72, 0.4, 0.36],
-    skyLight: 0xd8dfe0,
-    groundLight: 0x6b6a4c,
-    clouds: 0.75,
-    fog: [22, 230],
-  },
-  night: { ...NIGHT, horizon: 0x3b5268, fog: [18, 200] },
-  ground: {
-    ...GROUND,
-    wetland: { tint: 0x7d8246, grass: 0.95, rock: 0 },
-    meadow: { tint: 0x9a9150, grass: 1, rock: 0 },
-    forest: { tint: 0x74793f, grass: 0.8, rock: 0 },
-  },
-  land: { relief: 0.42, lift: -0.42 },
-  water: 0x4b6c6e,
-  plants: { trees: 0.3, ferns: 0.4, flowers: 1.1, reeds: 3.2, crystals: 0 },
-  biome: (_natural, height, noise) => (height < 0.2 || noise < 0.45 ? 'wetland' : 'meadow'),
-}
-
-/** A cavern so big it has its own weather: dark rock overhead, crystals for light. */
-const CAVE_AIR: SkyLook = {
-  ...NIGHT,
-  zenith: 0x120f24,
-  horizon: 0x3a3163,
-  sun: 0xc6b4ff,
-  sunIntensity: 2.1,
-  sunFrom: [0.3, 0.85, 0.25],
-  skyLight: 0xa594e6,
-  groundLight: 0x3c7482,
-  fillIntensity: 1.35,
-  environment: 0.8,
-  clouds: 0,
-  stars: 0,
-  fog: [18, 185],
-}
-
-const GLIMMER_CAVES: WorldTheme = {
-  ...HUB,
-  id: 'glimmer-caves',
-  day: CAVE_AIR,
-  night: { ...CAVE_AIR, sunIntensity: 1.3, fillIntensity: 1.15, horizon: 0x2a2450 },
-  ground: {
-    ...GROUND,
-    crystal_cave: { tint: 0x46415c, grass: 0.1, rock: 0.9 },
-    rocky: { tint: 0x4c4b5a, grass: 0.12, rock: 0.9 },
-    wetland: { tint: 0x46656b, grass: 0.35, rock: 0.4 },
-    forest: { tint: 0x4d6a70, grass: 0.4, rock: 0.5 },
-  },
-  land: { relief: 1.05, lift: 0.1 },
-  water: 0x1f6d80,
-  plants: { trees: 0, ferns: 0.5, flowers: 0, reeds: 0.4, crystals: 9 },
-  biome: (_natural, height, noise) =>
-    height < -0.5 ? 'wetland' : noise > 0.55 ? 'rocky' : 'crystal_cave',
-  backdrop: 'cavern',
-}
-
-const THEMES: Record<string, WorldTheme> = {
-  hub: HUB,
-  greenwood: GREENWOOD,
-  saltmarsh: SALTMARSH,
-  'glimmer-caves': GLIMMER_CAVES,
-}
-
-/** The look of a map; places without one of their own share the hub's. */
-export function themeFor(mapId: string): WorldTheme {
-  return THEMES[mapId] ?? HUB
-}
-
-export const linear = (hex: number): THREE.Color => new THREE.Color(hex)

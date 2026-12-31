@@ -10,7 +10,16 @@ import { MeshBuilder, type V3 } from './mesh-builder'
  */
 
 type Rand = () => number
-export type TreeKind = 'pine' | 'oak' | 'birch' | 'blossom' | 'dead' | 'willow'
+export type TreeKind =
+  | 'pine'
+  | 'snow-pine'
+  | 'oak'
+  | 'birch'
+  | 'blossom'
+  | 'dead'
+  | 'charred'
+  | 'willow'
+type Conifer = 'pine' | 'snow-pine'
 
 interface CrownStyle {
   height: [number, number]
@@ -30,7 +39,7 @@ interface CrownStyle {
   bark: number
 }
 
-const STYLES: Record<Exclude<TreeKind, 'pine'>, CrownStyle> = {
+const STYLES: Record<Exclude<TreeKind, Conifer>, CrownStyle> = {
   oak: {
     height: [6.2, 8.8],
     trunk: 0.34,
@@ -101,6 +110,20 @@ const STYLES: Record<Exclude<TreeKind, 'pine'>, CrownStyle> = {
     light: 0,
     bark: 0x7d756a,
   },
+  charred: {
+    height: [4.2, 7],
+    trunk: 0.3,
+    limbs: 6,
+    spread: 0.3,
+    from: 0.36,
+    clumps: 0,
+    cards: 0,
+    card: 0,
+    leaf: 'broad',
+    shade: 0,
+    light: 0,
+    bark: 0x37302f,
+  },
 }
 
 const span = (rand: Rand, [a, b]: [number, number]) => a + rand() * (b - a)
@@ -168,7 +191,7 @@ function leafCard(
   mesh.tri(a, c, d)
 }
 
-function buildCrownTree(rand: Rand, kind: Exclude<TreeKind, 'pine'>): THREE.BufferGeometry {
+function buildCrownTree(rand: Rand, kind: Exclude<TreeKind, Conifer>): THREE.BufferGeometry {
   const style = STYLES[kind]
   const mesh = new MeshBuilder()
   const height = span(rand, style.height)
@@ -180,7 +203,7 @@ function buildCrownTree(rand: Rand, kind: Exclude<TreeKind, 'pine'>): THREE.Buff
   // The trunk wanders a little on its way up and flares where it meets the ground
   const bend = rand() * TAU
   const wander = (0.03 + rand() * 0.05) * height
-  const trunkTop = kind === 'birch' || kind === 'dead' ? height * 0.95 : height * 0.72
+  const trunkTop = kind === 'birch' || style.clumps === 0 ? height * 0.95 : height * 0.72
   const at = (t: number) =>
     new THREE.Vector3(
       Math.cos(bend) * wander * Math.sin(t * 2.6),
@@ -230,7 +253,7 @@ function buildCrownTree(rand: Rand, kind: Exclude<TreeKind, 'pine'>): THREE.Buff
     const thick = style.trunk * (0.46 - t * 0.16)
     wood(mesh, [start, elbow, end], [thick, thick * 0.6, thick * 0.18], 5, bark, 0.8)
     tips.push(end)
-    const twigs = kind === 'dead' ? 3 : 2
+    const twigs = style.clumps === 0 ? 3 : 2
     for (let k = 0; k < twigs; k++) {
       const side = new THREE.Vector3(rand() - 0.5, rand() * 0.7, rand() - 0.5)
         .addScaledVector(out, 0.55)
@@ -289,8 +312,11 @@ function buildCrownTree(rand: Rand, kind: Exclude<TreeKind, 'pine'>): THREE.Buff
   return mesh.build()
 }
 
-/** A conifer: a straight trunk hung with drooping sprays, longest at the bottom. */
-export function buildPine(rand: Rand): THREE.BufferGeometry {
+/**
+ * A conifer: a straight trunk hung with drooping sprays, longest at the bottom. `snowy` ones carry
+ * a load of snow out along every branch.
+ */
+export function buildPine(rand: Rand, snowy = false): THREE.BufferGeometry {
   const mesh = new MeshBuilder()
   const height = 7.5 + rand() * 4.5
   const bark = new THREE.Color(0x5a4636)
@@ -307,6 +333,7 @@ export function buildPine(rand: Rand): THREE.BufferGeometry {
 
   const shade = new THREE.Color(0x1f3a24)
   const light = new THREE.Color(0x5d8046)
+  const snow = new THREE.Color(1.25, 1.32, 1.42)
   const color = new THREE.Color()
   const rings = 13
   const lean = 0.85 + rand() * 0.25
@@ -327,11 +354,13 @@ export function buildPine(rand: Rand): THREE.BufferGeometry {
       const rows = [0, 0.5, 1].map((s) => {
         const px = top.x * t * t + dx * length * s
         const pz = top.z * t * t + dz * length * s
-        const py = y + length * (0.12 * s - droop * s * s * 1.25)
+        // Laden branches lie on the snow under them instead of reaching into it
+        const py = Math.max(snowy ? 0.05 : -9, y + length * (0.12 * s - droop * s * s * 1.25))
         const w = half
         return [-1, 1].map((side) => {
           const tone = Math.min(1, 0.08 + s * 0.62 + t * 0.25 + rand() * 0.14)
           color.copy(shade).lerp(light, tone)
+          if (snowy) color.lerp(snow, Math.min(1, 0.06 + s * s * 0.95 + rand() * 0.22))
           return mesh.corner(
             [px - dz * w * side, py + roll * w * side - Math.abs(w) * 0.16, pz + dx * w * side],
             v3(new THREE.Vector3(dx * 0.75, 0.75, dz * 0.75).normalize()),
@@ -351,17 +380,22 @@ export function buildPine(rand: Rand): THREE.BufferGeometry {
   for (let i = 0; i < 2; i++) {
     const face = new THREE.Vector3(Math.cos(i * 1.57), 0, Math.sin(i * 1.57))
     const at = new THREE.Vector3(top.x, height + 0.15, top.z)
-    leafCard(mesh, at, face, 0, 0.7, [0, 1, 0], light, 'needle', 0.8, 1.6)
+    leafCard(mesh, at, face, 0, 0.7, [0, 1, 0], snowy ? snow : light, 'needle', 0.8, 1.6)
   }
   return mesh.build()
 }
 
 export function buildTree(rand: Rand, kind: TreeKind): THREE.BufferGeometry {
-  return kind === 'pine' ? buildPine(rand) : buildCrownTree(rand, kind)
+  if (kind === 'pine' || kind === 'snow-pine') return buildPine(rand, kind === 'snow-pine')
+  return buildCrownTree(rand, kind)
 }
 
 /** A round shrub: leaf cards over a hidden dome, right down to the ground. */
-export function buildBush(rand: Rand, tint = 0x6f8f3a, dark = 0x2f4a1e): THREE.BufferGeometry {
+export function buildBush(
+  rand: Rand,
+  tint: THREE.ColorRepresentation = 0x6f8f3a,
+  dark = 0x2f4a1e
+): THREE.BufferGeometry {
   const mesh = new MeshBuilder()
   const shade = new THREE.Color(dark)
   const light = new THREE.Color(tint)
