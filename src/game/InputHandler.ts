@@ -30,7 +30,7 @@ export interface InputHandlerCallbacks {
   onTogglePlayerStats: () => void
   onToggleFoodInventory: () => void
   onFeedCreature: () => void
-  onRandomizeCreature: () => void
+  onCreatureStats: () => void
   onToggleFoodStore: () => void
   onToggleMarket: () => void
   onToggleBuild: () => void
@@ -70,7 +70,7 @@ export class InputHandler {
     this.inputManager.on('game.exportCreatureCard', () => this.callbacks.onExportCreatureCard())
     this.inputManager.on('game.restartRide', () => this.callbacks.onRestartRide())
     this.inputManager.on('game.pause', () => this.callbacks.onTogglePause())
-    this.inputManager.on('game.randomizeCreature', () => this.callbacks.onRandomizeCreature())
+    this.inputManager.on('game.creatureStats', () => this.callbacks.onCreatureStats())
     this.inputManager.on('game.speedUp', () => this.callbacks.onRideSpeed(1))
     this.inputManager.on('game.speedDown', () => this.callbacks.onRideSpeed(-1))
 

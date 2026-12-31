@@ -31,6 +31,7 @@ export class Dialog {
   /** Space in the title bar for a balance, tabs or a link. */
   protected readonly headerSide: HTMLDivElement
   protected audio: UICallbacks = {}
+  private readonly title: HTMLHeadingElement
   private open_ = false
 
   constructor(options: DialogOptions) {
@@ -40,7 +41,8 @@ export class Dialog {
 
     const board = el('div', `market-modal board ${options.size ?? ''}`.trim())
     const header = el('div', 'board-header')
-    header.append(icon(options.icon, 'board-icon'), el('h2', undefined, options.title))
+    this.title = el('h2', undefined, options.title)
+    header.append(icon(options.icon, 'board-icon'), this.title)
     this.headerSide = el('div', 'board-side')
     const close = el('button', 'close-btn')
     close.type = 'button'
@@ -64,6 +66,12 @@ export class Dialog {
 
   public setAudioCallbacks(callbacks: UICallbacks): void {
     this.audio = callbacks
+  }
+
+  /** Change the title, for a dialog about one thing (a creature's stats). */
+  protected setTitle(title: string): void {
+    setText(this.title, title)
+    this.overlay.setAttribute('aria-label', title)
   }
 
   public isOpen(): boolean {

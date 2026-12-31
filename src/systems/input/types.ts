@@ -22,7 +22,7 @@ export type InputAction =
   | 'game.pause'
   | 'game.speedUp'
   | 'game.speedDown'
-  | 'game.randomizeCreature'
+  | 'game.creatureStats'
   // UI actions
   | 'ui.toggleGallery'
   | 'ui.toggleCollection'
